@@ -1310,6 +1310,8 @@ set_src(ENGINE_INTERFACE GLOB src/engine
   textrender.h
 )
 set_src(ENGINE_SHARED GLOB src/engine/shared
+  ae_process.cpp
+  ae_process.h
   compression.cpp
   compression.h
   config.cpp
@@ -1465,6 +1467,7 @@ if(CLIENT)
     components/maplayers.h
     components/menus.cpp
     components/menus.h
+    components/menus_aeserver.cpp
     components/menus_browser.cpp
     components/menus_callback.cpp
     components/menus_demo.cpp
@@ -1559,6 +1562,13 @@ if(CLIENT)
     $<TARGET_OBJECTS:game-shared>
   )
   target_link_libraries(${TARGET_CLIENT} ${LIBS_CLIENT})
+  if(TARGET_OS STREQUAL "windows")
+    # no console window, main() stays the entry point
+    set_target_properties(${TARGET_CLIENT} PROPERTIES WIN32_EXECUTABLE ON)
+    if(MSVC)
+      set_property(TARGET ${TARGET_CLIENT} APPEND_STRING PROPERTY LINK_FLAGS " /ENTRY:mainCRTStartup")
+    endif()
+  endif()
 
   target_include_directories(${TARGET_CLIENT} PRIVATE
     ${FREETYPE_INCLUDE_DIRS}
@@ -1664,6 +1674,13 @@ add_executable(${TARGET_SERVER}
   $<TARGET_OBJECTS:game-shared>
 )
 target_link_libraries(${TARGET_SERVER} ${LIBS_SERVER})
+if(TARGET_OS STREQUAL "windows")
+  # no console window, main() stays the entry point
+  set_target_properties(${TARGET_SERVER} PROPERTIES WIN32_EXECUTABLE ON)
+  if(MSVC)
+    set_property(TARGET ${TARGET_SERVER} APPEND_STRING PROPERTY LINK_FLAGS " /ENTRY:mainCRTStartup")
+  endif()
+endif()
 if(AE_SELFTEST)
   target_compile_definitions(${TARGET_SERVER} PRIVATE CONF_AE_SELFTEST)
 endif()

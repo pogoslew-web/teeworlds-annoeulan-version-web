@@ -242,8 +242,29 @@ void CInput::MouseModeAbsolute()
 	}
 }
 
+bool CInput::MousePosition(float *x, float *y)
+{
+	SDL_Window *pWindow = SDL_GetMouseFocus();
+	if(!pWindow)
+		return false;
+	int mx, my, w, h;
+	SDL_GetMouseState(&mx, &my);
+	SDL_GetWindowSize(pWindow, &w, &h);
+	if(w <= 0 || h <= 0)
+		return false;
+	*x = mx/(float)w;
+	*y = my/(float)h;
+	return true;
+}
+
 void CInput::MouseModeRelative()
 {
+	if(m_pConfig->m_ClAeServerUi)
+	{
+		// the mouse isn't captured, only the cursor of the game is drawn
+		SDL_ShowCursor(SDL_DISABLE);
+		return;
+	}
 	if(!m_InputGrabbed)
 	{
 		m_InputGrabbed = 1;

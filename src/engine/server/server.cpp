@@ -15,6 +15,7 @@
 #include <engine/server.h>
 #include <engine/storage.h>
 
+#include <engine/shared/ae_process.h>
 #include <engine/shared/compression.h>
 #include <engine/shared/config.h>
 #include <engine/shared/datafile.h>
@@ -289,6 +290,8 @@ CServer::CServer() : m_DemoRecorder(&m_SnapshotDelta)
 	m_pMapListHeap = 0;
 
 	m_MapReload = 0;
+	m_pAePipe = 0;
+	m_AePipeTime = 0;
 
 	m_RconClientID = IServer::RCON_CID_SERV;
 	m_RconAuthLevel = AUTHED_ADMIN;
@@ -1310,6 +1313,44 @@ void CServer::InitInterfaces(CConfig *pConfig, IConsole *pConsole, IGameServer *
 	m_pStorage = pStorage;
 }
 
+void CServer::AePipeUpdate()
+{
+	if(!m_pAePipe->IsOpen())
+		return;
+
+	char aBuf[AE_PIPE_LINE];
+	while(m_pAePipe->ReadLine(aBuf, sizeof(aBuf)))
+	{
+		Console()->ExecuteLine(aBuf);
+		m_AePipeTime = 0;
+	}
+	// the window is gone, so nobody could stop the server any more
+	if(m_pAePipe->ParentGone())
+	{
+		m_RunServer = 0;
+		return;
+	}
+
+	// tell the window about the game twice a second, the names come last as they can contain anything
+	if(time_get() < m_AePipeTime)
+		return;
+	m_AePipeTime = time_get()+time_freq()/2;
+	str_format(aBuf, sizeof(aBuf), "S\t%s\t%s", GameServer()->GameType(), m_aCurrentMap);
+	m_pAePipe->WriteLine(aBuf);
+	for(int i = 0; i < MAX_CLIENTS; i++)
+	{
+		if(m_aClients[i].m_State < CClient::STATE_CONNECTING)
+			continue;
+		const bool Ingame = m_aClients[i].m_State == CClient::STATE_INGAME;
+		int Team = -1, Class = -1;
+		if(Ingame)
+			GameServer()->AeClientInfo(i, &Team, &Class);
+		str_format(aBuf, sizeof(aBuf), "P\t%d\t%d\t%d\t%d\t%d\t%s", i, Ingame, Team, Class, m_aClients[i].m_Score, Ingame ? m_aClients[i].m_aName : "");
+		m_pAePipe->WriteLine(aBuf);
+	}
+	m_pAePipe->WriteLine("E");
+}
+
 int CServer::Run()
 {
 	//
@@ -1326,6 +1367,7 @@ int CServer::Run()
 	if(!LoadMap(Config()->m_SvMap))
 	{
 		dbg_msg("server", "failed to load map. mapname='%s'", Config()->m_SvMap);
+		m_pAePipe->WriteLine("X\tmap");
 		return -1;
 	}
 	m_MapChunksPerRequest = Config()->m_SvMapDownloadSpeed;
@@ -1349,6 +1391,7 @@ int CServer::Run()
 		Config()->m_SvMaxClients, Config()->m_SvMaxClientsPerIP, NewClientCallback, DelClientCallback, this))
 	{
 		dbg_msg("server", "couldn't open socket. port %d might already be in use", Config()->m_SvPort);
+		m_pAePipe->WriteLine("X\tport");
 		return -1;
 	}
 
@@ -1470,6 +1513,8 @@ int CServer::Run()
 			m_Register.RegisterUpdate(m_NetServer.NetType());
 
 			PumpNetwork();
+
+			AePipeUpdate();
 
 			if(ReportTime < time_get())
 			{
@@ -1822,125 +1867,56 @@ void CServer::SnapSetStaticsize(int ItemType, int Size)
 
 static CServer *CreateServer() { return new CServer(); }
 
-// AnnoeuLan Edition - the portable server asks for the game mode when it is started with a double click
-static const char *s_pAeModeDir = "reglages-serveur";
-
-static bool AeModeMenuAvailable(IStorage *pStorage)
-{
-	char aBuf[128];
-	str_format(aBuf, sizeof(aBuf), "%s/dm.cfg", s_pAeModeDir);
-	IOHANDLE File = pStorage->OpenFile(aBuf, IOFLAG_READ, IStorage::TYPE_ALL);
-	if(!File)
-		return false;
-	io_close(File);
-	return true;
-}
-
-static void AeClearScreen()
-{
 #if defined(CONF_FAMILY_WINDOWS)
-	system("cls");
-#else
-	printf("\n");
-#endif
-}
-
-// returns false if the user wants to quit
-static bool AeModeMenu(IConsole *pConsole)
+// This is a program without a console window. Started from a command line it uses the
+// console over there, otherwise it opens an own one, so that it can always be stopped.
+static void AeConsoleInit(bool Silent)
 {
-	static const struct
+	const DWORD Type = GetFileType(GetStdHandle(STD_OUTPUT_HANDLE));
+	if(Type == FILE_TYPE_DISK || Type == FILE_TYPE_PIPE)
+		return; // the output goes somewhere else
+	if(!AttachConsole(ATTACH_PARENT_PROCESS))
 	{
-		const char *m_pConfig;
-		int m_Classes;
-		const char *m_pName;
-	} s_aModes[] = {
-		{"dm", 1, "AnnoeuLan - DM avec classes"},
-		{"tdm", 1, "AnnoeuLan - TDM avec classes"},
-		{"ctf", 1, "AnnoeuLan - CTF avec classes"},
-		{"dm", 0, "AnnoeuLan - DM jeu de base"},
-		{"tdm", 0, "AnnoeuLan - TDM jeu de base"},
-		{"ctf", 0, "AnnoeuLan - CTF jeu de base"},
-	};
-
-	// plain ASCII, the code page of the console is unknown
-	bool Wrong = false;
-	while(true)
-	{
-		AeClearScreen();
-		printf(
-			"\n"
-			"  ==========================================\n"
-			"     SERVEUR TEEWORLDS ANNOEULAN EDITION\n"
-			"  ==========================================\n"
-			"\n"
-			"     Avec les classes\n"
-			"       1. Chacun pour soi (DM)\n"
-			"       2. Par equipes (TDM)\n"
-			"       3. Capture du drapeau (CTF)\n"
-			"\n"
-			"     Jeu de base\n"
-			"       4. Chacun pour soi (DM)\n"
-			"       5. Par equipes (TDM)\n"
-			"       6. Capture du drapeau (CTF)\n"
-			"\n"
-			"       0. Quitter\n"
-			"\n"
-			"%s"
-			"  Ton choix, puis Entree : ", Wrong ? "  Tape un chiffre de 0 a 6.\n" : "");
-		fflush(stdout);
-
-		char aLine[64];
-		if(!fgets(aLine, sizeof(aLine), stdin))
-			return false;
-		// skip the rest of a long line
-		if(!str_find(aLine, "\n"))
-			for(int c = getchar(); c != '\n' && c != EOF;)
-				c = getchar();
-
-		char *pChoice = str_skip_whitespaces(aLine);
-		for(int i = str_length(pChoice)-1; i >= 0 && (pChoice[i] == '\n' || pChoice[i] == '\r' || pChoice[i] == ' '); i--)
-			pChoice[i] = 0;
-		if(pChoice[0] == '0' && !pChoice[1])
-			return false;
-		if(pChoice[0] >= '1' && pChoice[0] <= '6' && !pChoice[1])
-		{
-			const int Mode = pChoice[0]-'1';
-			AeClearScreen();
-			printf("\n  %s\n  Laisse cette fenetre ouverte pendant toute la partie.\n  Pour arreter le serveur, ferme-la.\n\n", s_aModes[Mode].m_pName);
-			fflush(stdout);
-
-			char aBuf[128];
-			str_format(aBuf, sizeof(aBuf), "%s/%s.cfg", s_pAeModeDir, s_aModes[Mode].m_pConfig);
-			pConsole->ExecuteFile(aBuf);
-			str_format(aBuf, sizeof(aBuf), "sv_ae_classes %d", s_aModes[Mode].m_Classes);
-			pConsole->ExecuteLine(aBuf);
-			str_format(aBuf, sizeof(aBuf), "sv_name \"%s\"", s_aModes[Mode].m_pName);
-			pConsole->ExecuteLine(aBuf);
-#if defined(CONF_FAMILY_WINDOWS)
-			SetConsoleTitleA(s_aModes[Mode].m_pName);
-			// a click into the window would select text and stop the server
-			HANDLE Input = GetStdHandle(STD_INPUT_HANDLE);
-			DWORD ConsoleMode;
-			if(GetConsoleMode(Input, &ConsoleMode))
-				SetConsoleMode(Input, (ConsoleMode|0x0080)&~0x0040); // ENABLE_EXTENDED_FLAGS, ENABLE_QUICK_EDIT_MODE
-#endif
-			return true;
-		}
-		Wrong = true;
+		if(Silent || !AllocConsole())
+			return;
+		SetConsoleTitleA("Teeworlds AnnoeuLan");
+		dbg_console_init(); // a click into the window must not stop the server
 	}
+	if(freopen("CONOUT$", "w", stdout))
+		SetStdHandle(STD_OUTPUT_HANDLE, CreateFileA("CONOUT$", GENERIC_READ|GENERIC_WRITE, FILE_SHARE_READ|FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0));
 }
+#endif
 
 int main(int argc, const char **argv) // ignore_convention
 {
-#if defined(CONF_FAMILY_WINDOWS)
+	bool Silent = false;
+	bool UiPipe = false;
 	for(int i = 1; i < argc; i++) // ignore_convention
 	{
 		if(str_comp("-s", argv[i]) == 0 || str_comp("--silent", argv[i]) == 0) // ignore_convention
-		{
-			ShowWindow(GetConsoleWindow(), SW_HIDE);
-			break;
-		}
+			Silent = true;
+		else if(str_comp("--ui-pipe", argv[i]) == 0) // ignore_convention
+			UiPipe = true;
 	}
+
+	CAeParentPipe Pipe;
+	if(UiPipe)
+	{
+		// started by the server window
+		if(!Pipe.Open())
+			return -1;
+	}
+#if defined(CONF_FAMILY_WINDOWS)
+	else
+	{
+		// a double click opens the server window, it's a part of the client
+		const char *pArg = "cl_ae_server_ui 1";
+		if(argc == 1 && CAeProcess::Launch("teeworlds", &pArg, 1)) // ignore_convention
+			return 0;
+		AeConsoleInit(Silent);
+	}
+#else
+	(void)Silent;
 #endif
 
 	bool UseDefaultConfig = false;
@@ -1999,8 +1975,6 @@ int main(int argc, const char **argv) // ignore_convention
 	pEngineMasterServer->Load();
 
 	pServer->InitInterfaces(pConfigManager->Values(), pConsole, pGameServer, pEngineMap, pStorage);
-	bool ModeMenu = argc == 1 && AeModeMenuAvailable(pStorage); // ignore_convention
-	bool Quit = false;
 	if(!UseDefaultConfig)
 	{
 		// register all console commands
@@ -2012,37 +1986,19 @@ int main(int argc, const char **argv) // ignore_convention
 		// parse the command line arguments
 		if(argc > 1) // ignore_convention
 			pConsole->ParseArguments(argc-1, &argv[1]); // ignore_convention
-
-		if(ModeMenu)
-			Quit = !AeModeMenu(pConsole);
 	}
 
 	// restore empty config strings to their defaults
 	pConfigManager->RestoreStrings();
 
-	int Ret = 0;
-	if(!Quit)
-	{
-		pEngine->InitLogfile();
+	pEngine->InitLogfile();
 
-		pServer->InitRconPasswordIfUnset();
+	pServer->InitRconPasswordIfUnset();
 
-		// run the server
-		dbg_msg("server", "starting...");
-		Ret = pServer->Run();
-
-		if(ModeMenu)
-		{
-			// keep the window open, so that the reason can be read
-			if(Ret != 0)
-				printf("\n  Le serveur n'a pas pu demarrer.\n  Un autre serveur est peut-etre deja ouvert sur ce PC : ferme-le, puis recommence.\n");
-			else
-				printf("\n  Le serveur est arrete.\n");
-			printf("  Appuie sur Entree pour fermer.\n");
-			fflush(stdout);
-			getchar();
-		}
-	}
+	// run the server
+	dbg_msg("server", "starting...");
+	pServer->m_pAePipe = &Pipe;
+	int Ret = pServer->Run();
 
 	// free
 	delete pServer;

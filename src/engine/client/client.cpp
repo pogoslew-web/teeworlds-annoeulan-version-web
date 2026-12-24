@@ -4,6 +4,8 @@
 #include <algorithm>
 
 #include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include <base/math.h>
 #include <base/system.h>
@@ -39,6 +41,10 @@
 
 #include <mastersrv/mastersrv.h>
 #include <versionsrv/versionsrv.h>
+
+#if !defined(CONF_FAMILY_WINDOWS)
+	#include <unistd.h>
+#endif
 
 #include "contacts.h"
 #include "serverbrowser.h"
@@ -1981,7 +1987,8 @@ void CClient::Run()
 	Input()->Init();
 
 	// start refreshing addresses while we load
-	MasterServer()->RefreshAddresses(m_ContactClient.NetType());
+	if(!Config()->m_ClAeServerUi)
+		MasterServer()->RefreshAddresses(m_ContactClient.NetType());
 
 	GameClient()->OnInit();
 
@@ -2005,7 +2012,8 @@ void CClient::Run()
 	while (1)
 	{
 		//
-		VersionUpdate();
+		if(!Config()->m_ClAeServerUi)
+			VersionUpdate();
 
 		// handle pending connects
 		if(m_aCmdConnect[0])
@@ -2015,7 +2023,7 @@ void CClient::Run()
 		}
 
 		// update input
-		if(Input()->Update())
+		if(Input()->Update() && GameClient()->OnCloseWindow())
 			break;	// SDL_QUIT
 
 		// update sound
@@ -2137,7 +2145,7 @@ void CClient::Run()
 		if(Config()->m_ClCpuThrottle)
 			thread_sleep(Config()->m_ClCpuThrottle);
 		else if(Config()->m_DbgStress || !m_pGraphics->WindowActive())
-			thread_sleep(5);
+			thread_sleep(Config()->m_ClAeServerUi ? 100 : 5); // the server window leaves the computer to the game
 
 		if(Config()->m_DbgHitch)
 		{
@@ -2172,7 +2180,8 @@ void CClient::Run()
 	m_pGraphics->Shutdown();
 	m_pSound->Shutdown();
 
-	m_ServerBrowser.SaveServerlist();
+	if(!Config()->m_ClAeServerUi)
+		m_ServerBrowser.SaveServerlist();
 
 	// shutdown SDL
 	{
@@ -2675,21 +2684,37 @@ int main(int argc, const char **argv) // ignore_convention
 			}
 		}
 	}
-#if defined(CONF_FAMILY_WINDOWS)
 	CConfig *pConfig = pConfigManager->Values();
-	bool HideConsole = false;
-	#ifdef CONF_RELEASE
-	if(!(pConfig->m_ShowConsoleWindow&2))
-	#else
-	if(!(pConfig->m_ShowConsoleWindow&1))
-	#endif
+	const bool ServerUi = pConfig->m_ClAeServerUi;
+#if defined(CONF_FAMILY_WINDOWS)
+	// the program has no console window, only developers want to have one
+	const bool ShowConsole = pConfig->m_ShowConsoleWindow && !ServerUi && AllocConsole();
+	if(ShowConsole)
 	{
-		HideConsole = true;
-		FreeConsole();
+		if(!freopen("CONOUT$", "w", stdout))
+			dbg_msg("client", "no output to the console");
+		if(!QuickEditMode)
+			dbg_console_init();
 	}
-	else if(!QuickEditMode)
-		dbg_console_init();
 #endif
+	if(ServerUi)
+	{
+		// a small silent window. These changes aren't saved
+		pConfig->m_GfxFullscreen = 0;
+		pConfig->m_GfxBorderless = 0;
+		pConfig->m_GfxScreenWidth = 1100;
+		pConfig->m_GfxScreenHeight = 680;
+		pConfig->m_GfxVsync = 0;
+		pConfig->m_GfxLimitFps = 1;
+		pConfig->m_GfxMaxFps = 60;
+		pConfig->m_SndInit = 0;
+		pConfig->m_SndEnable = 0;
+		pConfig->m_ClShowWelcome = 0;
+		pConfig->m_JoystickEnable = 0;
+		pConfig->m_ClEditor = 0;
+		pConfig->m_ClCpuThrottle = 0;
+		pConfig->m_DbgResizable = 0;
+	}
 
 	pClient->DoVersionSpecificActions();
 
@@ -2702,14 +2727,26 @@ int main(int argc, const char **argv) // ignore_convention
 	dbg_msg("client", "starting...");
 	pClient->Run();
 
-	// wait for background jobs to finish
+	// write down the config and quit
+	if(!ServerUi)
+		pConfigManager->Save();
+
+	// Without internet the search for the master servers takes a long time and can't be
+	// interrupted, the program would stay in the background until then
+	for(int i = 0; i < 20 && pEngine->JobsBusy(); i++)
+		thread_sleep(10);
+	if(pEngine->JobsBusy())
+	{
+		fflush(0);
+#if defined(CONF_FAMILY_WINDOWS)
+		TerminateProcess(GetCurrentProcess(), 0);
+#endif
+		_exit(0);
+	}
 	pEngine->ShutdownJobs();
 
-	// write down the config and quit
-	pConfigManager->Save();
-
 #if defined(CONF_FAMILY_WINDOWS)
-	if(!HideConsole && !QuickEditMode)
+	if(ShowConsole && !QuickEditMode)
 		dbg_console_cleanup();
 #endif
 	// free components

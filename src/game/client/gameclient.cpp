@@ -1042,6 +1042,11 @@ void CGameClient::OnStateChange(int NewState, int OldState)
 		m_All.m_paComponents[i]->OnStateChange(NewState, OldState);
 }
 
+bool CGameClient::OnCloseWindow()
+{
+	return !Config()->m_ClAeServerUi || m_pMenus->AeServerCloseWindow();
+}
+
 void CGameClient::OnShutdown()
 {
 	for(int i = 0; i < m_All.m_Num; i++)

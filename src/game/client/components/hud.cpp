@@ -516,7 +516,7 @@ void CHud::RenderCursor()
 
 	// render cursor
 	RenderTools()->SelectSprite(&Sprite);
-	float CursorSize = Weapon == WEAPON_SNIPER ? 130 : 64;
+	float CursorSize = Weapon == WEAPON_SNIPER ? 84 : 64;
 	RenderTools()->DrawSprite(m_pClient->m_pControls->m_TargetPos.x, m_pClient->m_pControls->m_TargetPos.y, CursorSize);
 	Graphics()->QuadsEnd();
 }
@@ -744,7 +744,7 @@ void CHud::RenderAeEquipment(const CNetObj_Character *pCharacter, int ClientID)
 	}
 	else if(pInfo->m_NextClass != Class)
 	{
-		str_format(aBuf, sizeof(aBuf), "Bientôt : %s", gs_aAeClasses[pInfo->m_NextClass].m_pName);
+		str_format(aBuf, sizeof(aBuf), pInfo->m_Flags&AEPLAYERFLAG_INSTANT ? "Bientôt : %s" : "Prochaine vie : %s", gs_aAeClasses[pInfo->m_NextClass].m_pName);
 		TextRender()->Text(0, 5.0f, y+h+5.0f, 6.0f, aBuf, -1.0f);
 	}
 	TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);

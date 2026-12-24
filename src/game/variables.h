@@ -111,6 +111,7 @@ MACRO_CONFIG_STR(SvMotd, sv_motd, 900, "", CFGFLAG_SAVE|CFGFLAG_SERVER, "Message
 MACRO_CONFIG_INT(SvTeamdamage, sv_teamdamage, 0, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Team damage")
 // AnnoeuLan Edition
 MACRO_CONFIG_INT(SvAeClasses, sv_ae_classes, 1, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Class mode in DM, TDM and CTF (0 = classic game)")
+MACRO_CONFIG_INT(SvAeInstantClass, sv_ae_instant_class, 0, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Class mode: change the class during a life (0 = with the next spawn)")
 MACRO_CONFIG_INT(SvAeMedicSelfheal, sv_ae_medic_selfheal, 0, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Class mode: medics heal themselves when they have no teammate in reach")
 MACRO_CONFIG_INT(SvAeDestructible, sv_ae_destructible, 1, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Class mode: turrets and mines can be destroyed by enemies")
 MACRO_CONFIG_STR(SvMaprotation, sv_maprotation, 768, "", CFGFLAG_SAVE|CFGFLAG_SERVER, "Maps to rotate between")

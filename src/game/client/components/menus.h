@@ -696,6 +696,20 @@ private:
 
 	// found in menus_start.cpp
 	void RenderStartMenu(CUIRect MainView);
+
+	// AnnoeuLan Edition: found in menus_aeserver.cpp
+	struct CAeServerWindow *m_pAeServer;
+	void AeServerInit();
+	void AeServerShutdown();
+	void RenderAeServer(CUIRect Screen);
+	void AeSetupPage(CUIRect View);
+	void AeRunningPage(CUIRect View);
+	void AeMapList(CUIRect View, bool Setup);
+	void AeLabel(const CUIRect *pRect, const char *pText, float Size, CUI::EAlignment Align);
+	int AeButton(CButtonContainer *pBC, const char *pText, const CUIRect *pRect, vec4 Color, float Size, int Corners=CUI::CORNER_ALL);
+	void AeTitle(CUIRect *pView, const char *pText);
+	void AeNumber(CButtonContainer *pButtons, const CUIRect *pRect, const char *pLabel, int *pValue, int Min, int Max, int Step, const char *pUnit, bool Infinite);
+	void AeChoice(CButtonContainer *pButtons, const CUIRect *pRect, const char *pLabel, const char *pOff, const char *pOn, int *pValue);
 	void RenderLogo(CUIRect MainView);
 
 	// found in menus_ingame.cpp
@@ -799,6 +813,7 @@ public:
 	CMenus();
 
 	bool IsActive() const { return m_MenuActive; }
+	bool AeServerCloseWindow(); // returns false to keep the window open
 
 	virtual int GetInitAmount() const;
 	virtual void OnInit();

@@ -8,6 +8,7 @@ CJobPool::CJobPool()
 	// empty the pool
 	m_NumThreads = 0;
 	m_Shutdown = false;
+	m_NumPending = 0;
 	m_Lock = lock_create();
 	m_pFirstJob = 0;
 	m_pLastJob = 0;
@@ -59,6 +60,9 @@ void CJobPool::WorkerThread(void *pUser)
 			pJob->m_Status = CJob::STATE_RUNNING;
 			pJob->m_Result = pJob->m_pfnFunc(pJob->m_pFuncData);
 			pJob->m_Status = CJob::STATE_DONE;
+			lock_wait(pPool->m_Lock);
+			pPool->m_NumPending--;
+			lock_unlock(pPool->m_Lock);
 		}
 		else
 			thread_sleep(10);
@@ -90,8 +94,17 @@ int CJobPool::Add(CJob *pJob, JOBFUNC pfnFunc, void *pData)
 	m_pLastJob = pJob;
 	if(!m_pFirstJob)
 		m_pFirstJob = pJob;
+	m_NumPending++;
 
 	lock_unlock(m_Lock);
 	return 0;
+}
+
+bool CJobPool::Busy()
+{
+	lock_wait(m_Lock);
+	const bool Result = m_NumPending > 0;
+	lock_unlock(m_Lock);
+	return Result;
 }
 

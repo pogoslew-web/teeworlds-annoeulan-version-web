@@ -453,10 +453,12 @@ void CItems::RenderAeEffect(const CNetObj_AeEffect *pCurrent)
 	else if(pCurrent->m_Type == AEEFFECT_HEAL)
 	{
 		const float a = 1.0f-clamp(Time/0.3f, 0.0f, 1.0f);
-		// waving ray
+		// waving ray, starts at the muzzle
+		const vec2 Start = From+Dir*min(64.0f, Length*0.5f);
+		const float RayLength = distance(Pos, Start);
 		Graphics()->TextureClear();
 		Graphics()->QuadsBegin();
-		const int Segments = clamp((int)(Length/14.0f), 1, 40);
+		const int Segments = clamp((int)(RayLength/14.0f), 1, 40);
 		for(int k = 0; k < 2; k++)
 		{
 			const float Width = k == 0 ? 5.0f : 2.0f;
@@ -467,8 +469,8 @@ void CItems::RenderAeEffect(const CNetObj_AeEffect *pCurrent)
 			for(int i = 0; i < Segments; i++)
 			{
 				float t0 = i/(float)Segments, t1 = (i+1)/(float)Segments;
-				vec2 p0 = mix(From, Pos, t0)+Side*(sinf(t0*Length*0.06f-Client()->LocalTime()*18.0f)*5.0f*sinf(t0*pi));
-				vec2 p1 = mix(From, Pos, t1)+Side*(sinf(t1*Length*0.06f-Client()->LocalTime()*18.0f)*5.0f*sinf(t1*pi));
+				vec2 p0 = mix(Start, Pos, t0)+Side*(sinf(t0*RayLength*0.06f-Client()->LocalTime()*18.0f)*5.0f*sinf(t0*pi));
+				vec2 p1 = mix(Start, Pos, t1)+Side*(sinf(t1*RayLength*0.06f-Client()->LocalTime()*18.0f)*5.0f*sinf(t1*pi));
 				vec2 Out = Side*Width;
 				IGraphics::CFreeformItem Freeform(p0.x-Out.x, p0.y-Out.y, p0.x+Out.x, p0.y+Out.y, p1.x-Out.x, p1.y-Out.y, p1.x+Out.x, p1.y+Out.y);
 				Graphics()->QuadsDrawFreeform(&Freeform, 1);

@@ -93,6 +93,13 @@ void CGameContext::AeSendTo(int ClientID, const char *pText)
 	Server()->SendPackMsg(&Msg, MSGFLAG_VITAL|MSGFLAG_NORECORD, ClientID);
 }
 
+void CGameContext::AeClientInfo(int ClientID, int *pTeam, int *pClass) const
+{
+	const CPlayer *pPlayer = m_apPlayers[ClientID];
+	*pTeam = pPlayer ? m_apPlayers[ClientID]->GetTeam() : TEAM_SPECTATORS;
+	*pClass = pPlayer && m_AeActive && pPlayer->m_AeChosen && *pTeam != TEAM_SPECTATORS ? pPlayer->m_AeClass : -1;
+}
+
 void CGameContext::AeSetClass(int ClientID, int Class)
 {
 	CPlayer *pPlayer = m_apPlayers[ClientID];
@@ -108,7 +115,9 @@ void CGameContext::AeSetClass(int ClientID, int Class)
 
 	char aBuf[128];
 	CCharacter *pChr = pPlayer->GetCharacter();
-	if(pChr && pPlayer->m_AeClass != Class && pChr->AeChangeWait() > 0)
+	if(pChr && pPlayer->m_AeClass != Class && !Config()->m_SvAeInstantClass)
+		str_format(aBuf, sizeof(aBuf), "Classe %s : active à ta prochaine réapparition", gs_aAeClasses[Class].m_pName);
+	else if(pChr && pPlayer->m_AeClass != Class && pChr->AeChangeWait() > 0)
 		str_format(aBuf, sizeof(aBuf), "Classe %s : active dans %d s", gs_aAeClasses[Class].m_pName, pChr->AeChangeWait());
 	else
 		str_format(aBuf, sizeof(aBuf), "Classe %s sélectionnée", gs_aAeClasses[Class].m_pName);
@@ -362,7 +371,7 @@ void CCharacter::AePoison(int From)
 
 void CCharacter::AeTick()
 {
-	if(m_pPlayer->m_AeNextClass != m_pPlayer->m_AeClass && Server()->Tick() >= m_AeChangeTick)
+	if(Config()->m_SvAeInstantClass && m_pPlayer->m_AeNextClass != m_pPlayer->m_AeClass && Server()->Tick() >= m_AeChangeTick)
 		AeChangeClass();
 
 	// recharge the class weapon, no matter which weapon is in use
@@ -406,7 +415,7 @@ void CCharacter::AeFire(vec2 Direction)
 			GameServer()->Collision()->IntersectLine(m_Pos, To, 0, &To);
 			CCharacter *pTarget = GameWorld()->IntersectCharacter(m_Pos, To, 0.0f, To, this);
 			CAeDeployable *pDeployable = GameServer()->AeIntersectDeployable(m_Pos, To, 0.0f, CID, Team, &To);
-			new CAeEffect(GameWorld(), AEEFFECT_SNIPER, m_Pos+Direction*50.0f, To);
+			new CAeEffect(GameWorld(), AEEFFECT_SNIPER, m_Pos+Direction*min(90.0f, distance(m_Pos, To)*0.5f), To);
 			GameServer()->CreateSound(m_Pos, SOUND_LASER_FIRE);
 			if(pDeployable)
 				pDeployable->TakeDamage(Damage, CID);

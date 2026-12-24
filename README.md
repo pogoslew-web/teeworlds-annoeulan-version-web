@@ -16,13 +16,17 @@ chacune avec son arme, en DM, TDM et CTF. Le jeu classique reste disponible.
 | Assaut | Canon de répulsion | 4 | 1,5 s | repousse les ennemis |
 
 Marteau et pistolet sont toujours disponibles. La classe se choisit dans le menu
-(touche `C`) ou dans le chat (`/classe sniper`, `/medecin`...) ; le
-changement est immédiat, avec 3 secondes entre deux changements.
+(touche `C`) ou dans le chat (`/classe sniper`, `/medecin`...) ; la
+nouvelle classe est active à la réapparition suivante (ou tout de suite avec
+`sv_ae_instant_class 1`).
 
 Pour les joueurs : [fiche à imprimer (PDF)](other/annoeulan/portable/Fiche-joueur-AnnoeuLan.pdf).
 
-Dans le zip Windows, `teeworlds.exe` est le jeu et `teeworlds_srv.exe` le serveur :
-lancé d'un double-clic, il demande le mode de jeu.
+Dans le zip Windows, `teeworlds.exe` est le jeu et `teeworlds_srv.exe` le serveur.
+Un double-clic sur le serveur ouvre une fenêtre dans le style du jeu : mode, cartes,
+réglages, puis joueurs connectés, changement de carte et arrêt. Avec des paramètres
+(`teeworlds_srv.exe -f serveur.cfg`), c'est le serveur habituel en ligne de commande.
+Sous Linux, la fenêtre s'ouvre avec `./teeworlds "cl_ae_server_ui 1"`.
 
 Réglages du serveur
 -------------------
@@ -30,6 +34,7 @@ Réglages du serveur
 | Option | Défaut | Rôle |
 |---|---|---|
 | `sv_ae_classes` | 1 | 1 = classes, 0 = Teeworlds classique |
+| `sv_ae_instant_class` | 0 | 0 = nouvelle classe à la réapparition, 1 = tout de suite (3 s entre deux changements) |
 | `sv_ae_medic_selfheal` | 0 | le médecin se soigne s'il n'a pas de coéquipier à portée |
 | `sv_ae_destructible` | 1 | tourelles et mines destructibles par les ennemis |
 
@@ -43,6 +48,8 @@ Où est quoi
 - `src/game/server/annoeulan.cpp`, `src/game/server/entities/ae_deployables.cpp` :
   règles du jeu, tourelle, mines, flaques.
 - `src/game/client/components/ae_classmenu.cpp` : menu des classes.
+- `src/game/client/components/menus_aeserver.cpp` : fenêtre du serveur ; elle pilote
+  `teeworlds_srv` par un tube privé (`src/engine/shared/ae_process.cpp`).
 - `scripts/annoeulan_assets.py` : découpe les dessins depuis `other/annoeulan/`.
 - `scripts/annoeulan_test.sh` : tests automatiques du mode classes.
 - `scripts/annoeulan_package.sh` : zip portable Windows.

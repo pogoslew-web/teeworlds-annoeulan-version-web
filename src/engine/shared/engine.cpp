@@ -89,6 +89,8 @@ public:
 		m_pConsole->Register("dbg_lognetwork", "", CFGFLAG_SERVER|CFGFLAG_CLIENT, Con_DbgLognetwork, this, "Log the network");
 	}
 
+	bool JobsBusy() { return m_JobPool.Busy(); }
+
 	void ShutdownJobs()
 	{
 		m_JobPool.Shutdown();

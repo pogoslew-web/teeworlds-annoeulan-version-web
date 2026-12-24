@@ -49,6 +49,7 @@ class CJobPool
 	LOCK m_Lock;
 	CJob *m_pFirstJob;
 	CJob *m_pLastJob;
+	int m_NumPending; // waiting or running
 
 	static void WorkerThread(void *pUser);
 
@@ -58,6 +59,7 @@ public:
 
 	int Init(int NumThreads);
 	void Shutdown();
+	bool Busy();
 	int Add(CJob *pJob, JOBFUNC pfnFunc, void *pData);
 };
 #endif

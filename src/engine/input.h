@@ -76,6 +76,7 @@ public:
 	virtual void SetClipboardText(const char *pText) = 0;
 
 	virtual void MouseRelative(float *x, float *y) = 0;
+	virtual bool MousePosition(float *x, float *y) = 0; // 0 to 1 in the window, for the server window
 };
 
 

@@ -76,7 +76,9 @@ void CAeClassMenu::Select(int Class)
 	m_KeepClass = true;
 
 	// take the new weapon in hand, this is the key of the class weapon
-	m_pClient->m_pControls->m_InputData.m_WantedWeapon = WEAPON_SHOTGUN+1;
+	const CNetObj_AePlayer *pLocal = m_pClient->m_Snap.m_apAePlayers[m_pClient->m_LocalClientID];
+	if(pLocal && (pLocal->m_Flags&AEPLAYERFLAG_INSTANT || !(pLocal->m_Flags&AEPLAYERFLAG_CHOSEN)))
+		m_pClient->m_pControls->m_InputData.m_WantedWeapon = WEAPON_SHOTGUN+1;
 }
 
 void CAeClassMenu::OnReset()
@@ -245,7 +247,9 @@ void CAeClassMenu::OnRender()
 	m_pClient->m_pBinds->GetKey("class_menu", aKey, sizeof(aKey));
 	Label.y = Box.y+Box.h-32.0f;
 	Label.h = 24.0f;
-	str_format(aBuf, sizeof(aBuf), "Clique ou touches 1 à 6 : changement immédiat, même en pleine partie (menu : %s)", aKey);
+	const char *pWhen = !Chosen ? "tu entres en jeu dès ton choix" :
+		pLocal->m_Flags&AEPLAYERFLAG_INSTANT ? "changement immédiat" : "la nouvelle classe est active à ta prochaine réapparition";
+	str_format(aBuf, sizeof(aBuf), "Clique ou touches 1 à 6 : %s (menu : %s)", pWhen, aKey);
 	UI()->DoLabel(&Label, aBuf, 12.0f, CUI::ALIGN_CENTER);
 
 	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_CURSOR].m_Id);

@@ -45,6 +45,7 @@ IInput *CMenus::CUIElementBase::m_pInput = 0;
 
 CMenus::CMenus()
 {
+	m_pAeServer = 0;
 	m_Popup = POPUP_NONE;
 	m_NextPopup = POPUP_NONE;
 	m_ActivePage = PAGE_INTERNET;
@@ -1479,6 +1480,9 @@ int CMenus::GetInitAmount() const
 
 void CMenus::OnInit()
 {
+	if(Config()->m_ClAeServerUi)
+		AeServerInit();
+
 	UpdateVideoModeSettings();
 	RenderLoading(5);
 
@@ -1555,13 +1559,20 @@ int CMenus::Render()
 			// Wait a few frames before refreshing server browser,
 			// else the increased rendering time at startup prevents
 			// the network from being pumped effectively.
-			ServerBrowser()->Refresh(IServerBrowser::REFRESHFLAG_INTERNET|IServerBrowser::REFRESHFLAG_LAN);
+			if(!m_pAeServer)
+				ServerBrowser()->Refresh(IServerBrowser::REFRESHFLAG_INTERNET|IServerBrowser::REFRESHFLAG_LAN);
 		}
 	}
 
 	// render background only if needed
 	if(IsBackgroundNeeded())
 		RenderBackground(Client()->LocalTime());
+
+	if(m_pAeServer)
+	{
+		RenderAeServer(Screen);
+		return 0;
+	}
 
 	CUIRect TabBar, MainView;
 
@@ -2387,6 +2398,12 @@ void CMenus::OnConsoleInit()
 
 void CMenus::OnShutdown()
 {
+	if(m_pAeServer)
+	{
+		AeServerShutdown();
+		return;
+	}
+
 	// save filters
 	SaveFilters();
 }
@@ -2474,6 +2491,14 @@ void CMenus::OnRender()
 		m_UpArrowPressed = false;
 		m_DownArrowPressed = false;
 		return;
+	}
+
+	// the mouse isn't captured by the server window
+	if(m_pAeServer)
+	{
+		vec2 Pos(-1.0f, -1.0f);
+		Input()->MousePosition(&Pos.x, &Pos.y);
+		m_MousePos = vec2(Pos.x*Graphics()->ScreenWidth(), Pos.y*Graphics()->ScreenHeight());
 	}
 
 	// update the ui

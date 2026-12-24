@@ -181,24 +181,27 @@ COLORS = (RED, GREEN, ORANGE, YELLOW, LIME, BLUE)
 for i, col in enumerate(COLORS):
 	im, d = canvas(2, 2)
 	c = 128
-	for grow, colour in ((9, DARK), (0, col)):
+	for grow, colour in ((13, DARK), (0, col)):
 		if i == 0:  # scope: ring and fine cross with an open centre
-			d.ellipse((14-grow, 14-grow, 242+grow, 242+grow), outline=colour, width=16+2*grow)
-			for a, b in (((26, c), (100, c)), ((156, c), (230, c)), ((c, 26), (c, 100)), ((c, 156), (c, 230))):
-				d.line((a, b), fill=colour, width=8+2*grow)
-			d.ellipse((c-7-grow/2, c-7-grow/2, c+7+grow/2, c+7+grow/2), fill=colour)
+			d.ellipse((22-grow, 22-grow, 234+grow, 234+grow), outline=colour, width=16+2*grow)
+			for a, b in (((34, c), (96, c)), ((160, c), (222, c)), ((c, 34), (c, 96)), ((c, 160), (c, 222))):
+				d.line((a, b), fill=colour, width=10+2*grow)
+			d.ellipse((c-8-grow/2, c-8-grow/2, c+8+grow/2, c+8+grow/2), fill=colour)
 		elif i == 1:
-			cross(d, c, c, 62+grow, 20+grow, colour)
-			d.arc((22-grow, 22-grow, 234+grow, 234+grow), 20, 70, colour, 16+2*grow)
-			d.arc((22-grow, 22-grow, 234+grow, 234+grow), 110, 160, colour, 16+2*grow)
-			d.arc((22-grow, 22-grow, 234+grow, 234+grow), 200, 250, colour, 16+2*grow)
-			d.arc((22-grow, 22-grow, 234+grow, 234+grow), 290, 340, colour, 16+2*grow)
+			cross(d, c, c, 50+grow, 16+grow, colour)
+			d.arc((26-grow, 26-grow, 230+grow, 230+grow), 20-grow/2.2, 70+grow/2.2, colour, 22+2*grow)
+			d.arc((26-grow, 26-grow, 230+grow, 230+grow), 110-grow/2.2, 160+grow/2.2, colour, 22+2*grow)
+			d.arc((26-grow, 26-grow, 230+grow, 230+grow), 200-grow/2.2, 250+grow/2.2, colour, 22+2*grow)
+			d.arc((26-grow, 26-grow, 230+grow, 230+grow), 290-grow/2.2, 340+grow/2.2, colour, 22+2*grow)
 		else:
+			# the push cannon has a wave to both sides, the others 3 to 5 arcs
 			n = {2: 4, 3: 3, 4: 5, 5: 2}[i]
 			for k in range(n):
-				s = 360/n*k-90+(45 if i == 2 else 0)
-				d.arc((26-grow, 26-grow, 230+grow, 230+grow), s-110/n-grow/3, s+110/n+grow/3, colour, 20+2*grow)
-			d.ellipse((c-14-grow, c-14-grow, c+14+grow, c+14+grow), fill=colour)
+				s = 360/n*k-90+{2: 45, 5: 90}.get(i, 0)
+				d.arc((26-grow, 26-grow, 230+grow, 230+grow), s-110/n-grow/2.2, s+110/n+grow/2.2, colour, 24+2*grow)
+				if i == 5:
+					d.arc((68-grow, 68-grow, 188+grow, 188+grow), s-40-grow/1.2, s+40+grow/1.2, colour, 18+2*grow)
+			d.ellipse((c-15-grow, c-15-grow, c+15+grow, c+15+grow), fill=colour)
 	put(im, 13+2*i, 8, 2, 2, pad=1)
 
 # --- ammo icons ------------------------------------------------------------

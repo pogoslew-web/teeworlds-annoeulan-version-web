@@ -3,6 +3,8 @@
 
 #include <game/annoeulan.h>
 
+#include <engine/shared/config.h>
+
 #include "entities/character.h"
 #include "entities/flag.h"
 #include "gamecontext.h"
@@ -180,6 +182,8 @@ void CPlayer::Snap(int SnappingClient)
 		pAePlayer->m_Flags = 0;
 		if(m_AeChosen)
 			pAePlayer->m_Flags |= AEPLAYERFLAG_CHOSEN;
+		if(GameServer()->Config()->m_SvAeInstantClass)
+			pAePlayer->m_Flags |= AEPLAYERFLAG_INSTANT;
 		if(pChr && pChr->AeIsPoisoned())
 			pAePlayer->m_Flags |= AEPLAYERFLAG_POISONED;
 		pAePlayer->m_Status = 0;

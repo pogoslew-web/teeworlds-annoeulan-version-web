@@ -56,6 +56,7 @@ public:
 	float GetJoystickAxisValue(int Axis);
 
 	virtual void MouseRelative(float *x, float *y);
+	virtual bool MousePosition(float *x, float *y);
 	virtual void MouseModeAbsolute();
 	virtual void MouseModeRelative();
 	virtual int MouseDoubleClick();

@@ -16,6 +16,7 @@
 CControls::CControls()
 {
 	mem_zero(&m_LastData, sizeof(m_LastData));
+	m_MousePos = vec2(150.0f, 0.0f); // don't start with the crosshair on the tee
 }
 
 void CControls::OnReset()

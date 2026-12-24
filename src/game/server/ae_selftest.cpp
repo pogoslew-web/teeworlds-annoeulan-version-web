@@ -150,6 +150,12 @@ static void TestClasses(vec2 A, bool Team)
 	// ---- commands and class change
 	Check(P(0)->m_AeClass == P(0)->m_AeNextClass, "class set after the spawn");
 	int Before = P(0)->m_AeClass;
+	s_pGS->Config()->m_SvAeInstantClass = 0;
+	Cmd(0, "classe", "medecin"); Wait(200);
+	Check(C(0) && P(0)->m_AeClass == Before && C(0)->GotWeapon(AeClassWeapon(Before)) && !C(0)->GotWeapon(WEAPON_MEDIC), "class stays the same until death");
+	Check(P(0)->m_AeNextClass == AE_CLASS_MEDIC && Respawn(0) && P(0)->m_AeClass == AE_CLASS_MEDIC && C(0)->GotWeapon(WEAPON_MEDIC), "new class after death");
+	Cmd(0, "classe", gs_aAeClasses[Before].m_pCommand); Respawn(0);
+	s_pGS->Config()->m_SvAeInstantClass = 1;
 	Cmd(0, "classe", "médecin");
 	Check(P(0)->m_AeNextClass == AE_CLASS_MEDIC && P(0)->m_AeClass == Before, "class change starts with the next tick");
 	Wait(2);
@@ -169,6 +175,7 @@ static void TestClasses(vec2 A, bool Team)
 	Cmd(0, "classe", "sniper"); Wait(155);
 	Check(P(0)->m_AeClass == AE_CLASS_SNIPER && !s_pGS->AeFindTurret(0), "turret removed by the change");
 	Check(C(0)->GetAmmo(WEAPON_SNIPER) <= 4, "no free ammunition by changing back");
+	s_pGS->Config()->m_SvAeInstantClass = 0;
 	Cmd(0, "classe", "medecin");
 	Check(Respawn(0) && P(0)->m_AeClass == AE_CLASS_MEDIC, "class change applied by the respawn");
 	Cmd(0, "classe", "nimporte");

@@ -1,0 +1,1261 @@
+/* AnnoeuLan Edition - the server window: pick a game mode, a map and the settings, then
+   run teeworlds_srv in the background and watch it. It's opened by a double click on
+   teeworlds_srv.exe, which starts the client with "cl_ae_server_ui 1". */
+#include <math.h>
+#include <stdlib.h>
+
+#include <base/math.h>
+#include <base/system.h>
+#include <base/tl/sorted_array.h>
+#include <base/tl/string.h>
+
+#include <engine/graphics.h>
+#include <engine/map.h>
+#include <engine/storage.h>
+#include <engine/textrender.h>
+#include <engine/shared/ae_process.h>
+#include <engine/shared/config.h>
+#include <engine/shared/linereader.h>
+
+#include <generated/client_data.h>
+#include <generated/protocol.h>
+
+#include <game/annoeulan.h>
+#include <game/mapitems.h>
+#include <game/client/render.h>
+#include <game/client/ui.h>
+
+#include "menus.h"
+
+enum
+{
+	NUM_MODES=5,
+	MAX_MAPS=128,
+	MAX_ROTATION=700, // sv_maprotation has 768 characters
+
+	PAGE_SETUP=0,
+	PAGE_RUNNING,
+
+	CONFIRM_NONE=0,
+	CONFIRM_STOP,
+	CONFIRM_CLOSE,
+};
+
+static const char *s_pServerConfig = "serveur.cfg";
+static const char *s_pChoiceMark = "#@ "; // lines for this window, comments for the server
+
+static const struct
+{
+	const char *m_pType;
+	const char *m_pIcon;
+	const char *m_pName;
+	bool m_Teams;
+	bool m_Classes;
+	const char *m_pMap;
+	const char *m_pRotation;
+	int m_Score;
+	int m_ScoreStep;
+} s_aModes[NUM_MODES] = {
+	{"dm", "DM", "Chacun pour soi", false, true, "dm1", "dm1 dm2 dm3 dm6 dm7 dm8 dm9", 20, 5},
+	{"tdm", "TDM", "Par équipes", true, true, "dm2", "dm1 dm2 dm3 dm6 dm7 dm8 dm9", 50, 10},
+	{"ctf", "CTF", "Capture du drapeau", true, true, "ctf1", "ctf1 ctf2 ctf3 ctf4 ctf5 ctf6 ctf7 ctf8", 600, 100},
+	{"lms", "LMS", "Dernier survivant", false, false, "lms1", "lms1", 20, 1},
+	{"lts", "LTS", "Dernière équipe", true, false, "lms1", "lms1", 20, 1},
+};
+
+struct CAeServerMap
+{
+	char m_aName[64];
+	bool m_Loaded;
+	bool m_Valid;
+	bool m_Flags; // has both flag stands
+	IGraphics::CTextureHandle m_Texture;
+	float m_Aspect;
+	int m_CardID;
+	int m_RotationID;
+
+	bool operator<(const CAeServerMap &Other) const { return str_comp_nocase(m_aName, Other.m_aName) < 0; }
+};
+
+struct CAeServerPlayer
+{
+	int m_ID;
+	int m_Ingame;
+	int m_Team;
+	int m_Class;
+	int m_Score;
+	char m_aName[64];
+};
+
+struct CAeServerWindow
+{
+	// choices
+	int m_Mode;
+	int m_Classes;
+	char m_aaMap[NUM_MODES][64];
+	char m_aaRotation[NUM_MODES][MAX_ROTATION];
+	int m_aScore[NUM_MODES];
+	int m_TimeLimit;
+	int m_Warmup;
+	int m_MaxPlayers;
+	int m_TeamDamage;
+	int m_TeamBalance;
+	int m_Powerups;
+	int m_Votes;
+	int m_InstantClass;
+	int m_Selfheal;
+	int m_Destructible;
+	int m_Port;
+	char m_aName[64];
+	char m_aPassword[32];
+	char m_aAdminPassword[32];
+
+	// maps
+	CAeServerMap m_aMaps[MAX_MAPS];
+	int m_NumMaps;
+	int m_NextLoad;
+
+	// running server
+	int m_Page;
+	int m_Confirm;
+	CAeProcess m_Process;
+	bool m_Online;
+	bool m_Stopping;
+	int64 m_StopTime;
+	int64 m_StartTime;
+	int m_StartedMode;
+	int m_StartedPort;
+	bool m_StartedClasses;
+	bool m_HasPassword;
+	char m_aFailure[16];
+	char m_aCurrentMap[64];
+	char m_aWantedMap[64];
+	CAeServerPlayer m_aPlayers[MAX_CLIENTS];
+	int m_NumPlayers;
+	CAeServerPlayer m_aNewPlayers[MAX_CLIENTS];
+	int m_NumNewPlayers;
+	char m_aNewMap[64];
+	char m_aaAddresses[4][32];
+	int m_NumAddresses;
+
+	char m_aMessage[256];
+	bool m_CloseNow;
+};
+
+//////////////////////////////////////////////////
+// helpers
+//////////////////////////////////////////////////
+static bool ValidMapName(const char *pName)
+{
+	// the rotation is a list with separators, the rest is special in the console
+	if(!pName[0] || pName[0] == '.' || str_length(pName) >= 64)
+		return false;
+	for(; *pName; pName++)
+		if((unsigned char)*pName <= ' ' || *pName == ';' || *pName == ',' || *pName == '"' || *pName == '\\' || *pName == '#' || *pName == '/' || *pName == 127)
+			return false;
+	return true;
+}
+
+static bool InRotation(const char *pRotation, const char *pMap)
+{
+	const int Length = str_length(pMap);
+	while(*pRotation)
+	{
+		int Word = 0;
+		while(pRotation[Word] && pRotation[Word] != ' ')
+			Word++;
+		if(Word == Length && str_comp_num(pRotation, pMap, Length) == 0)
+			return true;
+		pRotation += Word;
+		while(*pRotation == ' ')
+			pRotation++;
+	}
+	return false;
+}
+
+// makes a string safe between quotes in a config
+static const char *Quoted(char *pDst, int Size, const char *pSrc)
+{
+	int k = 0;
+	for(; *pSrc && k < Size-2; pSrc++)
+	{
+		if(*pSrc == '"' || *pSrc == '\\')
+			pDst[k++] = '\\';
+		pDst[k++] = (unsigned char)*pSrc < ' ' ? ' ' : *pSrc;
+	}
+	pDst[k] = 0;
+	return pDst;
+}
+
+static void WriteLine(IOHANDLE File, const char *pLine)
+{
+	io_write(File, pLine, str_length(pLine));
+	io_write_newline(File);
+}
+
+static void WriteInt(IOHANDLE File, const char *pName, int Value)
+{
+	char aBuf[128];
+	str_format(aBuf, sizeof(aBuf), "%s %d", pName, Value);
+	WriteLine(File, aBuf);
+}
+
+static void WriteStr(IOHANDLE File, const char *pName, const char *pValue)
+{
+	char aValue[MAX_ROTATION*2], aBuf[MAX_ROTATION*2+64];
+	str_format(aBuf, sizeof(aBuf), "%s \"%s\"", pName, Quoted(aValue, sizeof(aValue), pValue));
+	WriteLine(File, aBuf);
+}
+
+//////////////////////////////////////////////////
+// choices
+//////////////////////////////////////////////////
+struct CAeChoice
+{
+	const char *m_pName;
+	int *m_pValue;
+	int m_Min;
+	int m_Max;
+};
+
+static int AeChoices(CAeServerWindow *p, CAeChoice *pChoices)
+{
+	int Num = 0;
+	#define CHOICE(Name, Value, Min, Max) { CAeChoice c = {Name, &p->Value, Min, Max}; pChoices[Num++] = c; }
+	CHOICE("mode", m_Mode, 0, NUM_MODES-1)
+	CHOICE("classes", m_Classes, 0, 1)
+	CHOICE("score0", m_aScore[0], 0, 1000)
+	CHOICE("score1", m_aScore[1], 0, 1000)
+	CHOICE("score2", m_aScore[2], 0, 1000)
+	CHOICE("score3", m_aScore[3], 0, 1000)
+	CHOICE("score4", m_aScore[4], 0, 1000)
+	CHOICE("time", m_TimeLimit, 0, 120)
+	CHOICE("warmup", m_Warmup, 0, 120)
+	CHOICE("players", m_MaxPlayers, 2, MAX_PLAYERS)
+	CHOICE("teamdamage", m_TeamDamage, 0, 1)
+	CHOICE("teambalance", m_TeamBalance, 0, 1)
+	CHOICE("powerups", m_Powerups, 0, 1)
+	CHOICE("votes", m_Votes, 0, 1)
+	CHOICE("instantclass", m_InstantClass, 0, 1)
+	CHOICE("selfheal", m_Selfheal, 0, 1)
+	CHOICE("destructible", m_Destructible, 0, 1)
+	CHOICE("port", m_Port, 1024, 65535)
+	#undef CHOICE
+	return Num;
+}
+
+static void AeLoadChoices(CAeServerWindow *p, IStorage *pStorage)
+{
+	p->m_Mode = 0;
+	p->m_Classes = 1;
+	for(int i = 0; i < NUM_MODES; i++)
+	{
+		str_copy(p->m_aaMap[i], s_aModes[i].m_pMap, sizeof(p->m_aaMap[i]));
+		str_copy(p->m_aaRotation[i], s_aModes[i].m_pRotation, sizeof(p->m_aaRotation[i]));
+		p->m_aScore[i] = s_aModes[i].m_Score;
+	}
+	p->m_MaxPlayers = MAX_PLAYERS;
+	p->m_TeamBalance = 1;
+	p->m_Powerups = 1;
+	p->m_Votes = 1;
+	p->m_Destructible = 1;
+	p->m_Port = 8303;
+	str_copy(p->m_aName, "AnnoeuLan", sizeof(p->m_aName));
+
+	IOHANDLE File = pStorage->OpenFile(s_pServerConfig, IOFLAG_READ, IStorage::TYPE_SAVE);
+	if(!File)
+		return;
+	CAeChoice aChoices[32];
+	const int Num = AeChoices(p, aChoices);
+	CLineReader Reader;
+	Reader.Init(File);
+	while(const char *pLine = Reader.Get())
+	{
+		const char *pKey = str_startswith(pLine, s_pChoiceMark);
+		if(!pKey)
+			continue;
+		for(int i = 0; i < Num; i++)
+		{
+			const char *pValue = str_startswith(pKey, aChoices[i].m_pName);
+			if(pValue && *pValue == ' ')
+				*aChoices[i].m_pValue = clamp(str_toint(pValue+1), aChoices[i].m_Min, aChoices[i].m_Max);
+		}
+		const struct { const char *m_pName; char *m_pValue; int m_Size; } aTexts[] = {
+			{"name ", p->m_aName, sizeof(p->m_aName)},
+			{"password ", p->m_aPassword, sizeof(p->m_aPassword)},
+			{"admin ", p->m_aAdminPassword, sizeof(p->m_aAdminPassword)},
+		};
+		for(int i = 0; i < 3; i++)
+			if(const char *pValue = str_startswith(pKey, aTexts[i].m_pName))
+			{
+				if(str_utf8_check(pValue))
+				{
+					str_copy(aTexts[i].m_pValue, pValue, aTexts[i].m_Size);
+					str_sanitize_cc(aTexts[i].m_pValue);
+				}
+			}
+		for(int i = 0; i < NUM_MODES; i++)
+		{
+			char aName[32];
+			str_format(aName, sizeof(aName), "map%d ", i);
+			if(const char *pValue = str_startswith(pKey, aName))
+				str_copy(p->m_aaMap[i], pValue, sizeof(p->m_aaMap[i]));
+			str_format(aName, sizeof(aName), "rotation%d ", i);
+			if(const char *pValue = str_startswith(pKey, aName))
+				str_copy(p->m_aaRotation[i], pValue, sizeof(p->m_aaRotation[i]));
+		}
+	}
+	io_close(File);
+}
+
+static bool AeSaveChoices(CAeServerWindow *p, IStorage *pStorage)
+{
+	IOHANDLE File = pStorage->OpenFile(s_pServerConfig, IOFLAG_WRITE, IStorage::TYPE_SAVE);
+	if(!File)
+		return false;
+	const int Mode = p->m_Mode;
+	const bool Classes = p->m_Classes && s_aModes[Mode].m_Classes;
+	char aBuf[1024];
+
+	WriteLine(File, "# Ecrit par la fenetre du serveur (teeworlds_srv.exe) a chaque lancement.");
+	WriteStr(File, "sv_name", p->m_aName[0] ? p->m_aName : "AnnoeuLan");
+	WriteStr(File, "sv_gametype", s_aModes[Mode].m_pType);
+	WriteInt(File, "sv_ae_classes", Classes);
+	WriteStr(File, "sv_map", p->m_aaMap[Mode]);
+	WriteStr(File, "sv_maprotation", p->m_aaRotation[Mode]);
+	WriteInt(File, "sv_scorelimit", p->m_aScore[Mode]);
+	WriteInt(File, "sv_timelimit", p->m_TimeLimit);
+	WriteInt(File, "sv_warmup", p->m_Warmup);
+	WriteInt(File, "sv_max_clients", p->m_MaxPlayers);
+	WriteInt(File, "sv_max_clients_per_ip", 4);
+	WriteInt(File, "sv_player_slots", p->m_MaxPlayers);
+	WriteInt(File, "sv_teamdamage", p->m_TeamDamage);
+	WriteInt(File, "sv_teambalance_time", p->m_TeamBalance);
+	WriteInt(File, "sv_powerups", p->m_Powerups);
+	WriteInt(File, "sv_ae_instant_class", p->m_InstantClass);
+	WriteInt(File, "sv_ae_medic_selfheal", p->m_Selfheal);
+	WriteInt(File, "sv_ae_destructible", p->m_Destructible);
+	WriteStr(File, "password", p->m_aPassword);
+	if(p->m_aAdminPassword[0])
+		WriteStr(File, "sv_rcon_password", p->m_aAdminPassword);
+	WriteInt(File, "sv_port", p->m_Port);
+	WriteInt(File, "sv_register", 0);
+	WriteInt(File, "sv_vote_kick", p->m_Votes);
+	WriteInt(File, "sv_vote_spectate", p->m_Votes);
+	if(p->m_Votes)
+	{
+		WriteLine(File, "add_vote \"Recommencer la partie\" \"restart\"");
+		if(s_aModes[Mode].m_Classes)
+		{
+			WriteLine(File, "add_vote \"Avec les classes\" \"sv_ae_classes 1\"");
+			WriteLine(File, "add_vote \"Jeu de base, sans classes\" \"sv_ae_classes 0\"");
+		}
+		for(int i = 0; i < p->m_NumMaps; i++)
+			if(InRotation(p->m_aaRotation[Mode], p->m_aMaps[i].m_aName))
+			{
+				str_format(aBuf, sizeof(aBuf), "add_vote \"Carte %s\" \"change_map %s\"", p->m_aMaps[i].m_aName, p->m_aMaps[i].m_aName);
+				WriteLine(File, aBuf);
+			}
+	}
+
+	WriteLine(File, "");
+	WriteLine(File, "# Choix de la fenetre");
+	CAeChoice aChoices[32];
+	const int Num = AeChoices(p, aChoices);
+	for(int i = 0; i < Num; i++)
+	{
+		str_format(aBuf, sizeof(aBuf), "%s%s", s_pChoiceMark, aChoices[i].m_pName);
+		WriteInt(File, aBuf, *aChoices[i].m_pValue);
+	}
+	str_format(aBuf, sizeof(aBuf), "%sname %s", s_pChoiceMark, p->m_aName);
+	WriteLine(File, aBuf);
+	str_format(aBuf, sizeof(aBuf), "%spassword %s", s_pChoiceMark, p->m_aPassword);
+	WriteLine(File, aBuf);
+	str_format(aBuf, sizeof(aBuf), "%sadmin %s", s_pChoiceMark, p->m_aAdminPassword);
+	WriteLine(File, aBuf);
+	for(int i = 0; i < NUM_MODES; i++)
+	{
+		str_format(aBuf, sizeof(aBuf), "%smap%d %s", s_pChoiceMark, i, p->m_aaMap[i]);
+		WriteLine(File, aBuf);
+		str_format(aBuf, sizeof(aBuf), "%srotation%d %s", s_pChoiceMark, i, p->m_aaRotation[i]);
+		WriteLine(File, aBuf);
+	}
+	io_close(File);
+	return true;
+}
+
+//////////////////////////////////////////////////
+// maps
+//////////////////////////////////////////////////
+static int AeMapScan(const char *pName, int IsDir, int DirType, void *pUser)
+{
+	CAeServerWindow *p = (CAeServerWindow *)pUser;
+	const char *pSuffix = str_endswith(pName, ".map");
+	if(IsDir || !pSuffix || p->m_NumMaps >= MAX_MAPS)
+		return 0;
+	CAeServerMap Map;
+	mem_zero(&Map, sizeof(Map));
+	Map.m_Texture.Invalidate();
+	str_truncate(Map.m_aName, sizeof(Map.m_aName), pName, pSuffix-pName);
+	if(!ValidMapName(Map.m_aName) || pSuffix-pName >= (int)sizeof(Map.m_aName))
+		return 0;
+	for(int i = 0; i < p->m_NumMaps; i++)
+		if(str_comp(p->m_aMaps[i].m_aName, Map.m_aName) == 0)
+			return 0;
+
+	// keep the list sorted
+	int Pos = p->m_NumMaps++;
+	for(; Pos > 0 && Map < p->m_aMaps[Pos-1]; Pos--)
+		p->m_aMaps[Pos] = p->m_aMaps[Pos-1];
+	p->m_aMaps[Pos] = Map;
+	return 0;
+}
+
+// draws a small picture of the map out of its game layer
+static void AeLoadMap(CAeServerMap *pMap, IStorage *pStorage, IGraphics *pGraphics)
+{
+	pMap->m_Loaded = true;
+	char aBuf[128];
+	str_format(aBuf, sizeof(aBuf), "maps/%s.map", pMap->m_aName);
+	IEngineMap *pFile = CreateEngineMap();
+	const CMapItemLayerTilemap *pLayer = 0;
+	if(pFile->Load(aBuf, pStorage))
+	{
+		int Start, Num;
+		pFile->GetType(MAPITEMTYPE_LAYER, &Start, &Num);
+		for(int i = 0; i < Num && !pLayer; i++)
+		{
+			const CMapItemLayer *pItem = (const CMapItemLayer *)pFile->GetItem(Start+i, 0, 0);
+			if(pItem->m_Type == LAYERTYPE_TILES && ((const CMapItemLayerTilemap *)pItem)->m_Flags&TILESLAYERFLAG_GAME)
+				pLayer = (const CMapItemLayerTilemap *)pItem;
+		}
+	}
+	const CTile *pTiles = pLayer ? (const CTile *)pFile->GetData(pLayer->m_Data) : 0;
+	if(pTiles && pLayer->m_Width > 0 && pLayer->m_Height > 0)
+	{
+		const int w = pLayer->m_Width, h = pLayer->m_Height;
+		// leave out the solid border
+		int x0 = w, y0 = h, x1 = -1, y1 = -1;
+		bool Red = false, Blue = false;
+		for(int y = 0; y < h; y++)
+			for(int x = 0; x < w; x++)
+			{
+				const int Index = pTiles[y*w+x].m_Index;
+				if(Index == TILE_SOLID || Index == TILE_NOHOOK)
+					continue;
+				x0 = min(x0, x); x1 = max(x1, x);
+				y0 = min(y0, y); y1 = max(y1, y);
+				Red |= Index == ENTITY_OFFSET+ENTITY_FLAGSTAND_RED;
+				Blue |= Index == ENTITY_OFFSET+ENTITY_FLAGSTAND_BLUE;
+			}
+		if(x1 >= 0)
+		{
+			pMap->m_Valid = true;
+			pMap->m_Flags = Red && Blue;
+			x0 = max(x0-2, 0); x1 = min(x1+2, w-1);
+			y0 = max(y0-2, 0); y1 = min(y1+2, h-1);
+			const int mw = x1-x0+1, mh = y1-y0+1;
+			pMap->m_Aspect = mw/(float)mh;
+			// two pixels for a tile, big maps are made smaller
+			const float Scale = min(2.0f, 512.0f/max(mw, mh));
+			const int tw = max(1, (int)(mw*Scale)), th = max(1, (int)(mh*Scale));
+			unsigned char *pData = (unsigned char *)mem_alloc(tw*th*4, 1);
+			for(int y = 0; y < th; y++)
+				for(int x = 0; x < tw; x++)
+				{
+					const int mx = x0+min((int)(x/Scale), mw-1), my = y0+min((int)(y/Scale), mh-1);
+					const int Index = pTiles[my*w+mx].m_Index;
+					const float t = y/(float)th;
+					vec3 Color = mix(vec3(0.42f, 0.62f, 0.85f), vec3(0.72f, 0.85f, 0.96f), t); // sky
+					if(Index == TILE_SOLID)
+					{
+						const int Above = my > 0 ? pTiles[(my-1)*w+mx].m_Index : (int)TILE_SOLID;
+						Color = Above == TILE_SOLID || Above == TILE_NOHOOK ? vec3(0.50f, 0.33f, 0.18f) : vec3(0.42f, 0.74f, 0.16f);
+					}
+					else if(Index == TILE_NOHOOK)
+						Color = vec3(0.34f, 0.36f, 0.42f);
+					else if(Index == TILE_DEATH)
+						Color = vec3(0.80f, 0.22f, 0.20f);
+					pData[(y*tw+x)*4+0] = (unsigned char)(Color.r*255);
+					pData[(y*tw+x)*4+1] = (unsigned char)(Color.g*255);
+					pData[(y*tw+x)*4+2] = (unsigned char)(Color.b*255);
+					pData[(y*tw+x)*4+3] = 255;
+				}
+			// flags and other things to pick up
+			for(int my = y0; my <= y1; my++)
+				for(int mx = x0; mx <= x1; mx++)
+				{
+					const int Entity = pTiles[my*w+mx].m_Index-ENTITY_OFFSET;
+					const bool Flag = Entity == ENTITY_FLAGSTAND_RED || Entity == ENTITY_FLAGSTAND_BLUE;
+					if(!Flag && (Entity < ENTITY_ARMOR_1 || Entity > ENTITY_WEAPON_LASER))
+						continue;
+					const int Size = Flag ? 3 : 1;
+					const vec3 Color = Entity == ENTITY_FLAGSTAND_RED ? vec3(1.0f, 0.15f, 0.15f) : Entity == ENTITY_FLAGSTAND_BLUE ? vec3(0.1f, 0.25f, 1.0f) :
+						Entity == ENTITY_HEALTH_1 ? vec3(0.95f, 0.30f, 0.35f) : Entity == ENTITY_ARMOR_1 ? vec3(0.95f, 0.95f, 0.98f) : vec3(1.0f, 0.80f, 0.15f);
+					const int cx = (int)((mx-x0+0.5f)*Scale), cy = (int)((my-y0+0.5f)*Scale);
+					for(int y = max(cy-Size, 0); y < min(cy+Size, th); y++)
+						for(int x = max(cx-Size, 0); x < min(cx+Size, tw); x++)
+						{
+							pData[(y*tw+x)*4+0] = (unsigned char)(Color.r*255);
+							pData[(y*tw+x)*4+1] = (unsigned char)(Color.g*255);
+							pData[(y*tw+x)*4+2] = (unsigned char)(Color.b*255);
+						}
+				}
+			pMap->m_Texture = pGraphics->LoadTextureRaw(tw, th, CImageInfo::FORMAT_RGBA, pData, CImageInfo::FORMAT_RGBA, IGraphics::TEXLOAD_NORESAMPLE);
+			mem_free(pData);
+		}
+	}
+	pFile->Unload();
+	delete pFile;
+}
+
+// drops maps which don't exist (any more) and makes sure that there is a first map
+static void AeCheckMaps(CAeServerWindow *p)
+{
+	for(int m = 0; m < NUM_MODES; m++)
+	{
+		const bool Flags = str_comp(s_aModes[m].m_pType, "ctf") == 0;
+		char aRotation[MAX_ROTATION] = {0};
+		const CAeServerMap *pFirst = 0;
+		bool Found = false;
+		for(int i = 0; i < p->m_NumMaps; i++)
+		{
+			const CAeServerMap *pMap = &p->m_aMaps[i];
+			if(!pMap->m_Valid || pMap->m_Flags != Flags)
+				continue;
+			if(!pFirst)
+				pFirst = pMap;
+			Found |= str_comp(pMap->m_aName, p->m_aaMap[m]) == 0;
+			if(InRotation(p->m_aaRotation[m], pMap->m_aName) && str_length(aRotation)+str_length(pMap->m_aName)+2 < MAX_ROTATION)
+			{
+				if(aRotation[0])
+					str_append(aRotation, " ", sizeof(aRotation));
+				str_append(aRotation, pMap->m_aName, sizeof(aRotation));
+			}
+		}
+		if(!Found)
+			str_copy(p->m_aaMap[m], pFirst ? pFirst->m_aName : "", sizeof(p->m_aaMap[m]));
+		str_copy(p->m_aaRotation[m], aRotation, sizeof(p->m_aaRotation[m]));
+	}
+}
+
+static void AeToggleRotation(CAeServerWindow *p, const char *pMap)
+{
+	char *pRotation = p->m_aaRotation[p->m_Mode];
+	const bool Remove = InRotation(pRotation, pMap);
+	char aNew[MAX_ROTATION] = {0};
+	for(int i = 0; i < p->m_NumMaps; i++)
+	{
+		const char *pName = p->m_aMaps[i].m_aName;
+		const bool This = str_comp(pName, pMap) == 0;
+		if(This ? Remove : !InRotation(pRotation, pName))
+			continue;
+		if(str_length(aNew)+str_length(pName)+2 >= MAX_ROTATION)
+			break;
+		if(aNew[0])
+			str_append(aNew, " ", sizeof(aNew));
+		str_append(aNew, pName, sizeof(aNew));
+	}
+	str_copy(pRotation, aNew, MAX_ROTATION);
+}
+
+//////////////////////////////////////////////////
+// server process
+//////////////////////////////////////////////////
+static void AeStart(CAeServerWindow *p, IStorage *pStorage)
+{
+	p->m_aMessage[0] = 0;
+	if(!p->m_aaMap[p->m_Mode][0])
+	{
+		str_copy(p->m_aMessage, "Il n'y a aucune carte pour ce mode dans le dossier data/maps.", sizeof(p->m_aMessage));
+		return;
+	}
+	if(!AeSaveChoices(p, pStorage))
+	{
+		str_copy(p->m_aMessage, "Impossible d'écrire dans le dossier du jeu : décompresse-le d'abord, par exemple sur le Bureau.", sizeof(p->m_aMessage));
+		return;
+	}
+	const char *apArgs[] = {"--ui-pipe", "-f", s_pServerConfig};
+	if(!p->m_Process.Start("teeworlds_srv", apArgs, 3))
+	{
+		str_copy(p->m_aMessage, "teeworlds_srv.exe est introuvable ou bloqué. Il doit rester dans le même dossier que teeworlds.exe.", sizeof(p->m_aMessage));
+		return;
+	}
+	p->m_Page = PAGE_RUNNING;
+	p->m_Online = false;
+	p->m_Stopping = false;
+	p->m_StartTime = time_get();
+	p->m_StartedMode = p->m_Mode;
+	p->m_StartedPort = p->m_Port;
+	p->m_StartedClasses = p->m_Classes && s_aModes[p->m_Mode].m_Classes;
+	p->m_HasPassword = p->m_aPassword[0] != 0;
+	p->m_aFailure[0] = 0;
+	p->m_NumPlayers = p->m_NumNewPlayers = 0;
+	str_copy(p->m_aCurrentMap, p->m_aaMap[p->m_Mode], sizeof(p->m_aCurrentMap));
+	str_copy(p->m_aWantedMap, p->m_aCurrentMap, sizeof(p->m_aWantedMap));
+	p->m_NumAddresses = AeLocalAddresses(p->m_aaAddresses, 4);
+}
+
+static void AeStop(CAeServerWindow *p)
+{
+	if(p->m_Stopping)
+		return;
+	p->m_Stopping = true;
+	p->m_StopTime = time_get();
+	p->m_Process.RequestStop();
+}
+
+static void AeParseLine(CAeServerWindow *p, char *pLine)
+{
+	// fields are separated by tabs, a name is always the last one
+	char *apFields[8];
+	int Num = 0;
+	const int Max = pLine[0] == 'P' ? 7 : 8;
+	for(char *pPos = pLine; Num < Max;)
+	{
+		apFields[Num++] = pPos;
+		if(Num == Max)
+			break;
+		while(*pPos && *pPos != '\t')
+			pPos++;
+		if(!*pPos)
+			break;
+		*pPos++ = 0;
+	}
+	if(str_comp(apFields[0], "X") == 0 && Num >= 2)
+		str_copy(p->m_aFailure, apFields[1], sizeof(p->m_aFailure));
+	else if(str_comp(apFields[0], "S") == 0 && Num >= 3)
+	{
+		str_copy(p->m_aNewMap, apFields[2], sizeof(p->m_aNewMap));
+		p->m_NumNewPlayers = 0;
+	}
+	else if(str_comp(apFields[0], "P") == 0 && Num == 7 && p->m_NumNewPlayers < MAX_CLIENTS)
+	{
+		CAeServerPlayer *pPlayer = &p->m_aNewPlayers[p->m_NumNewPlayers++];
+		pPlayer->m_ID = clamp(str_toint(apFields[1]), 0, MAX_CLIENTS-1);
+		pPlayer->m_Ingame = str_toint(apFields[2]);
+		pPlayer->m_Team = str_toint(apFields[3]);
+		pPlayer->m_Class = clamp(str_toint(apFields[4]), -1, NUM_AE_CLASSES-1);
+		pPlayer->m_Score = str_toint(apFields[5]);
+		str_copy(pPlayer->m_aName, str_utf8_check(apFields[6]) ? apFields[6] : "?", sizeof(pPlayer->m_aName));
+	}
+	else if(str_comp(apFields[0], "E") == 0)
+	{
+		// the state is complete
+		if(str_comp(p->m_aCurrentMap, p->m_aNewMap) != 0)
+		{
+			str_copy(p->m_aCurrentMap, p->m_aNewMap, sizeof(p->m_aCurrentMap));
+			str_copy(p->m_aWantedMap, p->m_aNewMap, sizeof(p->m_aWantedMap));
+		}
+		mem_copy(p->m_aPlayers, p->m_aNewPlayers, sizeof(p->m_aPlayers));
+		p->m_NumPlayers = p->m_NumNewPlayers;
+		p->m_Online = true;
+	}
+}
+
+static void AeUpdate(CAeServerWindow *p)
+{
+	char aLine[AE_PIPE_LINE];
+	while(p->m_Process.ReadLine(aLine, sizeof(aLine)))
+		AeParseLine(p, aLine);
+	if(p->m_Page != PAGE_RUNNING)
+		return;
+
+	if(p->m_Process.Running())
+	{
+		// it doesn't react any more
+		if(p->m_Stopping && time_get() > p->m_StopTime+4*time_freq())
+			p->m_Process.Stop(0);
+		else
+			return;
+	}
+	else
+		p->m_Process.Stop(0);
+
+	// the last words
+	while(p->m_Process.ReadLine(aLine, sizeof(aLine)))
+		AeParseLine(p, aLine);
+	p->m_Page = PAGE_SETUP;
+	if(p->m_Confirm == CONFIRM_STOP)
+		p->m_Confirm = CONFIRM_NONE;
+	if(p->m_Stopping)
+		str_copy(p->m_aMessage, "Le serveur est arrêté.", sizeof(p->m_aMessage));
+	else if(str_comp(p->m_aFailure, "port") == 0)
+		str_format(p->m_aMessage, sizeof(p->m_aMessage), "Le port %d est déjà pris : un autre serveur tourne sur ce PC. Ferme-le ou change de port.", p->m_StartedPort);
+	else if(str_comp(p->m_aFailure, "map") == 0)
+		str_format(p->m_aMessage, sizeof(p->m_aMessage), "La carte %s ne peut pas être chargée. Choisis-en une autre.", p->m_aaMap[p->m_Mode]);
+	else
+		str_format(p->m_aMessage, sizeof(p->m_aMessage), "Le serveur s'est arrêté tout seul (code %d). Relance-le.", p->m_Process.ExitCode());
+	p->m_Stopping = false;
+}
+
+//////////////////////////////////////////////////
+// window
+//////////////////////////////////////////////////
+void CMenus::AeServerInit()
+{
+	m_pAeServer = new CAeServerWindow();
+	AeLoadChoices(m_pAeServer, Storage());
+	Storage()->ListDirectory(IStorage::TYPE_ALL, "maps", AeMapScan, m_pAeServer);
+}
+
+void CMenus::AeServerShutdown()
+{
+	if(!m_pAeServer)
+		return;
+	if(m_pAeServer->m_Page == PAGE_SETUP)
+		AeSaveChoices(m_pAeServer, Storage());
+	m_pAeServer->m_Process.Stop(3000);
+	delete m_pAeServer;
+	m_pAeServer = 0;
+}
+
+bool CMenus::AeServerCloseWindow()
+{
+	if(!m_pAeServer || m_pAeServer->m_Page != PAGE_RUNNING || !m_pAeServer->m_NumPlayers || m_pAeServer->m_Confirm == CONFIRM_CLOSE)
+		return true;
+	m_pAeServer->m_Confirm = CONFIRM_CLOSE;
+	return false;
+}
+
+// a label which gets smaller until it fits
+void CMenus::AeLabel(const CUIRect *pRect, const char *pText, float Size, CUI::EAlignment Align)
+{
+	const float Width = TextRender()->TextWidth(0, Size, pText, -1, -1.0f);
+	if(Width > pRect->w && Width > 0)
+		Size *= pRect->w/Width;
+	CUIRect Rect = *pRect;
+	Rect.y += (pRect->h-Size*1.25f)/2; // centered
+	UI()->DoLabel(&Rect, pText, Size, Align);
+}
+
+void CMenus::AeTitle(CUIRect *pView, const char *pText)
+{
+	CUIRect Label;
+	pView->HSplitTop(20.0f, &Label, pView);
+	TextRender()->TextColor(1.0f, 0.80f, 0.15f, 1.0f);
+	AeLabel(&Label, pText, 14.0f, CUI::ALIGN_LEFT);
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+}
+
+int CMenus::AeButton(CButtonContainer *pBC, const char *pText, const CUIRect *pRect, vec4 Color, float Size, int Corners)
+{
+	const float Fade = ButtonFade(pBC, 0.6f)/0.6f;
+	RenderTools()->DrawUIRect(pRect, mix(Color, vec4(1.0f, 1.0f, 1.0f, 0.85f), Fade), Corners, 7.0f);
+	CUIRect Label;
+	pRect->VMargin(8.0f, &Label);
+	TextRender()->TextColor(1.0f-Fade, 1.0f-Fade, 1.0f-Fade, 1.0f);
+	TextRender()->TextOutlineColor(Fade, Fade, Fade, 0.25f);
+	AeLabel(&Label, pText, Size, CUI::ALIGN_CENTER);
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+	TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
+	return UI()->DoButtonLogic(pBC->GetID(), pRect);
+}
+
+// [-] label: value [+]
+void CMenus::AeNumber(CButtonContainer *pButtons, const CUIRect *pRect, const char *pLabel, int *pValue, int Min, int Max, int Step, const char *pUnit, bool Infinite)
+{
+	RenderTools()->DrawUIRect(pRect, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+	CUIRect Less, More, Label;
+	pRect->VSplitLeft(pRect->h*1.3f, &Less, &Label);
+	Label.VSplitRight(pRect->h*1.3f, &Label, &More);
+	// always go to a multiple of the step
+	if(DoButton_Menu(&pButtons[0], "-", 0, &Less, 0, CUI::CORNER_L))
+		*pValue = max(Min, (*pValue-1)/Step*Step);
+	if(DoButton_Menu(&pButtons[1], "+", 0, &More, 0, CUI::CORNER_R))
+		*pValue = min(Max, (*pValue/Step+1)*Step);
+	char aBuf[128];
+	if(Infinite && *pValue == 0)
+		str_format(aBuf, sizeof(aBuf), "%s : sans limite", pLabel);
+	else
+		str_format(aBuf, sizeof(aBuf), "%s : %d%s", pLabel, *pValue, pUnit);
+	Label.VMargin(4.0f, &Label);
+	AeLabel(&Label, aBuf, 12.0f, CUI::ALIGN_CENTER);
+}
+
+// two buttons, one of them is active
+void CMenus::AeChoice(CButtonContainer *pButtons, const CUIRect *pRect, const char *pLabel, const char *pOff, const char *pOn, int *pValue)
+{
+	RenderTools()->DrawUIRect(pRect, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+	CUIRect Label, Left, Right;
+	pRect->VSplitMid(&Label, &Right);
+	Right.VSplitMid(&Left, &Right);
+	Label.VSplitLeft(8.0f, 0, &Label);
+	AeLabel(&Label, pLabel, 12.0f, CUI::ALIGN_LEFT);
+	if(DoButton_Menu(&pButtons[0], pOff, !*pValue, &Left, 0, 0, 5.0f, 0.2f))
+		*pValue = 0;
+	if(DoButton_Menu(&pButtons[1], pOn, *pValue, &Right, 0, CUI::CORNER_R, 5.0f, 0.2f))
+		*pValue = 1;
+}
+
+void CMenus::AeMapList(CUIRect View, bool Setup)
+{
+	CAeServerWindow *p = m_pAeServer;
+	const int Mode = Setup ? p->m_Mode : p->m_StartedMode;
+	const bool Flags = str_comp(s_aModes[Mode].m_pType, "ctf") == 0;
+	char *pSelected = Setup ? p->m_aaMap[Mode] : p->m_aWantedMap;
+	const int Columns = 3;
+	const float Space = 6.0f;
+
+	static CScrollRegion s_aRegions[2];
+	CScrollRegion *pRegion = &s_aRegions[Setup];
+	vec2 Offset(0, 0);
+	CScrollRegionParams Params;
+	Params.m_ScrollbarWidth = 14.0f;
+	Params.m_ScrollSpeed = 10.0f;
+	pRegion->Begin(&View, &Offset, &Params);
+	View.y += Offset.y;
+	View.Margin(Space, &View);
+	const float w = (View.w-Space*(Columns-1))/Columns;
+	const float h = w*0.62f+22.0f;
+
+	int Num = 0;
+	for(int i = 0; i < p->m_NumMaps; i++)
+	{
+		CAeServerMap *pMap = &p->m_aMaps[i];
+		if(!pMap->m_Valid || pMap->m_Flags != Flags)
+			continue;
+		CUIRect Card = {View.x+(Num%Columns)*(w+Space), View.y+(Num/Columns)*(h+Space), w, h};
+		Num++;
+		CUIRect Area = {Card.x, Card.y, Card.w, Card.h+Space};
+		pRegion->AddRect(Area);
+		if(pRegion->IsRectClipped(Card))
+			continue;
+
+		const bool Selected = str_comp(pSelected, pMap->m_aName) == 0;
+		const bool Hot = UI()->HotItem() == &pMap->m_CardID || UI()->HotItem() == &pMap->m_RotationID;
+		RenderTools()->DrawUIRect(&Card, Selected ? vec4(1.0f, 0.80f, 0.15f, 0.95f) : Hot ? vec4(1.0f, 1.0f, 1.0f, 0.55f) : vec4(0.0f, 0.0f, 0.0f, 0.40f), CUI::CORNER_ALL, 6.0f);
+
+		CUIRect Picture, Label, Check;
+		Card.Margin(3.0f, &Picture);
+		Picture.HSplitBottom(20.0f, &Picture, &Label);
+		RenderTools()->DrawUIRect(&Picture, vec4(0.10f, 0.13f, 0.20f, 1.0f), 0, 0.0f);
+		CUIRect Image = Picture;
+		if(pMap->m_Aspect > Picture.w/Picture.h)
+		{
+			Image.h = Picture.w/pMap->m_Aspect;
+			Image.y += (Picture.h-Image.h)/2;
+		}
+		else
+		{
+			Image.w = Picture.h*pMap->m_Aspect;
+			Image.x += (Picture.w-Image.w)/2;
+		}
+		Graphics()->TextureSet(pMap->m_Texture);
+		Graphics()->QuadsBegin();
+		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+		IGraphics::CQuadItem Quad(Image.x, Image.y, Image.w, Image.h);
+		Graphics()->QuadsDrawTL(&Quad, 1);
+		Graphics()->QuadsEnd();
+
+		if(UI()->DoButtonLogic(&pMap->m_CardID, &Card))
+			str_copy(pSelected, pMap->m_aName, sizeof(p->m_aWantedMap));
+
+		Label.VSplitLeft(5.0f, 0, &Label);
+		if(Setup)
+		{
+			// play it again later?
+			Label.VSplitRight(22.0f, &Label, &Check);
+			const bool In = InRotation(p->m_aaRotation[Mode], pMap->m_aName);
+			Graphics()->TextureSet(g_pData->m_aImages[IMAGE_MENUICONS].m_Id);
+			Graphics()->QuadsBegin();
+			Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+			IGraphics::CQuadItem Box(Check.x+2.0f, Check.y+1.0f, 18.0f, 18.0f);
+			if(UI()->HotItem() == &pMap->m_RotationID)
+			{
+				RenderTools()->SelectSprite(SPRITE_MENU_CHECKBOX_HOVER);
+				Graphics()->QuadsDrawTL(&Box, 1);
+			}
+			RenderTools()->SelectSprite(In ? SPRITE_MENU_CHECKBOX_ACTIVE : SPRITE_MENU_CHECKBOX_INACTIVE);
+			Graphics()->QuadsDrawTL(&Box, 1);
+			Graphics()->QuadsEnd();
+			if(UI()->DoButtonLogic(&pMap->m_RotationID, &Check))
+				AeToggleRotation(p, pMap->m_aName);
+		}
+		if(Selected)
+		{
+			TextRender()->TextColor(0.05f, 0.05f, 0.05f, 1.0f);
+			TextRender()->TextOutlineColor(1.0f, 1.0f, 1.0f, 0.25f);
+		}
+		AeLabel(&Label, pMap->m_aName, 12.0f, CUI::ALIGN_LEFT);
+		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+		TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
+	}
+	pRegion->End();
+}
+
+void CMenus::AeSetupPage(CUIRect View)
+{
+	CAeServerWindow *p = m_pAeServer;
+	CUIRect Row, Button, Left, Right, Bottom;
+	const vec4 Yellow(1.0f, 0.80f, 0.15f, 0.95f);
+
+	// game mode
+	View.HSplitTop(46.0f, &Row, &View);
+	static CButtonContainer s_aModeButtons[NUM_MODES];
+	const float ModeWidth = (Row.w-4*6.0f)/NUM_MODES;
+	for(int i = 0; i < NUM_MODES; i++)
+	{
+		CUIRect Icon, Name, Description;
+		Row.VSplitLeft(ModeWidth, &Button, &Row);
+		Row.VSplitLeft(6.0f, 0, &Row);
+		const bool Active = p->m_Mode == i;
+		if(Active)
+			RenderTools()->DrawUIRect(&Button, Yellow, CUI::CORNER_ALL, 7.0f);
+		else
+		{
+			const float Fade = ButtonFade(&s_aModeButtons[i], 0.6f)/0.6f;
+			RenderTools()->DrawUIRect(&Button, mix(vec4(0.0f, 0.0f, 0.0f, 0.45f), vec4(1.0f, 1.0f, 1.0f, 0.5f), Fade), CUI::CORNER_ALL, 7.0f);
+		}
+		if(UI()->DoButtonLogic(s_aModeButtons[i].GetID(), &Button))
+			p->m_Mode = i;
+		Button.VSplitLeft(5.0f, 0, &Button);
+		Button.VSplitLeft(36.0f, &Icon, &Button);
+		Icon.HMargin(5.0f, &Icon);
+		DoGameIcon(s_aModes[i].m_pIcon, &Icon);
+		Button.VMargin(4.0f, &Button);
+		Button.HMargin(4.0f, &Button);
+		Button.HSplitMid(&Name, &Description);
+		if(Active)
+		{
+			TextRender()->TextColor(0.05f, 0.05f, 0.05f, 1.0f);
+			TextRender()->TextOutlineColor(1.0f, 1.0f, 1.0f, 0.25f);
+		}
+		AeLabel(&Name, s_aModes[i].m_pIcon, 16.0f, CUI::ALIGN_LEFT);
+		AeLabel(&Description, s_aModes[i].m_pName, 11.0f, CUI::ALIGN_LEFT);
+		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+		TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
+	}
+
+	View.HSplitTop(8.0f, 0, &View);
+	View.HSplitBottom(40.0f, &View, &Bottom);
+	View.HSplitBottom(8.0f, &View, 0);
+	View.VSplitMid(&Left, &Right, 10.0f);
+	const vec4 Panel(0.0f, 0.0f, 0.0f, 0.45f);
+
+	// maps
+	RenderTools()->DrawUIRect(&Left, Panel, CUI::CORNER_ALL, 7.0f);
+	Left.Margin(8.0f, &Left);
+	AeTitle(&Left, "Clique sur la première carte, coche celles qui suivent");
+	AeMapList(Left, true);
+
+	// settings
+	RenderTools()->DrawUIRect(&Right, Panel, CUI::CORNER_ALL, 7.0f);
+	Right.Margin(8.0f, &Right);
+	const float H = 22.0f, S = 3.0f;
+	CUIRect A, B;
+	#define ROW() Right.HSplitTop(H, &Row, &Right); Right.HSplitTop(S, 0, &Right); Row.VSplitMid(&A, &B, S)
+
+	AeTitle(&Right, "La partie");
+	static float s_aOffsets[4];
+	ROW();
+	DoEditBoxOption(p->m_aName, p->m_aName, sizeof(p->m_aName), &Row, "Nom du serveur", 130.0f, &s_aOffsets[0]);
+	ROW();
+	DoEditBoxOption(p->m_aPassword, p->m_aPassword, sizeof(p->m_aPassword), &Row, "Mot de passe", 130.0f, &s_aOffsets[1]);
+	static CButtonContainer s_aaNumbers[4][2];
+	ROW();
+	AeNumber(s_aaNumbers[0], &A, "Joueurs max", &p->m_MaxPlayers, 2, MAX_PLAYERS, 1, "", false);
+	AeNumber(s_aaNumbers[1], &B, "Score", &p->m_aScore[p->m_Mode], 0, 1000, s_aModes[p->m_Mode].m_ScoreStep, "", true);
+	ROW();
+	AeNumber(s_aaNumbers[2], &A, "Durée", &p->m_TimeLimit, 0, 120, 5, " min", true);
+	AeNumber(s_aaNumbers[3], &B, "Échauffement", &p->m_Warmup, 0, 120, 10, " s", false);
+	ROW();
+	if(DoButton_CheckBox(&p->m_Votes, "Votes des joueurs", p->m_Votes, &A))
+		p->m_Votes ^= 1;
+	const bool Classes = p->m_Classes && s_aModes[p->m_Mode].m_Classes;
+	if(DoButton_CheckBox(&p->m_Powerups, Classes ? "Caisses de munitions" : "Bonus ninja", p->m_Powerups, &B))
+		p->m_Powerups ^= 1;
+	if(s_aModes[p->m_Mode].m_Teams)
+	{
+		ROW();
+		if(DoButton_CheckBox(&p->m_TeamDamage, "Tir allié", p->m_TeamDamage, &A))
+			p->m_TeamDamage ^= 1;
+		if(DoButton_CheckBox(&p->m_TeamBalance, "Équilibrer les équipes", p->m_TeamBalance, &B))
+			p->m_TeamBalance ^= 1;
+	}
+
+	Right.HSplitTop(4.0f, 0, &Right);
+	AeTitle(&Right, "Les classes");
+	if(s_aModes[p->m_Mode].m_Classes)
+	{
+		static CButtonContainer s_aaChoices[2][2];
+		ROW();
+		AeChoice(s_aaChoices[0], &Row, "Style de jeu", "Jeu de base", "Avec classes", &p->m_Classes);
+		if(Classes)
+		{
+			ROW();
+			AeChoice(s_aaChoices[1], &Row, "Changer de classe", "À la mort", "Immédiat", &p->m_InstantClass);
+			ROW();
+			if(DoButton_CheckBox(&p->m_Selfheal, "Le médecin se soigne seul", p->m_Selfheal, &A))
+				p->m_Selfheal ^= 1;
+			if(DoButton_CheckBox(&p->m_Destructible, "Tourelles destructibles", p->m_Destructible, &B))
+				p->m_Destructible ^= 1;
+		}
+	}
+	else
+	{
+		Right.HSplitTop(H, &Row, &Right);
+		AeLabel(&Row, "Ce mode se joue avec les armes de base, sans classes.", 12.0f, CUI::ALIGN_LEFT);
+	}
+
+	Right.HSplitTop(4.0f, 0, &Right);
+	AeTitle(&Right, "Le réseau");
+	ROW();
+	static char s_aPort[6] = {0};
+	static bool s_PortActive = false;
+	const bool PortActive = UI()->LastActiveItem() == &p->m_Port;
+	if(!PortActive)
+	{
+		// leaving the box: take the number or go back to the last good one
+		const int Port = str_toint(s_aPort);
+		if(s_PortActive && Port >= 1024 && Port <= 65535)
+			p->m_Port = Port;
+		str_format(s_aPort, sizeof(s_aPort), "%d", p->m_Port);
+	}
+	s_PortActive = PortActive;
+	DoEditBoxOption(&p->m_Port, s_aPort, sizeof(s_aPort), &A, "Port", 60.0f, &s_aOffsets[2]);
+	DoEditBoxOption(p->m_aAdminPassword, p->m_aAdminPassword, sizeof(p->m_aAdminPassword), &B, "Code admin", 95.0f, &s_aOffsets[3]);
+	#undef ROW
+
+	// start
+	static CButtonContainer s_StartButton, s_QuitButton;
+	Bottom.VSplitLeft(120.0f, &Button, &Bottom);
+	Button.HMargin(4.0f, &Button);
+	if(AeButton(&s_QuitButton, "Quitter", &Button, vec4(0.0f, 0.0f, 0.0f, 0.45f), 16.0f))
+		p->m_CloseNow = true;
+	Bottom.VSplitRight(250.0f, &Bottom, &Button);
+	if(AeButton(&s_StartButton, "Lancer le serveur", &Button, vec4(0.15f, 0.62f, 0.20f, 0.9f), 20.0f))
+	{
+		const int Port = str_toint(s_aPort);
+		if(Port >= 1024 && Port <= 65535)
+			p->m_Port = Port;
+		UI()->ClearLastActiveItem();
+		AeStart(p, Storage());
+	}
+	Bottom.VMargin(10.0f, &Bottom);
+	if(p->m_aMessage[0])
+	{
+		Bottom.HMargin(4.0f, &Bottom);
+		RenderTools()->DrawUIRect(&Bottom, vec4(0.0f, 0.0f, 0.0f, 0.6f), CUI::CORNER_ALL, 7.0f);
+		Bottom.VMargin(8.0f, &Bottom);
+		AeLabel(&Bottom, p->m_aMessage, 13.0f, CUI::ALIGN_CENTER);
+	}
+}
+
+void CMenus::AeRunningPage(CUIRect View)
+{
+	CAeServerWindow *p = m_pAeServer;
+	CUIRect Head, Left, Right, Bottom, Row, Button, Label;
+	const vec4 Panel(0.0f, 0.0f, 0.0f, 0.45f);
+	char aBuf[256];
+
+	// state and address
+	View.HSplitTop(66.0f, &Head, &View);
+	RenderTools()->DrawUIRect(&Head, Panel, CUI::CORNER_ALL, 7.0f);
+	Head.Margin(8.0f, &Head);
+	CUIRect Icon;
+	Head.VSplitLeft(50.0f, &Icon, &Head);
+	DoGameIcon(s_aModes[p->m_StartedMode].m_pIcon, &Icon);
+	Head.VSplitLeft(8.0f, 0, &Head);
+	Head.VSplitMid(&Left, &Right, 10.0f);
+	Left.HSplitTop(26.0f, &Label, &Left);
+	const char *pState = p->m_Stopping ? "Arrêt du serveur..." : p->m_Online ? "Serveur en ligne" : "Démarrage du serveur...";
+	if(p->m_Online && !p->m_Stopping)
+		TextRender()->TextColor(0.45f, 1.0f, 0.45f, 1.0f);
+	AeLabel(&Label, pState, 19.0f, CUI::ALIGN_LEFT);
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+	str_format(aBuf, sizeof(aBuf), "%s - %s%s - carte %s", s_aModes[p->m_StartedMode].m_pIcon, s_aModes[p->m_StartedMode].m_pName,
+		p->m_StartedClasses ? ", avec classes" : "", p->m_aCurrentMap);
+	AeLabel(&Left, aBuf, 13.0f, CUI::ALIGN_LEFT);
+	Right.HSplitTop(26.0f, &Label, &Right);
+	if(p->m_NumAddresses)
+	{
+		str_format(aBuf, sizeof(aBuf), "Adresse : %s:%d", p->m_aaAddresses[0], p->m_StartedPort);
+		AeLabel(&Label, aBuf, 19.0f, CUI::ALIGN_LEFT);
+	}
+	else
+		AeLabel(&Label, "Aucun réseau trouvé sur ce PC.", 16.0f, CUI::ALIGN_LEFT);
+	str_copy(aBuf, p->m_HasPassword ? "Sur les autres PC : Jouer, puis Local. Mot de passe demandé." : "Sur les autres PC : teeworlds.exe, Jouer, puis Local.", sizeof(aBuf));
+	if(p->m_NumAddresses > 1)
+	{
+		str_copy(aBuf, "Autres adresses de ce PC : ", sizeof(aBuf));
+		for(int i = 1; i < p->m_NumAddresses; i++)
+		{
+			str_append(aBuf, p->m_aaAddresses[i], sizeof(aBuf));
+			if(i+1 < p->m_NumAddresses)
+				str_append(aBuf, ", ", sizeof(aBuf));
+		}
+	}
+	AeLabel(&Right, aBuf, 13.0f, CUI::ALIGN_LEFT);
+
+	View.HSplitTop(8.0f, 0, &View);
+	View.HSplitBottom(40.0f, &View, &Bottom);
+	View.HSplitBottom(8.0f, &View, 0);
+	View.VSplitMid(&Left, &Right, 10.0f);
+	const bool Ready = p->m_Online && !p->m_Stopping;
+
+	// maps
+	RenderTools()->DrawUIRect(&Left, Panel, CUI::CORNER_ALL, 7.0f);
+	Left.Margin(8.0f, &Left);
+	AeTitle(&Left, "Changer de carte");
+	Left.HSplitBottom(30.0f, &Left, &Row);
+	Left.HSplitBottom(6.0f, &Left, 0);
+	AeMapList(Left, false);
+	static CButtonContainer s_MapButton, s_RestartButton, s_StopButton, s_PlayButton;
+	CUIRect RestartButton;
+	Row.VSplitMid(&Button, &RestartButton, 6.0f);
+	if(AeButton(&s_MapButton, "Jouer cette carte", &Button, vec4(0.0f, 0.0f, 0.0f, 0.45f), 14.0f) && Ready && ValidMapName(p->m_aWantedMap))
+	{
+		// the same map starts again
+		str_format(aBuf, sizeof(aBuf), str_comp(p->m_aWantedMap, p->m_aCurrentMap) == 0 ? "reload" : "sv_map \"%s\"", p->m_aWantedMap);
+		p->m_Process.WriteLine(aBuf);
+	}
+	if(AeButton(&s_RestartButton, "Recommencer la partie", &RestartButton, vec4(0.0f, 0.0f, 0.0f, 0.45f), 14.0f) && Ready)
+		p->m_Process.WriteLine("restart");
+
+	// players
+	RenderTools()->DrawUIRect(&Right, Panel, CUI::CORNER_ALL, 7.0f);
+	Right.Margin(8.0f, &Right);
+	str_format(aBuf, sizeof(aBuf), "Joueurs connectés : %d / %d", p->m_NumPlayers, p->m_MaxPlayers);
+	AeTitle(&Right, aBuf);
+	if(!p->m_NumPlayers)
+	{
+		Right.HSplitTop(30.0f, &Row, 0);
+		AeLabel(&Row, "Personne pour l'instant.", 13.0f, CUI::ALIGN_LEFT);
+	}
+	static CButtonContainer s_aKickButtons[MAX_CLIENTS];
+	const float RowHeight = min(24.0f, Right.h/max(1, p->m_NumPlayers)-2.0f);
+	for(int i = 0; i < p->m_NumPlayers; i++)
+	{
+		const CAeServerPlayer *pPlayer = &p->m_aPlayers[i];
+		Right.HSplitTop(RowHeight, &Row, &Right);
+		Right.HSplitTop(2.0f, 0, &Right);
+		vec4 Color(0.0f, 0.0f, 0.0f, 0.25f);
+		if(s_aModes[p->m_StartedMode].m_Teams && pPlayer->m_Team == TEAM_RED)
+			Color = vec4(0.8f, 0.15f, 0.15f, 0.45f);
+		else if(s_aModes[p->m_StartedMode].m_Teams && pPlayer->m_Team == TEAM_BLUE)
+			Color = vec4(0.15f, 0.3f, 0.9f, 0.45f);
+		RenderTools()->DrawUIRect(&Row, Color, CUI::CORNER_ALL, 5.0f);
+		Row.VSplitRight(70.0f, &Row, &Button);
+		if(AeButton(&s_aKickButtons[pPlayer->m_ID], "Exclure", &Button, vec4(0.0f, 0.0f, 0.0f, 0.25f), 12.0f, CUI::CORNER_R) && Ready)
+		{
+			str_format(aBuf, sizeof(aBuf), "kick %d", pPlayer->m_ID);
+			p->m_Process.WriteLine(aBuf);
+		}
+		Row.VSplitLeft(RowHeight+4.0f, &Icon, &Row);
+		if(pPlayer->m_Class >= 0)
+		{
+			Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
+			Graphics()->QuadsBegin();
+			Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+			RenderTools()->SelectSprite(SPRITE_AE_BADGE_SNIPER+pPlayer->m_Class);
+			IGraphics::CQuadItem Badge(Icon.x+2.0f, Icon.y+2.0f, RowHeight-4.0f, RowHeight-4.0f);
+			Graphics()->QuadsDrawTL(&Badge, 1);
+			Graphics()->QuadsEnd();
+		}
+		Row.VSplitRight(110.0f, &Row, &Label);
+		Label.VSplitRight(10.0f, &Label, 0);
+		AeLabel(&Row, pPlayer->m_Ingame ? pPlayer->m_aName : "(connexion...)", 13.0f, CUI::ALIGN_LEFT);
+		if(pPlayer->m_Ingame && pPlayer->m_Team == TEAM_SPECTATORS)
+			str_copy(aBuf, "spectateur", sizeof(aBuf));
+		else if(pPlayer->m_Ingame)
+			str_format(aBuf, sizeof(aBuf), "%d", pPlayer->m_Score);
+		else
+			aBuf[0] = 0;
+		AeLabel(&Label, aBuf, 13.0f, CUI::ALIGN_RIGHT);
+	}
+
+	// buttons
+	Bottom.VSplitLeft(200.0f, &Button, &Bottom);
+	Button.HMargin(4.0f, &Button);
+	if(AeButton(&s_StopButton, "Arrêter le serveur", &Button, vec4(0.72f, 0.16f, 0.14f, 0.85f), 16.0f))
+	{
+		if(p->m_NumPlayers && !p->m_Stopping)
+			p->m_Confirm = CONFIRM_STOP;
+		else
+			AeStop(p);
+	}
+	Bottom.VSplitRight(250.0f, &Bottom, &Button);
+	// a double click on "Lancer le serveur" must not start the game, and never start it twice
+	static int64 s_LastPlay = 0;
+	const int64 Now = time_get();
+	const bool CanPlay = Ready && Now > p->m_StartTime+time_freq()*3/2 && (!s_LastPlay || Now > s_LastPlay+3*time_freq());
+	if(AeButton(&s_PlayButton, "Jouer sur ce PC", &Button, vec4(0.15f, 0.62f, 0.20f, CanPlay ? 0.9f : 0.3f), 20.0f) && CanPlay)
+	{
+		s_LastPlay = Now;
+		str_format(aBuf, sizeof(aBuf), "connect 127.0.0.1:%d", p->m_StartedPort);
+		const char *pArg = aBuf;
+		CAeProcess::Launch("teeworlds", &pArg, 1);
+	}
+	Bottom.VMargin(10.0f, &Bottom);
+	Bottom.HMargin(4.0f, &Bottom);
+	RenderTools()->DrawUIRect(&Bottom, vec4(0.0f, 0.0f, 0.0f, 0.45f), CUI::CORNER_ALL, 7.0f);
+	Bottom.VMargin(8.0f, &Bottom);
+	AeLabel(&Bottom, "Tu peux réduire cette fenêtre. La fermer arrête le serveur.", 13.0f, CUI::ALIGN_CENTER);
+}
+
+void CMenus::RenderAeServer(CUIRect Screen)
+{
+	CAeServerWindow *p = m_pAeServer;
+	AeUpdate(p);
+
+	// logo
+	CUIRect Head, View, Label;
+	Screen.Margin(12.0f, &View);
+	View.HSplitTop(58.0f, &Head, &View);
+	View.HSplitTop(6.0f, 0, &View);
+	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_BANNER].m_Id);
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+	IGraphics::CQuadItem Logo(Head.x, Head.y-8.0f, 148.0f, 74.0f);
+	Graphics()->QuadsDrawTL(&Logo, 1);
+	Graphics()->QuadsEnd();
+	Head.VSplitLeft(160.0f, 0, &Label);
+	AeLabel(&Label, p->m_Page == PAGE_SETUP ? "Prépare ton serveur" : p->m_aName, 26.0f, CUI::ALIGN_LEFT);
+
+	// the pictures of the maps are made one after the other
+	if(p->m_NextLoad < p->m_NumMaps)
+	{
+		const int64 End = time_get()+time_freq()/50;
+		while(p->m_NextLoad < p->m_NumMaps && time_get() < End)
+			AeLoadMap(&p->m_aMaps[p->m_NextLoad++], Storage(), Graphics());
+		if(p->m_NextLoad == p->m_NumMaps)
+			AeCheckMaps(p);
+		AeLabel(&View, "Chargement des cartes...", 20.0f, CUI::ALIGN_CENTER);
+		return;
+	}
+
+	if(p->m_Confirm != CONFIRM_NONE)
+	{
+		CUIRect Box, Row, Yes, No;
+		View.VMargin(max(0.0f, View.w/2-230.0f), &Box);
+		Box.HMargin(max(0.0f, Box.h/2-75.0f), &Box);
+		RenderTools()->DrawUIRect(&Box, vec4(0.03f, 0.05f, 0.10f, 0.85f), CUI::CORNER_ALL, 10.0f);
+		Box.Margin(16.0f, &Box);
+		Box.HSplitTop(30.0f, &Row, &Box);
+		AeLabel(&Row, "Arrêter le serveur ?", 20.0f, CUI::ALIGN_CENTER);
+		Box.HSplitTop(30.0f, &Row, &Box);
+		char aBuf[128];
+		str_format(aBuf, sizeof(aBuf), p->m_NumPlayers == 1 ? "%d joueur sera déconnecté." : "%d joueurs seront déconnectés.", p->m_NumPlayers);
+		AeLabel(&Row, aBuf, 14.0f, CUI::ALIGN_CENTER);
+		Box.HSplitBottom(32.0f, 0, &Row);
+		Row.VSplitMid(&No, &Yes, 10.0f);
+		static CButtonContainer s_YesButton, s_NoButton;
+		if(AeButton(&s_NoButton, "Continuer la partie", &No, vec4(1.0f, 1.0f, 1.0f, 0.2f), 14.0f) || m_EscapePressed)
+			p->m_Confirm = CONFIRM_NONE;
+		else if(AeButton(&s_YesButton, "Arrêter", &Yes, vec4(0.72f, 0.16f, 0.14f, 0.85f), 14.0f))
+		{
+			if(p->m_Confirm == CONFIRM_CLOSE)
+				p->m_CloseNow = true;
+			AeStop(p);
+			p->m_Confirm = CONFIRM_NONE;
+		}
+	}
+	else if(p->m_Page == PAGE_SETUP)
+		AeSetupPage(View);
+	else
+		AeRunningPage(View);
+
+	if(p->m_CloseNow)
+		Client()->Quit();
+}

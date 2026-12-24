@@ -7,6 +7,7 @@
 #include <generated/protocol.h>
 #include <generated/client_data.h>
 
+#include <game/annoeulan.h>
 #include <game/client/animstate.h>
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
@@ -369,6 +370,14 @@ void CPlayers::RenderPlayer(
 			if(a < 1)
 				Recoil = sinf(a*pi);
 			p = Position + Dir * g_pData->m_Weapons.m_aId[iw].m_Offsetx - Dir*Recoil*10.0f;
+			if(Upright)
+				p = Position + vec2((Direction.x < 0 ? -1 : 1)*g_pData->m_Weapons.m_aId[iw].m_Offsetx, Dir.y*8.0f - Recoil*5.0f);
+			else if(AeIsClassWeapon(iw))
+			{
+				// the barrel lies exactly on the line from the tee to the crosshair
+				const float Barrel = g_pData->m_Weapons.m_aId[iw].m_Muzzleoffsety;
+				p -= vec2(-Dir.y, Dir.x) * (Direction.x < 0 ? -Barrel : Barrel);
+			}
 			p.y += g_pData->m_Weapons.m_aId[iw].m_Offsety;
 			RenderTools()->DrawSprite(p.x, p.y, g_pData->m_Weapons.m_aId[iw].m_VisualSize);
 		}
@@ -429,12 +438,12 @@ void CPlayers::RenderPlayer(
 			case WEAPON_GUN: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -3*pi/4, vec2(-15, 4)); break;
 			case WEAPON_SHOTGUN: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-5, 4)); break;
 			case WEAPON_GRENADE: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-4, 7)); break;
-			case WEAPON_SNIPER: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-24, 9)); break;
-			case WEAPON_MEDIC: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -3*pi/4, vec2(-26, 9)); break;
+			case WEAPON_SNIPER: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-30, 11)); break;
+			case WEAPON_MEDIC: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -3*pi/4, vec2(-24, 9)); break;
 			case WEAPON_ENGINEER: RenderTools()->RenderTeeHand(&RenderInfo, p, vec2(Direction.x < 0 ? -1 : 1, 0), -pi/2, vec2(-12, 8)); break;
-			case WEAPON_SUPPORT: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-12, 14)); break;
-			case WEAPON_CHEMIST: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-14, 15)); break;
-			case WEAPON_ASSAULT: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-14, 14)); break;
+			case WEAPON_SUPPORT: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-21, 12)); break;
+			case WEAPON_CHEMIST: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-18, 14)); break;
+			case WEAPON_ASSAULT: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-15, 13)); break;
 		}
 
 	}

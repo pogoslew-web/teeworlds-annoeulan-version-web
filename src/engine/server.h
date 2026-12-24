@@ -103,6 +103,8 @@ public:
 	virtual const char *NetVersionHashUsed() const = 0;
 	virtual const char *NetVersionHashReal() const = 0;
 
+	virtual void AeClientInfo(int ClientID, int *pTeam, int *pClass) const {} // -1 = none
+
 	virtual bool TimeScore() const { return false; }
 };
 
