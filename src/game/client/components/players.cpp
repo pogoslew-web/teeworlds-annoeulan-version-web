@@ -10,6 +10,7 @@
 #include <game/annoeulan.h>
 #include <game/client/animstate.h>
 #include <game/client/gameclient.h>
+#include <game/client/ae_theme.h>
 #include <game/client/ui.h>
 #include <game/client/render.h>
 
@@ -137,6 +138,56 @@ void CPlayers::RenderHook(
 
 		RenderTools()->RenderTeeHand(&RenderInfo, Position, normalize(HookPos-Pos), -pi/2, vec2(20, 0));
 	}
+}
+
+// how a weapon kicks: way in units, turn of the barrel, seconds and the colour of the flash
+struct CAeKick
+{
+	float m_Way, m_Turn, m_Time;
+	float m_FlashSize;
+	vec3 m_FlashColor;
+};
+
+static CAeKick AeKick(int Weapon)
+{
+	switch(Weapon)
+	{
+	case WEAPON_SNIPER: {const CAeKick k = {16.0f, 0.04f, 0.30f, 46.0f, vec3(1.0f, 0.78f, 0.30f)}; return k;}
+	case WEAPON_MEDIC: {const CAeKick k = {4.0f, 0.0f, 0.12f, 24.0f, vec3(0.45f, 1.0f, 0.55f)}; return k;}
+	case WEAPON_ENGINEER: {const CAeKick k = {10.0f, 0.0f, 0.15f, 0.0f, vec3(1.0f, 1.0f, 1.0f)}; return k;}
+	case WEAPON_SUPPORT: {const CAeKick k = {12.0f, 0.08f, 0.24f, 38.0f, vec3(0.85f, 0.82f, 0.75f)}; return k;}
+	case WEAPON_CHEMIST: {const CAeKick k = {10.0f, 0.05f, 0.20f, 34.0f, vec3(0.55f, 0.95f, 0.25f)}; return k;}
+	case WEAPON_ASSAULT: {const CAeKick k = {14.0f, 0.06f, 0.26f, 40.0f, vec3(0.45f, 0.80f, 1.0f)}; return k;}
+	}
+	const CAeKick k = {10.0f, 0.0f, 0.10f, 0.0f, vec3(1.0f, 1.0f, 1.0f)}; // like the original
+	return k;
+}
+
+void CPlayers::OnReset()
+{
+	for(int i = 0; i < MAX_CLIENTS; i++)
+	{
+		m_aSwitch[i].m_Weapon = -1;
+		m_aSwitch[i].m_Time = 0.0f;
+		m_aSwitch[i].m_LastSeen = 0.0f;
+	}
+}
+
+// from 1 (still down) to 0 (ready)
+float CPlayers::WeaponRaise(int ClientID, int Weapon)
+{
+	CWeaponSwitch *pSwitch = &m_aSwitch[ClientID];
+	const float Now = Client()->LocalTime();
+	if(pSwitch->m_Weapon != Weapon)
+	{
+		// not for players who just came into view
+		pSwitch->m_Time = pSwitch->m_Weapon >= 0 && Now-pSwitch->m_LastSeen < 0.25f ? Now : -1.0f;
+		pSwitch->m_Weapon = Weapon;
+	}
+	pSwitch->m_LastSeen = Now;
+	if(pSwitch->m_Time < 0.0f || Now < pSwitch->m_Time)
+		return 0.0f;
+	return 1.0f-AeSmooth((Now-pSwitch->m_Time)/0.14f);
 }
 
 void CPlayers::RenderPlayer(
@@ -286,6 +337,7 @@ void CPlayers::RenderPlayer(
 
 		vec2 Dir = Direction;
 		float Recoil = 0.0f;
+		const float Raise = WeaponRaise(ClientID, iw);
 		vec2 p;
 		if (Player.m_Weapon == WEAPON_HAMMER)
 		{
@@ -362,16 +414,28 @@ void CPlayers::RenderPlayer(
 		{
 			// TODO: should be an animation
 			Recoil = 0;
-			static float s_LastIntraTick = IntraTick;
+			// the tick of the attack comes from the snapshot, so it needs the time between the snapshots
+			// and not the predicted one, otherwise the weapon trembles
+			static float s_LastIntraTick = 0.0f;
 			if(m_pClient->m_Snap.m_pGameData && !(m_pClient->m_Snap.m_pGameData->m_GameStateFlags&GAMESTATEFLAG_PAUSED))
-				s_LastIntraTick = IntraTick;
+				s_LastIntraTick = Client()->IntraGameTick();
 
-			float a = (Client()->GameTick()-Player.m_AttackTick+s_LastIntraTick)/5.0f;
-			if(a < 1)
-				Recoil = sinf(a*pi);
-			p = Position + Dir * g_pData->m_Weapons.m_aId[iw].m_Offsetx - Dir*Recoil*10.0f;
+			const CAeKick Kick = AeKick(iw);
+			const float AttackTime = (Client()->GameTick()-Player.m_AttackTick+s_LastIntraTick)/SERVER_TICK_SPEED;
+			const float a = AttackTime/Kick.m_Time;
+			// fast back, slow return. The classic weapons keep their curve
+			if(a >= 0.0f && a < 1.0f)
+				Recoil = AeIsClassWeapon(iw) ? (a < 0.2f ? sinf(a/0.2f*pi/2) : 1.0f-AeSmooth((a-0.2f)/0.8f)) : sinf(a*pi);
+			const float Side = Direction.x < 0 ? 1.0f : -1.0f;
+			if(!Upright)
+			{
+				const float WeaponAngle = Angle+Side*(Recoil*Kick.m_Turn-Raise*0.9f);
+				Dir = direction(WeaponAngle);
+				Graphics()->QuadsSetRotation(State.GetAttach()->m_Angle*pi*2+WeaponAngle);
+			}
+			p = Position + Dir * g_pData->m_Weapons.m_aId[iw].m_Offsetx - Dir*Recoil*Kick.m_Way;
 			if(Upright)
-				p = Position + vec2((Direction.x < 0 ? -1 : 1)*g_pData->m_Weapons.m_aId[iw].m_Offsetx, Dir.y*8.0f - Recoil*5.0f);
+				p = Position + vec2((Direction.x < 0 ? -1 : 1)*g_pData->m_Weapons.m_aId[iw].m_Offsetx, Dir.y*8.0f - Recoil*5.0f + Raise*14.0f);
 			else if(AeIsClassWeapon(iw))
 			{
 				// the barrel lies exactly on the line from the tee to the crosshair
@@ -380,6 +444,29 @@ void CPlayers::RenderPlayer(
 			}
 			p.y += g_pData->m_Weapons.m_aId[iw].m_Offsety;
 			RenderTools()->DrawSprite(p.x, p.y, g_pData->m_Weapons.m_aId[iw].m_VisualSize);
+
+			// flash at the end of the barrel
+			const float Flash = AttackTime/0.10f;
+			if(AeIsClassWeapon(iw) && Kick.m_FlashSize > 0.0f && Flash >= 0.0f && Flash < 1.0f)
+			{
+				const float Reach = g_pData->m_Weapons.m_aId[iw].m_Offsetx+g_pData->m_Weapons.m_aId[iw].m_Muzzleoffsetx-Recoil*Kick.m_Way;
+				const vec2 Muzzle = Position + Dir*Reach + vec2(0.0f, g_pData->m_Weapons.m_aId[iw].m_Offsety);
+				const float Size = Kick.m_FlashSize*(0.6f+0.4f*Flash);
+				Graphics()->QuadsEnd();
+				Graphics()->TextureSet(g_pData->m_aImages[IMAGE_PARTICLES].m_Id);
+				Graphics()->QuadsBegin();
+				RenderTools()->SelectSprite(SPRITE_PART_SPLAT01+Player.m_AttackTick%3);
+				Graphics()->QuadsSetRotation(Player.m_AttackTick);
+				// the textures are drawn with premultiplied alpha
+				const float Alpha = 1.0f-Flash*Flash;
+				Graphics()->SetColor(Kick.m_FlashColor.r*Alpha, Kick.m_FlashColor.g*Alpha, Kick.m_FlashColor.b*Alpha, Alpha);
+				IGraphics::CQuadItem Outer(Muzzle.x, Muzzle.y, Size, Size);
+				Graphics()->QuadsDraw(&Outer, 1);
+				Graphics()->SetColor(Alpha, Alpha, Alpha, Alpha);
+				IGraphics::CQuadItem Inner(Muzzle.x, Muzzle.y, Size*0.5f, Size*0.5f);
+				Graphics()->QuadsDraw(&Inner, 1);
+				Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+			}
 		}
 
 		if (Player.m_Weapon == WEAPON_GUN || Player.m_Weapon == WEAPON_SHOTGUN)
@@ -391,7 +478,7 @@ void CPlayers::RenderPlayer(
 				int Phase1Tick = (Client()->GameTick() - Player.m_AttackTick);
 				if (Phase1Tick < (g_pData->m_Weapons.m_aId[iw].m_Muzzleduration + 3))
 				{
-					float t = ((((float)Phase1Tick) + IntraTick)/(float)g_pData->m_Weapons.m_aId[iw].m_Muzzleduration);
+					float t = ((((float)Phase1Tick) + Client()->IntraGameTick())/(float)g_pData->m_Weapons.m_aId[iw].m_Muzzleduration);
 					Alpha = mix(2.0f, 0.0f, min(1.0f,max(0.0f,t)));
 				}
 
@@ -419,7 +506,7 @@ void CPlayers::RenderPlayer(
 					Graphics()->QuadsEnd();
 					Graphics()->TextureSet(g_pData->m_aImages[IMAGE_GAME].m_Id);
 					Graphics()->QuadsBegin();
-					Graphics()->QuadsSetRotation(State.GetAttach()->m_Angle*pi*2+Angle);
+					Graphics()->QuadsSetRotation(State.GetAttach()->m_Angle*pi*2+angle(Dir));
 					RenderTools()->SelectSprite(g_pData->m_Weapons.m_aId[iw].m_aSpriteMuzzles[IteX], Direction.x < 0 ? SPRITE_FLAG_FLIP_Y : 0);
 					if(Direction.x < 0)
 						OffsetY = -OffsetY;
@@ -435,15 +522,15 @@ void CPlayers::RenderPlayer(
 
 		switch (Player.m_Weapon)
 		{
-			case WEAPON_GUN: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -3*pi/4, vec2(-15, 4)); break;
-			case WEAPON_SHOTGUN: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-5, 4)); break;
-			case WEAPON_GRENADE: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-4, 7)); break;
-			case WEAPON_SNIPER: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-30, 11)); break;
-			case WEAPON_MEDIC: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -3*pi/4, vec2(-24, 9)); break;
+			case WEAPON_GUN: RenderTools()->RenderTeeHand(&RenderInfo, p, Dir, -3*pi/4, vec2(-15, 4)); break;
+			case WEAPON_SHOTGUN: RenderTools()->RenderTeeHand(&RenderInfo, p, Dir, -pi/2, vec2(-5, 4)); break;
+			case WEAPON_GRENADE: RenderTools()->RenderTeeHand(&RenderInfo, p, Dir, -pi/2, vec2(-4, 7)); break;
+			case WEAPON_SNIPER: RenderTools()->RenderTeeHand(&RenderInfo, p, Dir, -pi/2, vec2(-30, 11)); break;
+			case WEAPON_MEDIC: RenderTools()->RenderTeeHand(&RenderInfo, p, Dir, -3*pi/4, vec2(-24, 9)); break;
 			case WEAPON_ENGINEER: RenderTools()->RenderTeeHand(&RenderInfo, p, vec2(Direction.x < 0 ? -1 : 1, 0), -pi/2, vec2(-12, 8)); break;
-			case WEAPON_SUPPORT: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-21, 12)); break;
-			case WEAPON_CHEMIST: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-18, 14)); break;
-			case WEAPON_ASSAULT: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-15, 13)); break;
+			case WEAPON_SUPPORT: RenderTools()->RenderTeeHand(&RenderInfo, p, Dir, -pi/2, vec2(-21, 12)); break;
+			case WEAPON_CHEMIST: RenderTools()->RenderTeeHand(&RenderInfo, p, Dir, -pi/2, vec2(-18, 14)); break;
+			case WEAPON_ASSAULT: RenderTools()->RenderTeeHand(&RenderInfo, p, Dir, -pi/2, vec2(-15, 13)); break;
 		}
 
 	}

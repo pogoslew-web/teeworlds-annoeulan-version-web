@@ -64,6 +64,9 @@ class CFont
 public:
 	char m_aFilename[IO_MAX_PATH_LENGTH];
 	FT_Face m_FtFace;
+	FT_Face m_FallbackFace; // for characters which are missing in the first one, can be null
+	float m_MaxWidth; // biggest glyph of both faces, for a size of one pixel
+	float m_MaxHeight;
 	CFontSizeData m_aSizes[NUM_FONT_SIZES];
 };
 
@@ -195,37 +198,46 @@ class CTextRender : public IEngineTextRender
 	}
 
 
+	static FT_Face FaceFor(CFont *pFont, int Chr)
+	{
+		if(pFont->m_FallbackFace && !FT_Get_Char_Index(pFont->m_FtFace, Chr) && FT_Get_Char_Index(pFont->m_FallbackFace, Chr))
+			return pFont->m_FallbackFace;
+		return pFont->m_FtFace;
+	}
+
+	// looks at all glyphs once in font units, instead of once for every size
+	static void MeasureFace(CFont *pFont, FT_Face Face)
+	{
+		unsigned GlyphIndex;
+		FT_ULong Charcode = FT_Get_First_Char(Face, &GlyphIndex);
+		while(GlyphIndex != 0)
+		{
+			if(!FT_Load_Glyph(Face, GlyphIndex, FT_LOAD_NO_SCALE))
+			{
+				pFont->m_MaxWidth = max(pFont->m_MaxWidth, Face->glyph->metrics.width/(float)Face->units_per_EM); // ignore_convention
+				pFont->m_MaxHeight = max(pFont->m_MaxHeight, Face->glyph->metrics.height/(float)Face->units_per_EM); // ignore_convention
+			}
+			Charcode = FT_Get_Next_Char(Face, Charcode, &GlyphIndex);
+		}
+	}
+
 	// TODO: Refactor: move this into a pFont class
 	void InitIndex(CFont *pFont, int Index)
 	{
 		CFontSizeData *pSizeData = &pFont->m_aSizes[Index];
 
 		pSizeData->m_FontSize = aFontSizes[Index];
-		FT_Set_Pixel_Sizes(pFont->m_FtFace, 0, pSizeData->m_FontSize);
 
 		int OutlineThickness = AdjustOutlineThicknessToFontSize(1, pSizeData->m_FontSize);
 
 		{
-			unsigned GlyphIndex;
-			int MaxH = 0;
-			int MaxW = 0;
+			// one more pixel for the hinting
+			const int MaxW = (int)(pFont->m_MaxWidth*pSizeData->m_FontSize)+3+OutlineThickness*2;
+			const int MaxH = (int)(pFont->m_MaxHeight*pSizeData->m_FontSize)+3+OutlineThickness*2;
 
-			int Charcode = FT_Get_First_Char(pFont->m_FtFace, &GlyphIndex);
-			while(GlyphIndex != 0)
-			{
-				// do stuff
-				FT_Load_Glyph(pFont->m_FtFace, GlyphIndex, FT_LOAD_DEFAULT);
-
-				if(pFont->m_FtFace->glyph->metrics.width > MaxW) MaxW = pFont->m_FtFace->glyph->metrics.width; // ignore_convention
-				if(pFont->m_FtFace->glyph->metrics.height > MaxH) MaxH = pFont->m_FtFace->glyph->metrics.height; // ignore_convention
-				Charcode = FT_Get_Next_Char(pFont->m_FtFace, Charcode, &GlyphIndex);
-			}
-
-			MaxW = (MaxW>>6)+2+OutlineThickness*2;
-			MaxH = (MaxH>>6)+2+OutlineThickness*2;
-
-			for(pSizeData->m_CharMaxWidth = 1; pSizeData->m_CharMaxWidth < MaxW; pSizeData->m_CharMaxWidth <<= 1);
-			for(pSizeData->m_CharMaxHeight = 1; pSizeData->m_CharMaxHeight < MaxH; pSizeData->m_CharMaxHeight <<= 1);
+			// the glyph buffer has room for 128x128 pixels
+			for(pSizeData->m_CharMaxWidth = 1; pSizeData->m_CharMaxWidth < MaxW && pSizeData->m_CharMaxWidth < 128; pSizeData->m_CharMaxWidth <<= 1);
+			for(pSizeData->m_CharMaxHeight = 1; pSizeData->m_CharMaxHeight < MaxH && pSizeData->m_CharMaxHeight < 128; pSizeData->m_CharMaxHeight <<= 1);
 		}
 
 		//dbg_msg("pFont", "init size %d, texture size %d %d", pFont->sizes[index].font_size, w, h);
@@ -305,15 +317,16 @@ class CTextRender : public IEngineTextRender
 		int y = 1;
 		unsigned int px, py;
 
-		FT_Set_Pixel_Sizes(pFont->m_FtFace, 0, pSizeData->m_FontSize);
+		const FT_Face Face = FaceFor(pFont, Chr);
+		FT_Set_Pixel_Sizes(Face, 0, pSizeData->m_FontSize);
 
-		if(FT_Load_Char(pFont->m_FtFace, Chr, FT_LOAD_RENDER|FT_LOAD_NO_BITMAP))
+		if(FT_Load_Char(Face, Chr, FT_LOAD_RENDER|FT_LOAD_NO_BITMAP))
 		{
 			dbg_msg("pFont", "error loading glyph %d", Chr);
 			return -1;
 		}
 
-		pBitmap = &pFont->m_FtFace->glyph->bitmap; // ignore_convention
+		pBitmap = &Face->glyph->bitmap; // ignore_convention
 
 		// fetch slot
 		SlotID = GetSlot(pSizeData);
@@ -325,19 +338,22 @@ class CTextRender : public IEngineTextRender
 		x += OutlineThickness;
 		y += OutlineThickness;
 
+		const unsigned int Rows = min((int)pBitmap->rows, SlotH-y); // ignore_convention
+		const unsigned int Columns = min((int)pBitmap->width, SlotW-x); // ignore_convention
+
 		// prepare glyph data
 		mem_zero(ms_aGlyphData, SlotSize);
 
 		if(pBitmap->pixel_mode == FT_PIXEL_MODE_GRAY) // ignore_convention
 		{
-			for(py = 0; py < pBitmap->rows; py++) // ignore_convention
-				for(px = 0; px < pBitmap->width; px++) // ignore_convention
+			for(py = 0; py < Rows; py++)
+				for(px = 0; px < Columns; px++)
 					ms_aGlyphData[(py+y)*SlotW+px+x] = pBitmap->buffer[py*pBitmap->pitch+px]; // ignore_convention
 		}
 		else if(pBitmap->pixel_mode == FT_PIXEL_MODE_MONO) // ignore_convention
 		{
-			for(py = 0; py < pBitmap->rows; py++) // ignore_convention
-				for(px = 0; px < pBitmap->width; px++) // ignore_convention
+			for(py = 0; py < Rows; py++)
+				for(px = 0; px < Columns; px++)
 				{
 					if(pBitmap->buffer[py*pBitmap->pitch+px/8]&(1<<(7-(px%8)))) // ignore_convention
 						ms_aGlyphData[(py+y)*SlotW+px+x] = 255;
@@ -372,15 +388,15 @@ class CTextRender : public IEngineTextRender
 			float Scale = 1.0f/pSizeData->m_FontSize;
 			float Uscale = 1.0f/pSizeData->m_TextureWidth;
 			float Vscale = 1.0f/pSizeData->m_TextureHeight;
-			int Height = pBitmap->rows + OutlineThickness*2 + 2; // ignore_convention
-			int Width = pBitmap->width + OutlineThickness*2 + 2; // ignore_convention
+			int Height = min((int)Rows + OutlineThickness*2 + 2, SlotH);
+			int Width = min((int)Columns + OutlineThickness*2 + 2, SlotW);
 
 			pFontchr->m_ID = Chr;
 			pFontchr->m_Height = Height * Scale;
 			pFontchr->m_Width = Width * Scale;
-			pFontchr->m_OffsetX = (pFont->m_FtFace->glyph->bitmap_left-2) * Scale; // ignore_convention
-			pFontchr->m_OffsetY = (pSizeData->m_FontSize - pFont->m_FtFace->glyph->bitmap_top) * Scale; // ignore_convention
-			pFontchr->m_AdvanceX = (pFont->m_FtFace->glyph->advance.x>>6) * Scale; // ignore_convention
+			pFontchr->m_OffsetX = (Face->glyph->bitmap_left-2) * Scale; // ignore_convention
+			pFontchr->m_OffsetY = (pSizeData->m_FontSize - Face->glyph->bitmap_top) * Scale; // ignore_convention
+			pFontchr->m_AdvanceX = (Face->glyph->advance.x>>6) * Scale; // ignore_convention
 
 			pFontchr->m_aUvs[0] = (SlotID%pSizeData->m_NumXChars) / (float)(pSizeData->m_NumXChars);
 			pFontchr->m_aUvs[1] = (SlotID/pSizeData->m_NumXChars) / (float)(pSizeData->m_NumYChars);
@@ -479,10 +495,24 @@ public:
 
 		for(unsigned i = 0; i < NUM_FONT_SIZES; i++)
 			pFont->m_aSizes[i].m_FontSize = -1;
+		MeasureFace(pFont, pFont->m_FtFace);
 
 		dbg_msg("textrender", "loaded pFont from '%s'", pFilename);
 		m_pDefaultFont = pFont;
 
+		return 0;
+	}
+
+	virtual int LoadFallbackFont(const char *pFilename)
+	{
+		if(!m_pDefaultFont || m_pDefaultFont->m_FallbackFace)
+			return -1;
+		if(FT_New_Face(m_FTLibrary, pFilename, 0, &m_pDefaultFont->m_FallbackFace))
+		{
+			m_pDefaultFont->m_FallbackFace = 0;
+			return -1;
+		}
+		MeasureFace(m_pDefaultFont, m_pDefaultFont->m_FallbackFace);
 		return 0;
 	}
 

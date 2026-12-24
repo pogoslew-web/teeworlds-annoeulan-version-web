@@ -103,7 +103,7 @@ private:
 	int DoButton_SpriteClean(int ImageID, int SpriteID, const CUIRect *pRect);
 	int DoButton_SpriteCleanID(const void *pID, int ImageID, int SpriteID, const CUIRect *pRect, bool Blend=true);
 	int DoButton_Toggle(const void *pID, int Checked, const CUIRect *pRect, bool Active);
-	int DoButton_Menu(CButtonContainer *pBC, const char *pText, int Checked, const CUIRect *pRect, const char *pImageName=0, int Corners=CUI::CORNER_ALL, float r=5.0f, float FontFactor=0.0f, vec4 ColorHot=vec4(1.0f, 1.0f, 1.0f, 0.75f), bool TextFade=true);
+	int DoButton_Menu(CButtonContainer *pBC, const char *pText, int Checked, const CUIRect *pRect, const char *pImageName=0, int Corners=CUI::CORNER_ALL, float r=5.0f, float FontFactor=0.0f, vec4 ColorHot=vec4(1.0f, 0.78f, 0.13f, 1.0f), bool TextFade=true);
 	int DoButton_MenuTab(const void *pID, const char *pText, int Checked, const CUIRect *pRect, int Corners);
 	int DoButton_MenuTabTop(CButtonContainer *pBC, const char *pText, int Checked, const CUIRect *pRect, float Alpha=1.0f, float FontAlpha=1.0f, int Corners=CUI::CORNER_ALL, float r=5.0f, float FontFactor=0.0f);
 	int DoButton_Customize(CButtonContainer *pBC, IGraphics::CTextureHandle Texture, int SpriteID, const CUIRect *pRect, float ImageRatio);
@@ -702,6 +702,17 @@ private:
 	void AeServerInit();
 	void AeServerShutdown();
 	void RenderAeServer(CUIRect Screen);
+	void AePanel(const CUIRect *pRect, float Rounding=8.0f, int Corners=CUI::CORNER_ALL);
+	void AeMapPicture(const CUIRect *pRect, IGraphics::CTextureHandle Texture, float Aspect);
+
+	// AnnoeuLan Edition: found in menus_aelan.cpp
+	void AeSearchLan();
+	void RenderAeLan(CUIRect MainView);
+
+	// AnnoeuLan Edition: found in menus_start.cpp
+	void AeHostGame();
+	void AeOwnTee(class CTeeRenderInfo *pInfo);
+	int AeImageButton(CButtonContainer *pBC, const char *pText, const CUIRect *pRect, const char *pImageName, vec4 Color, float Size);
 	void AeSetupPage(CUIRect View);
 	void AeRunningPage(CUIRect View);
 	void AeMapList(CUIRect View, bool Setup);
@@ -792,7 +803,6 @@ private:
 	bool CheckHotKey(int Key) const;
 
 	void RenderBackground(float Time);
-	void RenderBackgroundShadow(const CUIRect *pRect, bool TopToBottom);
 public:
 	void InitLoading(int TotalWorkAmount);
 	void RenderLoading(int WorkedAmount = 0);

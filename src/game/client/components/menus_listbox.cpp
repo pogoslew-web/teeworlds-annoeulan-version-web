@@ -9,6 +9,7 @@
 #include <engine/config.h>
 #include <engine/shared/config.h>
 
+#include <game/client/ae_theme.h>
 #include "menus.h"
 
 CMenus::CListBox::CListBox()
@@ -27,7 +28,7 @@ void CMenus::CListBox::DoHeader(const CUIRect *pRect, const char *pTitle,
 
 	// background
 	View.HSplitTop(HeaderHeight+Spacing, &Header, 0);
-	m_pRenderTools->DrawUIRect(&Header, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_T, 5.0f);
+	m_pRenderTools->DrawUIRect(&Header, AE_COLOR_FIELD, CUI::CORNER_T, 5.0f);
 
 	// draw header
 	View.HSplitTop(HeaderHeight, &Header, &View);
@@ -47,7 +48,7 @@ bool CMenus::CListBox::DoFilter(float FilterHeight, float Spacing)
 
 	// background
 	View.HSplitTop(FilterHeight+Spacing, &Filter, 0);
-	m_pRenderTools->DrawUIRect(&Filter, vec4(0.0f, 0.0f, 0.0f, 0.25f), 0, 5.0f);
+	m_pRenderTools->DrawUIRect(&Filter, AE_COLOR_FIELD, 0, 5.0f);
 
 	// draw filter
 	View.HSplitTop(FilterHeight, &Filter, &View);
@@ -85,7 +86,7 @@ void CMenus::CListBox::DoStart(float RowHeight, int NumItems, int ItemsPerRow, i
 
 	// background
 	if(Background)
-		m_pRenderTools->DrawUIRect(&View, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_B, 5.0f);
+		m_pRenderTools->DrawUIRect(&View, AE_COLOR_FIELD, CUI::CORNER_B, 5.0f);
 
 	// draw footers
 	if(m_pBottomText)
@@ -187,12 +188,12 @@ CMenus::CListboxItem CMenus::CListBox::DoNextItem(const void *pId, bool Selected
 		}
 
 		CUIRect r = Item.m_Rect;
-		m_pRenderTools->DrawUIRect(&r, vec4(1, 1, 1, ProcessInput ? 0.5f : 0.33f), CUI::CORNER_ALL, 5.0f);
+		m_pRenderTools->DrawUIRect(&r, vec4(1.0f, 0.78f, 0.13f, ProcessInput ? 0.95f : 0.75f), CUI::CORNER_ALL, 5.0f);
 	}
-	/*else*/ if(m_pUI->HotItem() == pId)
+	else if(m_pUI->HotItem() == pId)
 	{
 		CUIRect r = Item.m_Rect;
-		m_pRenderTools->DrawUIRect(&r, vec4(1, 1, 1, 0.33f), CUI::CORNER_ALL, 5.0f);
+		m_pRenderTools->DrawUIRect(&r, vec4(1.0f, 1.0f, 1.0f, 0.16f), CUI::CORNER_ALL, 5.0f);
 	}
 
 	return Item;

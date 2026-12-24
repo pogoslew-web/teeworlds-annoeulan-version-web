@@ -40,6 +40,7 @@ public:
 	virtual void SetCursor(CTextCursor *pCursor, float x, float y, float FontSize, int Flags) = 0;
 
 	virtual int LoadFont(const char *pFilename) = 0;
+	virtual int LoadFallbackFont(const char *pFilename) = 0; // has the characters that the first font hasn't
 
 	//
 	virtual void TextEx(CTextCursor *pCursor, const char *pText, int Length) = 0;

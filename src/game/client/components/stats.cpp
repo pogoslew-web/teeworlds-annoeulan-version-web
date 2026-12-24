@@ -2,6 +2,7 @@
 #include <engine/textrender.h>
 #include <engine/graphics.h>
 #include <engine/serverbrowser.h>
+#include <game/client/ae_theme.h>
 #include <game/client/animstate.h>
 #include <game/client/components/menus.h>
 #include <game/client/components/sounds.h>
@@ -212,7 +213,7 @@ void CStats::OnRender()
 	Graphics()->BlendNormal();
 	{
 		CUIRect Rect = {x-10.f, y-10.f, w, h};
-		RenderTools()->DrawRoundRect(&Rect, vec4(0,0,0,0.5f), 17.0f);
+		RenderTools()->DrawRoundRect(&Rect, vec4(0.05f, 0.11f, 0.20f, 0.90f), 17.0f);
 	}
 
 	float tw;
@@ -320,7 +321,7 @@ void CStats::OnRender()
 		if(HighlightedLine)
 		{
 			CUIRect Rect = {x, y, w-20, LineHeight*0.95f};
-			RenderTools()->DrawRoundRect(&Rect, vec4(1,1,1,0.25f), 17.0f);
+			RenderTools()->DrawRoundRect(&Rect, vec4(1.0f, 0.78f, 0.13f, 0.45f), 17.0f);
 		}
 
 		CTeeRenderInfo Teeinfo = m_pClient->m_aClients[apPlayers[j]].m_RenderInfo;

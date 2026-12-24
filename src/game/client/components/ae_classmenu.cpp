@@ -7,6 +7,7 @@
 #include <generated/client_data.h>
 
 #include <game/annoeulan.h>
+#include <game/client/ae_theme.h>
 #include <game/client/gameclient.h>
 #include <game/client/render.h>
 #include <game/client/ui.h>
@@ -60,6 +61,8 @@ void CAeClassMenu::Open()
 		return;
 	m_Active = true;
 	m_Selected = -1;
+	m_OpenTime = Client()->LocalTime();
+	mem_zero(m_aHover, sizeof(m_aHover));
 	m_Mouse = vec2(UI()->Screen()->w/2, UI()->Screen()->h/2);
 }
 
@@ -174,15 +177,18 @@ void CAeClassMenu::OnRender()
 	CUIRect Screen = *UI()->Screen();
 	Graphics()->MapScreen(Screen.x, Screen.y, Screen.w, Screen.h);
 	Graphics()->BlendNormal();
+	const float OpenTime = Client()->LocalTime()-m_OpenTime;
+	RenderTools()->DrawUIRect(&Screen, vec4(0.0f, 0.02f, 0.06f, 0.45f*AeSmooth(OpenTime/0.2f)), 0, 0.0f);
 
 	const float CardW = 200.0f, CardH = 178.0f, Space = 10.0f;
 	const float TotalW = 3*CardW+2*Space;
 	const float TotalH = 2*CardH+Space;
-	CUIRect Box = {Screen.w/2-TotalW/2-14.0f, Screen.h/2-TotalH/2-54.0f, TotalW+28.0f, TotalH+94.0f};
-	RenderTools()->DrawUIRect(&Box, vec4(0.03f, 0.05f, 0.10f, 0.82f), CUI::CORNER_ALL, 12.0f);
+	const float Slide = 24.0f*(1.0f-AeSmooth(OpenTime/0.2f));
+	CUIRect Box = {Screen.w/2-TotalW/2-14.0f, Screen.h/2-TotalH/2-54.0f+Slide, TotalW+28.0f, TotalH+94.0f};
+	RenderTools()->DrawUIRect(&Box, vec4(0.05f, 0.11f, 0.20f, 0.92f), CUI::CORNER_ALL, 12.0f);
 
 	CUIRect Label = {Box.x, Box.y+10.0f, Box.w, 30.0f};
-	TextRender()->TextColor(1.0f, 0.80f, 0.15f, 1.0f);
+	TextRender()->TextColor(AE_COLOR_ACCENT.r, AE_COLOR_ACCENT.g, AE_COLOR_ACCENT.b, 1.0f);
 	UI()->DoLabel(&Label, "Choisis ta classe", 26.0f, CUI::ALIGN_CENTER);
 	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -197,10 +203,14 @@ void CAeClassMenu::OnRender()
 		if(Hover)
 			m_Selected = i;
 
-		if(Hover || Current)
+		// the card under the cursor rises softly
+		m_aHover[i] = clamp(m_aHover[i]+(Hover ? 1.0f : -1.0f)*Client()->RenderFrameTime()/0.12f, 0.0f, 1.0f);
+		const float Lift = AeSmooth(m_aHover[i]);
+		Card.y -= 3.0f*Lift;
+		if(m_aHover[i] > 0.0f || Current)
 		{
 			CUIRect Frame = {Card.x-3.0f, Card.y-3.0f, Card.w+6.0f, Card.h+6.0f};
-			RenderTools()->DrawUIRect(&Frame, Hover ? vec4(1.0f, 1.0f, 1.0f, 1.0f) : Color, CUI::CORNER_ALL, 11.0f);
+			RenderTools()->DrawUIRect(&Frame, Current ? mix(Color, AE_COLOR_ACCENT, Lift) : vec4(AE_COLOR_ACCENT.r, AE_COLOR_ACCENT.g, AE_COLOR_ACCENT.b, Lift), CUI::CORNER_ALL, 11.0f);
 		}
 		RenderTools()->DrawUIRect(&Card, vec4(0.94f, 0.94f, 0.92f, 1.0f), CUI::CORNER_ALL, 9.0f);
 		CUIRect Head = {Card.x, Card.y, Card.w, 28.0f};
@@ -212,7 +222,8 @@ void CAeClassMenu::OnRender()
 		IGraphics::CQuadItem Badge(Card.x+4.0f, Card.y+3.0f, 22.0f, 22.0f);
 		Graphics()->QuadsDrawTL(&Badge, 1);
 		RenderTools()->SelectSprite(SPRITE_AE_TILE_SNIPER+i);
-		IGraphics::CQuadItem Tile(Card.x+Card.w/2-53.0f, Card.y+33.0f, 106.0f, 80.0f);
+		const float Zoom = 1.0f+0.04f*Lift;
+		IGraphics::CQuadItem Tile(Card.x+Card.w/2-53.0f*Zoom, Card.y+73.0f-40.0f*Zoom, 106.0f*Zoom, 80.0f*Zoom);
 		Graphics()->QuadsDrawTL(&Tile, 1);
 		Graphics()->QuadsEnd();
 
@@ -220,8 +231,11 @@ void CAeClassMenu::OnRender()
 		UI()->DoLabel(&Text, pClass->m_pName, 17.0f, CUI::ALIGN_LEFT);
 		char aNumber[8];
 		str_format(aNumber, sizeof(aNumber), "%d", i+1);
-		Text.x = Card.x+Card.w-24.0f; Text.w = 16.0f;
-		UI()->DoLabel(&Text, aNumber, 17.0f, CUI::ALIGN_RIGHT);
+		// looks like a key
+		CUIRect Key = {Card.x+Card.w-26.0f, Card.y+4.0f, 20.0f, 20.0f};
+		RenderTools()->DrawUIRect(&Key, vec4(0.0f, 0.0f, 0.0f, 0.35f), CUI::CORNER_ALL, 4.0f);
+		Key.y += 1.0f;
+		UI()->DoLabel(&Key, aNumber, 14.0f, CUI::ALIGN_CENTER);
 
 		TextRender()->TextColor(0.10f, 0.12f, 0.16f, 1.0f);
 		TextRender()->TextOutlineColor(1.0f, 1.0f, 1.0f, 0.0f);

@@ -3,6 +3,7 @@
 #include <engine/shared/config.h>
 #include <engine/textrender.h>
 
+#include <game/client/ae_theme.h>
 #include "binds.h"
 #include "menus.h"
 
@@ -75,7 +76,7 @@ void CMenus::UiDoGetButtons(int Start, int Stop, CUIRect View, float ButtonHeigh
 		CKeyInfo &Key = gs_aKeys[i];
 		CUIRect Button, Label;
 		View.HSplitTop(ButtonHeight, &Button, &View);
-		RenderTools()->DrawUIRect(&Button, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+		RenderTools()->DrawUIRect(&Button, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 
 		Button.VSplitMid(&Label, &Button);
 
@@ -134,7 +135,7 @@ float CMenus::RenderSettingsControlsMouse(CUIRect View)
 	float BackgroundHeight = (float)NumOptions*ButtonHeight+(float)NumOptions*Spacing;
 
 	View.HSplitTop(BackgroundHeight, &View, 0);
-	RenderTools()->DrawUIRect(&View, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_B, 5.0f);
+	RenderTools()->DrawUIRect(&View, AE_COLOR_FIELD, CUI::CORNER_B, 5.0f);
 
 	CUIRect Button;
 	View.HSplitTop(Spacing, 0, &View);
@@ -175,7 +176,7 @@ float CMenus::RenderSettingsControlsJoystick(CUIRect View)
 	float BackgroundHeight = (float)NumOptions*ButtonHeight+(float)NumOptions*Spacing+Spacing;
 
 	View.HSplitTop(BackgroundHeight, &View, 0);
-	RenderTools()->DrawUIRect(&View, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_B, 5.0f);
+	RenderTools()->DrawUIRect(&View, AE_COLOR_FIELD, CUI::CORNER_B, 5.0f);
 
 	CUIRect Button;
 	View.HSplitTop(Spacing, 0, &View);
@@ -240,7 +241,7 @@ float CMenus::RenderSettingsControlsMovement(CUIRect View)
 	float BackgroundHeight = (float)NumOptions*ButtonHeight+(float)NumOptions*Spacing;
 
 	View.HSplitTop(BackgroundHeight, &View, 0);
-	RenderTools()->DrawUIRect(&View, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_B, 5.0f);
+	RenderTools()->DrawUIRect(&View, AE_COLOR_FIELD, CUI::CORNER_B, 5.0f);
 
 	UiDoGetButtons(0, 5, View, ButtonHeight, Spacing);
 
@@ -257,7 +258,7 @@ float CMenus::RenderSettingsControlsWeapon(CUIRect View)
 	float BackgroundHeight = (float)NumOptions*ButtonHeight+(float)NumOptions*Spacing;
 
 	View.HSplitTop(BackgroundHeight, &View, 0);
-	RenderTools()->DrawUIRect(&View, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_B, 5.0f);
+	RenderTools()->DrawUIRect(&View, AE_COLOR_FIELD, CUI::CORNER_B, 5.0f);
 
 	UiDoGetButtons(5, 12, View, ButtonHeight, Spacing);
 
@@ -274,7 +275,7 @@ float CMenus::RenderSettingsControlsVoting(CUIRect View)
 	float BackgroundHeight = (float)NumOptions*ButtonHeight+(float)NumOptions*Spacing;
 
 	View.HSplitTop(BackgroundHeight, &View, 0);
-	RenderTools()->DrawUIRect(&View, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_B, 5.0f);
+	RenderTools()->DrawUIRect(&View, AE_COLOR_FIELD, CUI::CORNER_B, 5.0f);
 
 	UiDoGetButtons(12, 14, View, ButtonHeight, Spacing);
 
@@ -291,7 +292,7 @@ float CMenus::RenderSettingsControlsChat(CUIRect View)
 	float BackgroundHeight = (float)NumOptions*ButtonHeight+(float)NumOptions*Spacing;
 
 	View.HSplitTop(BackgroundHeight, &View, 0);
-	RenderTools()->DrawUIRect(&View, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_B, 5.0f);
+	RenderTools()->DrawUIRect(&View, AE_COLOR_FIELD, CUI::CORNER_B, 5.0f);
 
 	UiDoGetButtons(14, 18, View, ButtonHeight, Spacing);
 
@@ -332,7 +333,7 @@ float CMenus::RenderSettingsControlsScoreboard(CUIRect View)
 	float BackgroundHeight = (float)NumOptions*ButtonHeight+(float)NumOptions*Spacing;
 
 	View.HSplitTop(BackgroundHeight, &View, 0);
-	RenderTools()->DrawUIRect(&View, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_B, 5.0f);
+	RenderTools()->DrawUIRect(&View, AE_COLOR_FIELD, CUI::CORNER_B, 5.0f);
 
 	UiDoGetButtons(StartOption, StartOption+NumOptions, View, ButtonHeight, Spacing);
 
@@ -357,7 +358,7 @@ float CMenus::RenderSettingsControlsMisc(CUIRect View)
 	float BackgroundHeight = (float)NumOptions*ButtonHeight+(float)NumOptions*Spacing;
 
 	View.HSplitTop(BackgroundHeight, &View, 0);
-	RenderTools()->DrawUIRect(&View, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_B, 5.0f);
+	RenderTools()->DrawUIRect(&View, AE_COLOR_FIELD, CUI::CORNER_B, 5.0f);
 
 	UiDoGetButtons(StartOption, StartOption+NumOptions, View, ButtonHeight, Spacing);
 

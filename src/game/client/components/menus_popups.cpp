@@ -16,6 +16,7 @@
 #include <generated/client_data.h>
 #include <generated/protocol.h>
 
+#include <game/client/ae_theme.h>
 #include "countryflags.h"
 #include "menus.h"
 

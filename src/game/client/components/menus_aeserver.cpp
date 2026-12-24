@@ -20,6 +20,7 @@
 #include <generated/client_data.h>
 #include <generated/protocol.h>
 
+#include <game/client/ae_theme.h>
 #include <game/annoeulan.h>
 #include <game/mapitems.h>
 #include <game/client/render.h>
@@ -56,9 +57,9 @@ static const struct
 	int m_Score;
 	int m_ScoreStep;
 } s_aModes[NUM_MODES] = {
-	{"dm", "DM", "Chacun pour soi", false, true, "dm1", "dm1 dm2 dm3 dm6 dm7 dm8 dm9", 20, 5},
-	{"tdm", "TDM", "Par équipes", true, true, "dm2", "dm1 dm2 dm3 dm6 dm7 dm8 dm9", 50, 10},
-	{"ctf", "CTF", "Capture du drapeau", true, true, "ctf1", "ctf1 ctf2 ctf3 ctf4 ctf5 ctf6 ctf7 ctf8", 600, 100},
+	{"dm", "DM", "Chacun pour soi", false, true, "dm1", "Cactorama dm1 dm2 dm3 dm6 dm7 dm8 dm9 Givrefolie", 20, 5},
+	{"tdm", "TDM", "Par équipes", true, true, "dm2", "Cactorama dm1 dm2 dm3 dm6 dm7 dm8 dm9 Givrefolie", 50, 10},
+	{"ctf", "CTF", "Capture du drapeau", true, true, "ctf1", "ctf1 ctf2 ctf3 ctf4 ctf5 ctf6 ctf7 ctf8 Lianapolis", 600, 100},
 	{"lms", "LMS", "Dernier survivant", false, false, "lms1", "lms1", 20, 1},
 	{"lts", "LTS", "Dernière équipe", true, false, "lms1", "lms1", 20, 1},
 };
@@ -413,6 +414,47 @@ static int AeMapScan(const char *pName, int IsDir, int DirType, void *pUser)
 	return 0;
 }
 
+// the colours of the tileset which the map uses
+struct CAeMapColors
+{
+	vec3 m_SkyTop, m_SkyBottom, m_Ground, m_Surface;
+};
+
+static CAeMapColors AeMapColors(IEngineMap *pFile)
+{
+	static const struct { const char *m_pImage; CAeMapColors m_Colors; } s_aThemes[] = {
+		{"grass_main", {vec3(0.42f, 0.62f, 0.85f), vec3(0.72f, 0.85f, 0.96f), vec3(0.50f, 0.33f, 0.18f), vec3(0.42f, 0.74f, 0.16f)}},
+		{"winter_main", {vec3(0.24f, 0.36f, 0.56f), vec3(0.56f, 0.72f, 0.86f), vec3(0.46f, 0.54f, 0.58f), vec3(0.96f, 0.98f, 1.00f)}},
+		{"desert_main", {vec3(0.93f, 0.62f, 0.36f), vec3(0.99f, 0.86f, 0.58f), vec3(0.66f, 0.34f, 0.16f), vec3(0.96f, 0.80f, 0.48f)}},
+		{"jungle_main", {vec3(0.10f, 0.26f, 0.24f), vec3(0.34f, 0.54f, 0.38f), vec3(0.42f, 0.29f, 0.16f), vec3(0.72f, 0.55f, 0.36f)}},
+	};
+	int Start, Num, Best = 0, BestCount = 0;
+	const int NumThemes = sizeof(s_aThemes)/sizeof(s_aThemes[0]);
+	int aCount[NumThemes] = {0};
+	pFile->GetType(MAPITEMTYPE_LAYER, &Start, &Num);
+	int StartImage, NumImages;
+	pFile->GetType(MAPITEMTYPE_IMAGE, &StartImage, &NumImages);
+	for(int i = 0; i < Num; i++)
+	{
+		const CMapItemLayerTilemap *pLayer = (const CMapItemLayerTilemap *)pFile->GetItem(Start+i, 0, 0);
+		if(pLayer->m_Layer.m_Type != LAYERTYPE_TILES || pLayer->m_Image < 0 || pLayer->m_Image >= NumImages)
+			continue;
+		const CMapItemImage_v1 *pImage = (const CMapItemImage_v1 *)pFile->GetItem(StartImage+pLayer->m_Image, 0, 0);
+		const char *pName = (const char *)pFile->GetData(pImage->m_ImageName);
+		const int Size = pFile->GetDataSize(pImage->m_ImageName);
+		if(!pName || Size <= 0 || pName[Size-1] != 0)
+			continue;
+		// the last one is in front
+		for(int t = 0; t < NumThemes; t++)
+			if(str_comp(pName, s_aThemes[t].m_pImage) == 0 && ++aCount[t] >= BestCount)
+			{
+				Best = t;
+				BestCount = aCount[t];
+			}
+	}
+	return s_aThemes[Best].m_Colors;
+}
+
 // draws a small picture of the map out of its game layer
 static void AeLoadMap(CAeServerMap *pMap, IStorage *pStorage, IGraphics *pGraphics)
 {
@@ -458,6 +500,7 @@ static void AeLoadMap(CAeServerMap *pMap, IStorage *pStorage, IGraphics *pGraphi
 			y0 = max(y0-2, 0); y1 = min(y1+2, h-1);
 			const int mw = x1-x0+1, mh = y1-y0+1;
 			pMap->m_Aspect = mw/(float)mh;
+			const CAeMapColors Colors = AeMapColors(pFile);
 			// two pixels for a tile, big maps are made smaller
 			const float Scale = min(2.0f, 512.0f/max(mw, mh));
 			const int tw = max(1, (int)(mw*Scale)), th = max(1, (int)(mh*Scale));
@@ -468,11 +511,11 @@ static void AeLoadMap(CAeServerMap *pMap, IStorage *pStorage, IGraphics *pGraphi
 					const int mx = x0+min((int)(x/Scale), mw-1), my = y0+min((int)(y/Scale), mh-1);
 					const int Index = pTiles[my*w+mx].m_Index;
 					const float t = y/(float)th;
-					vec3 Color = mix(vec3(0.42f, 0.62f, 0.85f), vec3(0.72f, 0.85f, 0.96f), t); // sky
+					vec3 Color = mix(Colors.m_SkyTop, Colors.m_SkyBottom, t);
 					if(Index == TILE_SOLID)
 					{
 						const int Above = my > 0 ? pTiles[(my-1)*w+mx].m_Index : (int)TILE_SOLID;
-						Color = Above == TILE_SOLID || Above == TILE_NOHOOK ? vec3(0.50f, 0.33f, 0.18f) : vec3(0.42f, 0.74f, 0.16f);
+						Color = Above == TILE_SOLID || Above == TILE_NOHOOK ? Colors.m_Ground : Colors.m_Surface;
 					}
 					else if(Index == TILE_NOHOOK)
 						Color = vec3(0.34f, 0.36f, 0.42f);
@@ -509,6 +552,29 @@ static void AeLoadMap(CAeServerMap *pMap, IStorage *pStorage, IGraphics *pGraphi
 	}
 	pFile->Unload();
 	delete pFile;
+}
+
+bool AeLoadMapPicture(const char *pName, IStorage *pStorage, IGraphics *pGraphics, IGraphics::CTextureHandle *pTexture, float *pAspect)
+{
+	CAeServerMap Map;
+	mem_zero(&Map, sizeof(Map));
+	Map.m_Texture.Invalidate();
+	// the name comes from the network
+	if(!ValidMapName(pName))
+		return false;
+	str_copy(Map.m_aName, pName, sizeof(Map.m_aName));
+	AeLoadMap(&Map, pStorage, pGraphics);
+	*pTexture = Map.m_Texture;
+	*pAspect = Map.m_Aspect;
+	return Map.m_Valid;
+}
+
+const char *AeModeName(const char *pType)
+{
+	for(int i = 0; i < NUM_MODES; i++)
+		if(str_comp_nocase(pType, s_aModes[i].m_pType) == 0)
+			return s_aModes[i].m_pName;
+	return pType;
 }
 
 // drops maps which don't exist (any more) and makes sure that there is a first map
@@ -720,6 +786,43 @@ bool CMenus::AeServerCloseWindow()
 	return false;
 }
 
+// a raised box with a soft shadow
+void CMenus::AePanel(const CUIRect *pRect, float Rounding, int Corners)
+{
+	const CUIRect Shadow = {pRect->x-1.5f, pRect->y, pRect->w+3.0f, pRect->h+3.0f};
+	RenderTools()->DrawUIRect(&Shadow, vec4(0.0f, 0.0f, 0.0f, 0.22f), Corners, Rounding+1.0f);
+	RenderTools()->DrawUIRect(pRect, AePanelColor(Config()->m_ClMenuAlpha), Corners, Rounding);
+	const CUIRect Line = {pRect->x+Rounding, pRect->y, pRect->w-2*Rounding, 1.0f};
+	RenderTools()->DrawUIRect(&Line, vec4(1.0f, 1.0f, 1.0f, 0.16f), 0, 0.0f);
+}
+
+// fits the picture of a map into a box
+void CMenus::AeMapPicture(const CUIRect *pRect, IGraphics::CTextureHandle Texture, float Aspect)
+{
+	RenderTools()->DrawUIRect(pRect, vec4(0.03f, 0.06f, 0.12f, 1.0f), CUI::CORNER_ALL, 4.0f);
+	if(!Texture.IsValid() || Aspect <= 0.0f)
+		return;
+	CUIRect Image;
+	pRect->Margin(2.0f, &Image);
+	const CUIRect Room = Image;
+	if(Aspect > Room.w/Room.h)
+	{
+		Image.h = Room.w/Aspect;
+		Image.y += (Room.h-Image.h)/2;
+	}
+	else
+	{
+		Image.w = Room.h*Aspect;
+		Image.x += (Room.w-Image.w)/2;
+	}
+	Graphics()->TextureSet(Texture);
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+	IGraphics::CQuadItem Quad(Image.x, Image.y, Image.w, Image.h);
+	Graphics()->QuadsDrawTL(&Quad, 1);
+	Graphics()->QuadsEnd();
+}
+
 // a label which gets smaller until it fits
 void CMenus::AeLabel(const CUIRect *pRect, const char *pText, float Size, CUI::EAlignment Align)
 {
@@ -742,12 +845,21 @@ void CMenus::AeTitle(CUIRect *pView, const char *pText)
 
 int CMenus::AeButton(CButtonContainer *pBC, const char *pText, const CUIRect *pRect, vec4 Color, float Size, int Corners)
 {
-	const float Fade = ButtonFade(pBC, 0.6f)/0.6f;
-	RenderTools()->DrawUIRect(pRect, mix(Color, vec4(1.0f, 1.0f, 1.0f, 0.85f), Fade), Corners, 7.0f);
+	// coloured buttons get brighter, the others get the yellow of the logo
+	const float Fade = ButtonFade(pBC, 0.2f)/0.2f;
+	const bool Plain = Color.r == AE_COLOR_BUTTON.r && Color.b == AE_COLOR_BUTTON.b;
+	const vec4 Hot = Plain ? AE_COLOR_ACCENT : vec4(min(Color.r*1.25f, 1.0f), min(Color.g*1.15f, 1.0f), min(Color.b*1.25f, 1.0f), Color.a);
+	const vec4 Mixed = mix(Color, Hot, Fade);
+	RenderTools()->DrawUIRect(pRect, Mixed, Corners, 7.0f);
+	const CUIRect Shine = {pRect->x+7.0f, pRect->y+1.0f, pRect->w-14.0f, 1.0f};
+	RenderTools()->DrawUIRect(&Shine, vec4(1.0f, 1.0f, 1.0f, 0.25f*Color.a), 0, 0.0f);
 	CUIRect Label;
 	pRect->VMargin(8.0f, &Label);
-	TextRender()->TextColor(1.0f-Fade, 1.0f-Fade, 1.0f-Fade, 1.0f);
-	TextRender()->TextOutlineColor(Fade, Fade, Fade, 0.25f);
+	if(AeIsBright(Mixed))
+	{
+		TextRender()->TextColor(AE_COLOR_DARKTEXT.r, AE_COLOR_DARKTEXT.g, AE_COLOR_DARKTEXT.b, 1.0f);
+		TextRender()->TextOutlineColor(1.0f, 1.0f, 1.0f, 0.2f);
+	}
 	AeLabel(&Label, pText, Size, CUI::ALIGN_CENTER);
 	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 	TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
@@ -757,7 +869,7 @@ int CMenus::AeButton(CButtonContainer *pBC, const char *pText, const CUIRect *pR
 // [-] label: value [+]
 void CMenus::AeNumber(CButtonContainer *pButtons, const CUIRect *pRect, const char *pLabel, int *pValue, int Min, int Max, int Step, const char *pUnit, bool Infinite)
 {
-	RenderTools()->DrawUIRect(pRect, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+	RenderTools()->DrawUIRect(pRect, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 	CUIRect Less, More, Label;
 	pRect->VSplitLeft(pRect->h*1.3f, &Less, &Label);
 	Label.VSplitRight(pRect->h*1.3f, &Label, &More);
@@ -778,7 +890,7 @@ void CMenus::AeNumber(CButtonContainer *pButtons, const CUIRect *pRect, const ch
 // two buttons, one of them is active
 void CMenus::AeChoice(CButtonContainer *pButtons, const CUIRect *pRect, const char *pLabel, const char *pOff, const char *pOn, int *pValue)
 {
-	RenderTools()->DrawUIRect(pRect, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+	RenderTools()->DrawUIRect(pRect, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 	CUIRect Label, Left, Right;
 	pRect->VSplitMid(&Label, &Right);
 	Right.VSplitMid(&Left, &Right);
@@ -826,30 +938,12 @@ void CMenus::AeMapList(CUIRect View, bool Setup)
 
 		const bool Selected = str_comp(pSelected, pMap->m_aName) == 0;
 		const bool Hot = UI()->HotItem() == &pMap->m_CardID || UI()->HotItem() == &pMap->m_RotationID;
-		RenderTools()->DrawUIRect(&Card, Selected ? vec4(1.0f, 0.80f, 0.15f, 0.95f) : Hot ? vec4(1.0f, 1.0f, 1.0f, 0.55f) : vec4(0.0f, 0.0f, 0.0f, 0.40f), CUI::CORNER_ALL, 6.0f);
+		RenderTools()->DrawUIRect(&Card, Selected ? AE_COLOR_ACCENT : Hot ? vec4(1.0f, 1.0f, 1.0f, 0.55f) : vec4(0.0f, 0.0f, 0.0f, 0.40f), CUI::CORNER_ALL, 6.0f);
 
 		CUIRect Picture, Label, Check;
 		Card.Margin(3.0f, &Picture);
 		Picture.HSplitBottom(20.0f, &Picture, &Label);
-		RenderTools()->DrawUIRect(&Picture, vec4(0.10f, 0.13f, 0.20f, 1.0f), 0, 0.0f);
-		CUIRect Image = Picture;
-		if(pMap->m_Aspect > Picture.w/Picture.h)
-		{
-			Image.h = Picture.w/pMap->m_Aspect;
-			Image.y += (Picture.h-Image.h)/2;
-		}
-		else
-		{
-			Image.w = Picture.h*pMap->m_Aspect;
-			Image.x += (Picture.w-Image.w)/2;
-		}
-		Graphics()->TextureSet(pMap->m_Texture);
-		Graphics()->QuadsBegin();
-		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
-		IGraphics::CQuadItem Quad(Image.x, Image.y, Image.w, Image.h);
-		Graphics()->QuadsDrawTL(&Quad, 1);
-		Graphics()->QuadsEnd();
-
+		AeMapPicture(&Picture, pMap->m_Texture, pMap->m_Aspect);
 		if(UI()->DoButtonLogic(&pMap->m_CardID, &Card))
 			str_copy(pSelected, pMap->m_aName, sizeof(p->m_aWantedMap));
 
@@ -890,7 +984,7 @@ void CMenus::AeSetupPage(CUIRect View)
 {
 	CAeServerWindow *p = m_pAeServer;
 	CUIRect Row, Button, Left, Right, Bottom;
-	const vec4 Yellow(1.0f, 0.80f, 0.15f, 0.95f);
+	const vec4 Yellow = AE_COLOR_ACCENT;
 
 	// game mode
 	View.HSplitTop(46.0f, &Row, &View);
@@ -906,8 +1000,8 @@ void CMenus::AeSetupPage(CUIRect View)
 			RenderTools()->DrawUIRect(&Button, Yellow, CUI::CORNER_ALL, 7.0f);
 		else
 		{
-			const float Fade = ButtonFade(&s_aModeButtons[i], 0.6f)/0.6f;
-			RenderTools()->DrawUIRect(&Button, mix(vec4(0.0f, 0.0f, 0.0f, 0.45f), vec4(1.0f, 1.0f, 1.0f, 0.5f), Fade), CUI::CORNER_ALL, 7.0f);
+			const float Fade = ButtonFade(&s_aModeButtons[i], 0.2f)/0.2f;
+			RenderTools()->DrawUIRect(&Button, mix(AePanelColor(Config()->m_ClMenuAlpha), vec4(0.24f, 0.38f, 0.58f, 0.95f), Fade), CUI::CORNER_ALL, 7.0f);
 		}
 		if(UI()->DoButtonLogic(s_aModeButtons[i].GetID(), &Button))
 			p->m_Mode = i;
@@ -933,16 +1027,15 @@ void CMenus::AeSetupPage(CUIRect View)
 	View.HSplitBottom(40.0f, &View, &Bottom);
 	View.HSplitBottom(8.0f, &View, 0);
 	View.VSplitMid(&Left, &Right, 10.0f);
-	const vec4 Panel(0.0f, 0.0f, 0.0f, 0.45f);
 
 	// maps
-	RenderTools()->DrawUIRect(&Left, Panel, CUI::CORNER_ALL, 7.0f);
+	AePanel(&Left);
 	Left.Margin(8.0f, &Left);
 	AeTitle(&Left, "Clique sur la première carte, coche celles qui suivent");
 	AeMapList(Left, true);
 
 	// settings
-	RenderTools()->DrawUIRect(&Right, Panel, CUI::CORNER_ALL, 7.0f);
+	AePanel(&Right);
 	Right.Margin(8.0f, &Right);
 	const float H = 22.0f, S = 3.0f;
 	CUIRect A, B;
@@ -1023,10 +1116,10 @@ void CMenus::AeSetupPage(CUIRect View)
 	static CButtonContainer s_StartButton, s_QuitButton;
 	Bottom.VSplitLeft(120.0f, &Button, &Bottom);
 	Button.HMargin(4.0f, &Button);
-	if(AeButton(&s_QuitButton, "Quitter", &Button, vec4(0.0f, 0.0f, 0.0f, 0.45f), 16.0f))
+	if(AeButton(&s_QuitButton, "Quitter", &Button, AE_COLOR_BUTTON, 16.0f))
 		p->m_CloseNow = true;
 	Bottom.VSplitRight(250.0f, &Bottom, &Button);
-	if(AeButton(&s_StartButton, "Lancer le serveur", &Button, vec4(0.15f, 0.62f, 0.20f, 0.9f), 20.0f))
+	if(AeButton(&s_StartButton, "Lancer le serveur", &Button, AE_COLOR_GREEN, 20.0f))
 	{
 		const int Port = str_toint(s_aPort);
 		if(Port >= 1024 && Port <= 65535)
@@ -1038,7 +1131,7 @@ void CMenus::AeSetupPage(CUIRect View)
 	if(p->m_aMessage[0])
 	{
 		Bottom.HMargin(4.0f, &Bottom);
-		RenderTools()->DrawUIRect(&Bottom, vec4(0.0f, 0.0f, 0.0f, 0.6f), CUI::CORNER_ALL, 7.0f);
+		RenderTools()->DrawUIRect(&Bottom, AePanelColor(Config()->m_ClMenuAlpha), CUI::CORNER_ALL, 7.0f);
 		Bottom.VMargin(8.0f, &Bottom);
 		AeLabel(&Bottom, p->m_aMessage, 13.0f, CUI::ALIGN_CENTER);
 	}
@@ -1048,12 +1141,11 @@ void CMenus::AeRunningPage(CUIRect View)
 {
 	CAeServerWindow *p = m_pAeServer;
 	CUIRect Head, Left, Right, Bottom, Row, Button, Label;
-	const vec4 Panel(0.0f, 0.0f, 0.0f, 0.45f);
 	char aBuf[256];
 
 	// state and address
 	View.HSplitTop(66.0f, &Head, &View);
-	RenderTools()->DrawUIRect(&Head, Panel, CUI::CORNER_ALL, 7.0f);
+	AePanel(&Head);
 	Head.Margin(8.0f, &Head);
 	CUIRect Icon;
 	Head.VSplitLeft(50.0f, &Icon, &Head);
@@ -1103,7 +1195,7 @@ void CMenus::AeRunningPage(CUIRect View)
 	const bool Ready = p->m_Online && !p->m_Stopping;
 
 	// maps
-	RenderTools()->DrawUIRect(&Left, Panel, CUI::CORNER_ALL, 7.0f);
+	AePanel(&Left);
 	Left.Margin(8.0f, &Left);
 	AeTitle(&Left, "Changer de carte");
 	Left.HSplitBottom(30.0f, &Left, &Row);
@@ -1112,17 +1204,17 @@ void CMenus::AeRunningPage(CUIRect View)
 	static CButtonContainer s_MapButton, s_RestartButton, s_StopButton, s_PlayButton;
 	CUIRect RestartButton;
 	Row.VSplitMid(&Button, &RestartButton, 6.0f);
-	if(AeButton(&s_MapButton, "Jouer cette carte", &Button, vec4(0.0f, 0.0f, 0.0f, 0.45f), 14.0f) && Ready && ValidMapName(p->m_aWantedMap))
+	if(AeButton(&s_MapButton, "Jouer cette carte", &Button, AE_COLOR_BUTTON, 14.0f) && Ready && ValidMapName(p->m_aWantedMap))
 	{
 		// the same map starts again
 		str_format(aBuf, sizeof(aBuf), str_comp(p->m_aWantedMap, p->m_aCurrentMap) == 0 ? "reload" : "sv_map \"%s\"", p->m_aWantedMap);
 		p->m_Process.WriteLine(aBuf);
 	}
-	if(AeButton(&s_RestartButton, "Recommencer la partie", &RestartButton, vec4(0.0f, 0.0f, 0.0f, 0.45f), 14.0f) && Ready)
+	if(AeButton(&s_RestartButton, "Recommencer la partie", &RestartButton, AE_COLOR_BUTTON, 14.0f) && Ready)
 		p->m_Process.WriteLine("restart");
 
 	// players
-	RenderTools()->DrawUIRect(&Right, Panel, CUI::CORNER_ALL, 7.0f);
+	AePanel(&Right);
 	Right.Margin(8.0f, &Right);
 	str_format(aBuf, sizeof(aBuf), "Joueurs connectés : %d / %d", p->m_NumPlayers, p->m_MaxPlayers);
 	AeTitle(&Right, aBuf);
@@ -1145,7 +1237,7 @@ void CMenus::AeRunningPage(CUIRect View)
 			Color = vec4(0.15f, 0.3f, 0.9f, 0.45f);
 		RenderTools()->DrawUIRect(&Row, Color, CUI::CORNER_ALL, 5.0f);
 		Row.VSplitRight(70.0f, &Row, &Button);
-		if(AeButton(&s_aKickButtons[pPlayer->m_ID], "Exclure", &Button, vec4(0.0f, 0.0f, 0.0f, 0.25f), 12.0f, CUI::CORNER_R) && Ready)
+		if(AeButton(&s_aKickButtons[pPlayer->m_ID], "Exclure", &Button, AE_COLOR_BUTTON, 12.0f, CUI::CORNER_R) && Ready)
 		{
 			str_format(aBuf, sizeof(aBuf), "kick %d", pPlayer->m_ID);
 			p->m_Process.WriteLine(aBuf);
@@ -1176,7 +1268,7 @@ void CMenus::AeRunningPage(CUIRect View)
 	// buttons
 	Bottom.VSplitLeft(200.0f, &Button, &Bottom);
 	Button.HMargin(4.0f, &Button);
-	if(AeButton(&s_StopButton, "Arrêter le serveur", &Button, vec4(0.72f, 0.16f, 0.14f, 0.85f), 16.0f))
+	if(AeButton(&s_StopButton, "Arrêter le serveur", &Button, AE_COLOR_RED, 16.0f))
 	{
 		if(p->m_NumPlayers && !p->m_Stopping)
 			p->m_Confirm = CONFIRM_STOP;
@@ -1188,7 +1280,7 @@ void CMenus::AeRunningPage(CUIRect View)
 	static int64 s_LastPlay = 0;
 	const int64 Now = time_get();
 	const bool CanPlay = Ready && Now > p->m_StartTime+time_freq()*3/2 && (!s_LastPlay || Now > s_LastPlay+3*time_freq());
-	if(AeButton(&s_PlayButton, "Jouer sur ce PC", &Button, vec4(0.15f, 0.62f, 0.20f, CanPlay ? 0.9f : 0.3f), 20.0f) && CanPlay)
+	if(AeButton(&s_PlayButton, "Jouer sur ce PC", &Button, vec4(AE_COLOR_GREEN.r, AE_COLOR_GREEN.g, AE_COLOR_GREEN.b, CanPlay ? 0.95f : 0.35f), 20.0f) && CanPlay)
 	{
 		s_LastPlay = Now;
 		str_format(aBuf, sizeof(aBuf), "connect 127.0.0.1:%d", p->m_StartedPort);
@@ -1197,7 +1289,7 @@ void CMenus::AeRunningPage(CUIRect View)
 	}
 	Bottom.VMargin(10.0f, &Bottom);
 	Bottom.HMargin(4.0f, &Bottom);
-	RenderTools()->DrawUIRect(&Bottom, vec4(0.0f, 0.0f, 0.0f, 0.45f), CUI::CORNER_ALL, 7.0f);
+	RenderTools()->DrawUIRect(&Bottom, AePanelColor(Config()->m_ClMenuAlpha), CUI::CORNER_ALL, 7.0f);
 	Bottom.VMargin(8.0f, &Bottom);
 	AeLabel(&Bottom, "Tu peux réduire cette fenêtre. La fermer arrête le serveur.", 13.0f, CUI::ALIGN_CENTER);
 }
@@ -1238,7 +1330,7 @@ void CMenus::RenderAeServer(CUIRect Screen)
 		CUIRect Box, Row, Yes, No;
 		View.VMargin(max(0.0f, View.w/2-230.0f), &Box);
 		Box.HMargin(max(0.0f, Box.h/2-75.0f), &Box);
-		RenderTools()->DrawUIRect(&Box, vec4(0.03f, 0.05f, 0.10f, 0.85f), CUI::CORNER_ALL, 10.0f);
+		AePanel(&Box, 10.0f);
 		Box.Margin(16.0f, &Box);
 		Box.HSplitTop(30.0f, &Row, &Box);
 		AeLabel(&Row, "Arrêter le serveur ?", 20.0f, CUI::ALIGN_CENTER);
@@ -1249,9 +1341,9 @@ void CMenus::RenderAeServer(CUIRect Screen)
 		Box.HSplitBottom(32.0f, 0, &Row);
 		Row.VSplitMid(&No, &Yes, 10.0f);
 		static CButtonContainer s_YesButton, s_NoButton;
-		if(AeButton(&s_NoButton, "Continuer la partie", &No, vec4(1.0f, 1.0f, 1.0f, 0.2f), 14.0f) || m_EscapePressed)
+		if(AeButton(&s_NoButton, "Continuer la partie", &No, AE_COLOR_BUTTON, 14.0f) || m_EscapePressed)
 			p->m_Confirm = CONFIRM_NONE;
-		else if(AeButton(&s_YesButton, "Arrêter", &Yes, vec4(0.72f, 0.16f, 0.14f, 0.85f), 14.0f))
+		else if(AeButton(&s_YesButton, "Arrêter", &Yes, AE_COLOR_RED, 14.0f))
 		{
 			if(p->m_Confirm == CONFIRM_CLOSE)
 				p->m_CloseNow = true;

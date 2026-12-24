@@ -1692,6 +1692,30 @@
 	{
 		"or": "wait for more players",
 		"tr": "En attente de joueurs"
+	},
+	{
+		"or": "Please enter the password.",
+		"tr": "Entre le mot de passe de la partie."
+	},
+	{
+		"or": "Unable to connect to the server",
+		"tr": "Impossible de joindre ce serveur. Vérifie l'adresse et le câble réseau."
+	},
+	{
+		"or": "Timeout",
+		"tr": "La connexion au serveur est coupée."
+	},
+	{
+		"or": "Too weak connection (not acked for 10 seconds)",
+		"tr": "La connexion au serveur est trop faible."
+	},
+	{
+		"or": "This server is full",
+		"tr": "Cette partie est complète."
+	},
+	{
+		"or": "Wrong password",
+		"tr": "Mot de passe incorrect"
 	}
 ]
 }

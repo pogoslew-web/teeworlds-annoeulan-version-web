@@ -11,6 +11,8 @@ class CAeClassMenu : public CComponent
 	bool m_KeepClass;
 	int m_Selected;
 	vec2 m_Mouse;
+	float m_OpenTime;
+	float m_aHover[6];
 
 	static void ConClassMenu(IConsole::IResult *pResult, void *pUserData);
 	static void ConClass(IConsole::IResult *pResult, void *pUserData);

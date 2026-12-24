@@ -378,6 +378,13 @@ void CGameClient::OnInit()
 		}
 	}
 
+	File = Storage()->OpenFile("fonts/DejaVuSans.ttf", IOFLAG_READ, IStorage::TYPE_ALL, aFilename, sizeof(aFilename));
+	if(File)
+	{
+		io_close(File);
+		TextRender()->LoadFallbackFont(aFilename);
+	}
+
 	// determine total work for loading all components
 	int TotalWorkAmount = g_pData->m_NumImages + 2; // +2=editor
 	for(int i = m_All.m_Num-1; i >= 0; --i)

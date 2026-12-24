@@ -30,6 +30,11 @@ réglages, puis joueurs connectés, changement de carte et arrêt. Avec des para
 (`teeworlds_srv.exe -f serveur.cfg`), c'est le serveur habituel en ligne de commande.
 Sous Linux, la fenêtre s'ouvre avec `./teeworlds "cl_ae_server_ui 1"`.
 
+Le bouton « Héberger une partie » du menu du jeu ouvre la même fenêtre.
+
+Trois cartes sont faites pour le mod : **Givrefolie** (neige, DM et TDM), **Cactorama**
+(désert, DM et TDM) et **Lianapolis** (jungle, CTF). Elles s'ouvrent dans l'éditeur du jeu.
+
 Réglages du serveur
 -------------------
 
@@ -53,9 +58,14 @@ Où est quoi
 - `src/game/client/components/ae_classmenu.cpp` : menu des classes.
 - `src/game/client/components/menus_aeserver.cpp` : fenêtre du serveur ; elle pilote
   `teeworlds_srv` par un tube privé (`src/engine/shared/ae_process.cpp`).
+- `src/game/client/ae_theme.h` : couleurs de tous les menus ;
+  `menus_start.cpp` : accueil ; `menus_aelan.cpp` : parties de la LAN.
+- `scripts/annoeulan_maps.py` : fabrique les trois cartes du mod.
 - `scripts/annoeulan_assets.py` : découpe les dessins depuis `other/annoeulan/`.
 - `scripts/annoeulan_test.sh` : tests automatiques du mode classes.
 - `scripts/annoeulan_package.sh` : zip portable Windows.
+
+Police des menus : [Nunito](datasrc/fonts/Nunito-LICENSE) (licence SIL OFL).
 
 Construire le zip Windows (sous Linux, avec mingw-w64)
 ------------------------------------------------------

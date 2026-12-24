@@ -17,6 +17,7 @@
 #include <generated/client_data.h>
 #include <generated/protocol.h>
 
+#include <game/client/ae_theme.h>
 #include <game/version.h>
 #include <game/client/render.h>
 #include <game/client/ui.h>
@@ -719,7 +720,7 @@ void CMenus::RenderFilterHeader(CUIRect View, int FilterIndex)
 	float Spacing = 3.0f;
 	bool Switch = false;
 
-	RenderTools()->DrawUIRect(&View, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+	RenderTools()->DrawUIRect(&View, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 
 	CUIRect Button, EditButtons;
 	if(UI()->DoButtonLogic(pFilter, &View))
@@ -1022,7 +1023,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View)
 	const float HeightFactor = GetListHeaderHeightFactor();
 
 	// background
-	RenderTools()->DrawUIRect(&View, vec4(0.0f, 0.0f, 0.0f, Config()->m_ClMenuAlpha/100.0f), (Client()->State() == IClient::STATE_OFFLINE) ? CUI::CORNER_ALL : CUI::CORNER_B|CUI::CORNER_TR, 5.0f);
+	RenderTools()->DrawUIRect(&View, AePanelColor(Config()->m_ClMenuAlpha), (Client()->State() == IClient::STATE_OFFLINE) ? CUI::CORNER_ALL : CUI::CORNER_B|CUI::CORNER_TR, 5.0f);
 
 	// make room for scrollbar
 	{
@@ -1085,7 +1086,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View)
 	}
 
 	// list background
-	RenderTools()->DrawUIRect(&View, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+	RenderTools()->DrawUIRect(&View, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 	{
 		int Column = COL_BROWSER_PING;
 		switch(Config()->m_BrSort)
@@ -1478,7 +1479,7 @@ void CMenus::RenderServerbrowserSidebar(CUIRect View)
 	CUIRect Header, Button;
 
 	// background
-	RenderTools()->DrawUIRect(&View, vec4(0.0f, 0.0f, 0.0f, Config()->m_ClMenuAlpha/100.0f), CUI::CORNER_ALL, 5.0f);
+	RenderTools()->DrawUIRect(&View, AePanelColor(Config()->m_ClMenuAlpha), CUI::CORNER_ALL, 5.0f);
 
 	// handle Tab key
 	if(m_TabPressed)
@@ -1673,7 +1674,7 @@ void CMenus::RenderServerbrowserFriendTab(CUIRect View)
 		View.HSplitTop(2.0f, 0, &View);
 
 		// header
-		RenderTools()->DrawUIRect(&Header, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+		RenderTools()->DrawUIRect(&Header, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 		Header.VSplitLeft(Header.h, &Icon, &Label);
 		vec4 Color = UI()->MouseInside(&Header) ? vec4(1.0f, 1.0f, 1.0f, 1.0f) : vec4(0.6f, 0.6f, 0.6f, 1.0f);
 		DoIconColor(IMAGE_MENUICONS, s_ListExtended[i] ? SPRITE_MENU_EXPANDED : SPRITE_MENU_COLLAPSED, &Icon, Color);
@@ -1772,7 +1773,7 @@ void CMenus::RenderServerbrowserFilterTab(CUIRect View)
 	// server filter
 	ServerFilter.HSplitTop(GetListHeaderHeight(), &FilterHeader, &ServerFilter);
 	RenderTools()->DrawUIRect(&FilterHeader, vec4(1, 1, 1, 0.25f), CUI::CORNER_T, 4.0f);
-	RenderTools()->DrawUIRect(&ServerFilter, vec4(0, 0, 0, 0.15f), CUI::CORNER_B, 4.0f);
+	RenderTools()->DrawUIRect(&ServerFilter, AE_COLOR_FIELD, CUI::CORNER_B, 4.0f);
 	FilterHeader.HMargin(2.0f, &FilterHeader);
 	UI()->DoLabel(&FilterHeader, Localize("Server filter"), FontSize + 2.0f, CUI::ALIGN_CENTER);
 
@@ -1835,7 +1836,7 @@ void CMenus::RenderServerbrowserFilterTab(CUIRect View)
 	ServerFilter.HSplitTop(LineSize, &Button, &ServerFilter);
 	UI()->DoLabel(&Button, Localize("Game types:"), FontSize, CUI::ALIGN_LEFT);
 	ServerFilter.HSplitTop(LineSize, &Button, &ServerFilter);
-	RenderTools()->DrawUIRect(&Button, vec4(0.0, 0.0, 0.0, 0.25f), CUI::CORNER_ALL, 2.0f);
+	RenderTools()->DrawUIRect(&Button, AE_COLOR_FIELD, CUI::CORNER_ALL, 2.0f);
 	Button.HMargin(2.0f, &Button);
 	UI()->ClipEnable(&Button);
 
@@ -1933,7 +1934,7 @@ void CMenus::RenderServerbrowserFilterTab(CUIRect View)
 
 		ServerFilter.HSplitTop(LineSize, &Button, &ServerFilter);
 
-		RenderTools()->DrawUIRect(&Button, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+		RenderTools()->DrawUIRect(&Button, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 		Button.VMargin(4.0f, &Button);
 		static int s_BrFilterPing = 0;
 		Value = LogarithmicScrollbarScale.ToAbsolute(DoScrollbarH(&s_BrFilterPing, &Button, LogarithmicScrollbarScale.ToRelative(Value, Min, Max)), Min, Max);
@@ -2040,7 +2041,7 @@ void CMenus::RenderDetailInfo(CUIRect View, const CServerInfo *pInfo)
 	const float FontSize = 10.0f;
 	View.HSplitTop(GetListHeaderHeight(), &ServerHeader, &View);
 	RenderTools()->DrawUIRect(&ServerHeader, vec4(1, 1, 1, 0.25f), CUI::CORNER_T, 4.0f);
-	RenderTools()->DrawUIRect(&View, vec4(0, 0, 0, 0.15f), CUI::CORNER_B, 4.0f);
+	RenderTools()->DrawUIRect(&View, AE_COLOR_FIELD, CUI::CORNER_B, 4.0f);
 	ServerHeader.HMargin(2.0f, &ServerHeader);
 	UI()->DoLabel(&ServerHeader, Localize("Server details"), FontSize + 2.0f, CUI::ALIGN_CENTER);
 
@@ -2117,7 +2118,7 @@ void CMenus::RenderDetailScoreboard(CUIRect View, const CServerInfo *pInfo, int 
 	CTextCursor Cursor;
 	const float FontSize = 10.0f;
 	int ActColumn = 0;
-	RenderTools()->DrawUIRect(&View, vec4(0, 0, 0, 0.15f), CUI::CORNER_B, 4.0f);
+	RenderTools()->DrawUIRect(&View, AE_COLOR_FIELD, CUI::CORNER_B, 4.0f);
 	View.Margin(2.0f, &View);
 
 	if(pInfo)
@@ -2277,7 +2278,7 @@ void CMenus::RenderServerbrowserServerDetail(CUIRect View, const CServerInfo *pI
 	// server scoreboard
 	ServerScoreboard.HSplitTop(GetListHeaderHeight(), &ServerHeader, &ServerScoreboard);
 	RenderTools()->DrawUIRect(&ServerHeader, vec4(1, 1, 1, 0.25f), CUI::CORNER_T, 4.0f);
-	//RenderTools()->DrawUIRect(&View, vec4(0, 0, 0, 0.15f), CUI::CORNER_B, 4.0f);
+	//RenderTools()->DrawUIRect(&View, AE_COLOR_FIELD, CUI::CORNER_B, 4.0f);
 	ServerHeader.HMargin(2.0f, &ServerHeader);
 	UI()->DoLabel(&ServerHeader, Localize("Scoreboard"), FontSize + 2.0f, CUI::ALIGN_CENTER);
 	RenderDetailScoreboard(ServerScoreboard, pInfo, 0, vec4(1.0f, 1.0f, 1.0f, 1.0f), vec4(0.0f, 0.0f, 0.0f, 0.3f));
@@ -2294,8 +2295,6 @@ void CMenus::RenderServerbrowserBottomBox(CUIRect MainView)
 	float Spacing = 3.0f;
 	float ButtonWidth = MainView.w/2.0f-Spacing/2.0f;
 
-	// render background
-	RenderBackgroundShadow(&MainView, true);
 
 	// back to main menu
 	CUIRect Button;

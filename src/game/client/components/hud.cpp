@@ -6,6 +6,7 @@
 
 #include <generated/protocol.h>
 #include <generated/client_data.h>
+#include <game/client/ae_theme.h>
 #include <game/layers.h>
 #include <game/annoeulan.h>
 #include <game/client/gameclient.h>
@@ -183,7 +184,7 @@ void CHud::RenderScoreHud()
 				// draw box
 				CUIRect Rect = {Whole-ScoreWidthMax-ImageSize-2*Split, StartY+t*TeamOffset, ScoreWidthMax+ImageSize+2*Split, 18.0f};
 				Graphics()->BlendNormal();
-				RenderTools()->DrawUIRect(&Rect, t == 0 ? vec4(1.0f, 0.0f, 0.0f, 0.25f) : vec4(0.0f, 0.0f, 1.0f, 0.25f), CUI::CORNER_L, 5.0f);
+				RenderTools()->DrawUIRect(&Rect, t == 0 ? vec4(0.80f, 0.17f, 0.17f, 0.70f) : vec4(0.15f, 0.40f, 0.82f, 0.70f), CUI::CORNER_L, 5.0f);
 
 				// draw score
 				TextRender()->Text(0, Whole-ScoreWidthMax+(ScoreWidthMax-aScoreTeamWidth[t])/2-Split, StartY+t*TeamOffset, 14.0f, aScoreTeam[t], -1.0f);
@@ -313,7 +314,7 @@ void CHud::RenderScoreHud()
 				// draw box
 				CUIRect Rect = {Whole-ScoreWidthMax-ImageSize-2*Split-PosSize, StartY+t*TeamOffset, ScoreWidthMax+ImageSize+2*Split+PosSize, 18.0f};
 				Graphics()->BlendNormal();
-				RenderTools()->DrawUIRect(&Rect, t == Local ? vec4(1.0f, 1.0f, 1.0f, 0.25f) : vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_L, 5.0f);
+				RenderTools()->DrawUIRect(&Rect, t == Local ? vec4(0.70f, 0.52f, 0.05f, 0.75f) : vec4(0.05f, 0.11f, 0.20f, 0.60f), CUI::CORNER_L, 5.0f);
 
 				// draw score
 				float Spacing = (GameFlags&GAMEFLAG_RACE) ? 2.f : 0.f;
@@ -466,7 +467,7 @@ void CHud::RenderVoting()
 		return;
 
 	CUIRect Rect = {-10.0f, 58.0f, 119.0f, 46.0f};
-	RenderTools()->DrawRoundRect(&Rect, vec4(0.0f, 0.0f, 0.0f, 0.4f), 5.0f);
+	RenderTools()->DrawRoundRect(&Rect, vec4(0.05f, 0.11f, 0.20f, 0.70f), 5.0f);
 
 	TextRender()->TextColor(1,1,1,1);
 
@@ -637,6 +638,14 @@ void CHud::RenderHealthAndAmmo(const CNetObj_Character *pCharacter)
 		Graphics()->QuadsDrawTL(Array, i);
 		if(AeIsClassWeapon(pCharacter->m_Weapon))
 		{
+			// the used ammo stays visible as a shadow
+			const int Max = min(g_pData->m_Weapons.m_aId[pCharacter->m_Weapon].m_Maxammo, 10);
+			int Num = 0;
+			for(; i < Max; i++)
+				Array[Num++] = IGraphics::CQuadItem(x+i*12, y+24, 12, 12);
+			Graphics()->SetColor(0.0f, 0.0f, 0.0f, 0.35f);
+			Graphics()->QuadsDrawTL(Array, Num);
+			Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
 			Graphics()->QuadsEnd();
 			Graphics()->TextureSet(g_pData->m_aImages[IMAGE_GAME].m_Id);
 			Graphics()->QuadsBegin();
@@ -693,9 +702,9 @@ void CHud::RenderAeEquipment(const CNetObj_Character *pCharacter, int ClientID)
 		if(Selected)
 		{
 			CUIRect Frame = {Slot.x-1.0f, Slot.y-1.0f, Slot.w+2.0f, Slot.h+2.0f};
-			RenderTools()->DrawUIRect(&Frame, vec4(1.0f, 1.0f, 1.0f, 0.9f), CUI::CORNER_ALL, 3.5f);
+			RenderTools()->DrawUIRect(&Frame, AE_COLOR_ACCENT, CUI::CORNER_ALL, 3.5f);
 		}
-		RenderTools()->DrawUIRect(&Slot, Selected ? vec4(0.35f, 0.38f, 0.45f, 1.0f) : vec4(0.0f, 0.0f, 0.0f, 0.4f), CUI::CORNER_ALL, 3.0f);
+		RenderTools()->DrawUIRect(&Slot, Selected ? vec4(0.24f, 0.38f, 0.58f, 1.0f) : vec4(0.05f, 0.11f, 0.20f, 0.65f), CUI::CORNER_ALL, 3.0f);
 
 		Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
 		Graphics()->QuadsBegin();
@@ -724,17 +733,21 @@ void CHud::RenderAeEquipment(const CNetObj_Character *pCharacter, int ClientID)
 	// class name and state of the deployed objects
 	const int Deployed = pInfo->m_Status>>AE_STATUS_DEPLOYED_SHIFT;
 	char aBuf[64];
-	TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.8f);
-	TextRender()->TextColor(pColor[0], pColor[1], pColor[2], 1.0f);
-	TextRender()->Text(0, aX[2]+aW[2]+4.0f, y-1.0f, 7.0f, gs_aAeClasses[Class].m_pName, -1.0f);
-	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 	aBuf[0] = 0;
 	if(Class == AE_CLASS_ENGINEER && Deployed)
 		str_format(aBuf, sizeof(aBuf), "Tourelle %d/%d", Deployed, (int)AE_TURRET_HEALTH);
 	else if(Class == AE_CLASS_SUPPORT)
 		str_format(aBuf, sizeof(aBuf), "Mines posées %d/%d", Deployed, (int)AE_MINE_MAX);
+	const float TextX = aX[2]+aW[2]+4.0f;
+	const float TextW = max(TextRender()->TextWidth(0, 8.0f, gs_aAeClasses[Class].m_pName, -1, -1.0f), aBuf[0] ? TextRender()->TextWidth(0, 5.5f, aBuf, -1, -1.0f) : 0.0f);
+	const CUIRect NameBox = {TextX-1.0f, y, TextW+7.0f, h};
+	RenderTools()->DrawUIRect(&NameBox, vec4(0.05f, 0.11f, 0.20f, 0.65f), CUI::CORNER_ALL, 3.0f);
+	TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.8f);
+	TextRender()->TextColor(pColor[0], pColor[1], pColor[2], 1.0f);
+	TextRender()->Text(0, TextX+2.0f, aBuf[0] ? y : y+3.5f, 8.0f, gs_aAeClasses[Class].m_pName, -1.0f);
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 	if(aBuf[0])
-		TextRender()->Text(0, aX[2]+aW[2]+4.0f, y+8.0f, 5.5f, aBuf, -1.0f);
+		TextRender()->Text(0, TextX+2.0f, y+9.5f, 5.5f, aBuf, -1.0f);
 
 	if(pInfo->m_Flags&AEPLAYERFLAG_POISONED)
 	{
@@ -755,7 +768,7 @@ void CHud::RenderSpectatorHud()
 	// draw the box
 	const float Width = m_Width * 0.25f - 2.0f;
 	CUIRect Rect = {m_Width-Width, m_Height-15.0f, Width, 15.0f};
-	RenderTools()->DrawUIRect(&Rect, vec4(0.0f, 0.0f, 0.0f, 0.4f), CUI::CORNER_TL, 5.0f);
+	RenderTools()->DrawUIRect(&Rect, vec4(0.05f, 0.11f, 0.20f, 0.75f), CUI::CORNER_TL, 5.0f);
 
 	// draw the text
 	char aName[64];

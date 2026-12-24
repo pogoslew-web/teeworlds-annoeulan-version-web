@@ -7,6 +7,16 @@
 class CPlayers : public CComponent
 {
 	CTeeRenderInfo m_aRenderInfo[MAX_CLIENTS];
+
+	// AnnoeuLan Edition: raises a weapon when it's taken in hand
+	struct CWeaponSwitch
+	{
+		int m_Weapon;
+		float m_Time;
+		float m_LastSeen;
+	};
+	CWeaponSwitch m_aSwitch[MAX_CLIENTS];
+	float WeaponRaise(int ClientID, int Weapon);
 	void RenderPlayer(
 		const CNetObj_Character *pPrevChar,
 		const CNetObj_Character *pPlayerChar,
@@ -23,6 +33,7 @@ class CPlayers : public CComponent
 	);
 
 public:
+	virtual void OnReset();
 	virtual void OnRender();
 };
 

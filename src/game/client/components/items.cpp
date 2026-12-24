@@ -7,6 +7,7 @@
 
 #include <game/annoeulan.h>
 #include <game/client/gameclient.h>
+#include <game/client/ae_theme.h>
 #include <game/client/ui.h>
 #include <game/client/render.h>
 
@@ -298,8 +299,24 @@ void CItems::RenderAeTurret(const CNetObj_AeTurret *pPrev, const CNetObj_AeTurre
 	vec2 Pos = mix(vec2(pPrev->m_X, pPrev->m_Y), vec2(pCurrent->m_X, pCurrent->m_Y), Client()->IntraGameTick());
 	const float Ground = Pos.y+15.0f;
 
-	vec2 Dir = direction(pCurrent->m_Angle/256.0f);
+	// the head turns the shorter way
+	const float From = pPrev->m_Angle/256.0f, To = pCurrent->m_Angle/256.0f;
+	const float Turn = atan2f(sinf(To-From), cosf(To-From));
+	vec2 Dir = direction(From+Turn*Client()->IntraGameTick());
 	const bool Left = Dir.x < 0;
+
+	// it unfolds when it's built. Everybody has one turret at most
+	static float s_aBuilt[MAX_CLIENTS] = {0}, s_aSeen[MAX_CLIENTS] = {0};
+	static vec2 s_aPos[MAX_CLIENTS];
+	const int Owner = clamp(pCurrent->m_Owner, 0, MAX_CLIENTS-1);
+	const float Now = Client()->LocalTime();
+	if(Now-s_aSeen[Owner] > 0.25f || distance(s_aPos[Owner], Pos) > 200.0f)
+		s_aBuilt[Owner] = Now;
+	s_aSeen[Owner] = Now;
+	s_aPos[Owner] = Pos;
+	const float Built = clamp((Now-s_aBuilt[Owner])/0.30f, 0.0f, 1.0f);
+	const float LegSize = AeSmooth(Built*1.6f);
+	const float HeadSize = AeSmooth((Built-0.3f)/0.7f)*(1.0f+0.18f*sinf(Built*pi));
 	float Recoil = 0.0f;
 	float a = AeSeconds(Client(), pCurrent->m_AttackTick)/0.12f;
 	if(a >= 0 && a < 1)
@@ -309,12 +326,12 @@ void CItems::RenderAeTurret(const CNetObj_AeTurret *pPrev, const CNetObj_AeTurre
 	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
 	Graphics()->QuadsBegin();
 	RenderTools()->SelectSprite(SPRITE_AE_TURRET_LEGS);
-	IGraphics::CQuadItem Legs(Pos.x, Ground-10.0f, 5*Unit, 3*Unit);
+	IGraphics::CQuadItem Legs(Pos.x, Ground+9.5f-19.5f*LegSize, 5*Unit, 3*Unit*LegSize);
 	Graphics()->QuadsDraw(&Legs, 1);
 
 	RenderTools()->SelectSprite(SPRITE_AE_TURRET_HEAD, Left ? SPRITE_FLAG_FLIP_Y : 0);
 	Graphics()->QuadsSetRotation(angle(Dir));
-	IGraphics::CQuadItem Head(Pos.x-Dir.x*Recoil, Ground-35.0f-Dir.y*Recoil, 5*Unit, 4*Unit);
+	IGraphics::CQuadItem Head(Pos.x-Dir.x*Recoil, Ground-35.0f+20.0f*(1.0f-LegSize)-Dir.y*Recoil, 5*Unit*HeadSize, 4*Unit*HeadSize);
 	Graphics()->QuadsDraw(&Head, 1);
 	Graphics()->QuadsSetRotation(0);
 	Graphics()->QuadsEnd();
@@ -326,11 +343,14 @@ void CItems::RenderAeTurret(const CNetObj_AeTurret *pPrev, const CNetObj_AeTurre
 		Graphics()->QuadsBegin();
 		RenderTools()->SelectSprite(SPRITE_PART_SPLAT01+pCurrent->m_AttackTick%3);
 		Graphics()->QuadsSetRotation(pCurrent->m_AttackTick);
-		Graphics()->SetColor(1.0f, 0.75f, 0.2f, 1.0f-a);
+		Graphics()->SetColor(1.0f*(1.0f-a), 0.75f*(1.0f-a), 0.2f*(1.0f-a), 1.0f-a);
 		IGraphics::CQuadItem Flash(Pos.x+Dir.x*38.0f, Ground-35.0f+Dir.y*38.0f, 26, 26);
 		Graphics()->QuadsDraw(&Flash, 1);
 		Graphics()->QuadsEnd();
 	}
+
+	if(Built < 1.0f)
+		return;
 
 	// health, coloured from the point of view of the local player
 	const int Local = m_pClient->m_LocalClientID;

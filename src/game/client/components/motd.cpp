@@ -7,6 +7,7 @@
 
 #include <generated/protocol.h>
 #include <generated/client_data.h>
+#include <game/client/ae_theme.h>
 #include <game/client/gameclient.h>
 
 #include "menus.h"
@@ -48,7 +49,7 @@ void CMotd::OnRender()
 	CUIRect Rect = {x, y, w, h};
 
 	Graphics()->BlendNormal();
-	RenderTools()->DrawRoundRect(&Rect, vec4(0.0f, 0.0f, 0.0f, 0.5f), 30.0f);
+	RenderTools()->DrawRoundRect(&Rect, vec4(0.05f, 0.11f, 0.20f, 0.90f), 30.0f);
 
 	Rect.Margin(30.0f, &Rect);
 	float TextSize = 32.0f;

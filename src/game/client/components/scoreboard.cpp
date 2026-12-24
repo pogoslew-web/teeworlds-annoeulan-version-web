@@ -8,6 +8,7 @@
 #include <generated/client_data.h>
 #include <generated/protocol.h>
 
+#include <game/client/ae_theme.h>
 #include <game/client/animstate.h>
 #include <game/client/gameclient.h>
 #include <game/client/localization.h>
@@ -64,7 +65,7 @@ void CScoreboard::RenderGoals(float x, float y, float w)
 
 	Graphics()->BlendNormal();
 	CUIRect Rect = {x, y, w, h};
-	RenderTools()->DrawRoundRect(&Rect, vec4(0.0f, 0.0f, 0.0f, 0.25f), 5.0f);
+	RenderTools()->DrawRoundRect(&Rect, vec4(0.05f, 0.11f, 0.20f, 0.62f), 5.0f);
 
 	// render goals
 	y += 2.0f;
@@ -136,7 +137,7 @@ float CScoreboard::RenderSpectators(float x, float y, float w)
 	float RectHeight = 3*h+(Cursor.m_Y-Cursor.m_StartY);
 	Graphics()->BlendNormal();
 	CUIRect Rect = {x, y, w, RectHeight};
-	RenderTools()->DrawRoundRect(&Rect, vec4(0.0f, 0.0f, 0.0f, 0.25f), 5.0f);
+	RenderTools()->DrawRoundRect(&Rect, vec4(0.05f, 0.11f, 0.20f, 0.62f), 5.0f);
 
 	// Headline
 	y += 30.0f;
@@ -205,6 +206,10 @@ float CScoreboard::RenderScoreboard(float x, float y, float w, int Team, const c
 	float ScoreOffset = DeathOffset+DeathLength, ScoreLength = Race ? 83.0f : 35.0f;
 	float tw = 0.0f;
 
+	// the class gets its own place between the tee and the name
+	const float ClassLength = Snap.m_AeActive ? 19.0f : 0.0f;
+	const float TextOffset = NameOffset+TeeLength+(Snap.m_AeActive ? ClassLength : 3.0f);
+
 	bool NoTitle = pTitle? false : true;
 
 	// count players
@@ -224,11 +229,11 @@ float CScoreboard::RenderScoreboard(float x, float y, float w, int Team, const c
 	Graphics()->BlendNormal();
 	vec4 Color;
 	if(Team == TEAM_RED && m_pClient->m_GameInfo.m_GameFlags&GAMEFLAG_TEAMS)
-		Color = vec4(0.975f, 0.17f, 0.17f, 0.75f);
+		Color = vec4(0.80f, 0.17f, 0.17f, 0.92f);
 	else if(Team == TEAM_BLUE)
-		Color = vec4(0.17f, 0.46f, 0.975f, 0.75f);
+		Color = vec4(0.15f, 0.40f, 0.82f, 0.92f);
 	else
-		Color = vec4(0.0f, 0.0f, 0.0f, 0.5f);
+		Color = vec4(0.05f, 0.11f, 0.20f, 0.90f);
 	CUIRect Rect = {x, y, w, HeadlineHeight};
 	RenderTools()->DrawRoundRect(&Rect, Color, 5.0f);
 
@@ -334,12 +339,12 @@ float CScoreboard::RenderScoreboard(float x, float y, float w, int Team, const c
 	Graphics()->BlendNormal();
 	{
 		CUIRect Rect = {x, y, w, LineHeight*(PlayerLines+1)};
-		RenderTools()->DrawRoundRect(&Rect, vec4(0.0f, 0.0f, 0.0f, 0.25f), 5.0f);
+		RenderTools()->DrawRoundRect(&Rect, vec4(0.05f, 0.11f, 0.20f, 0.62f), 5.0f);
 	}
 	if(PlayerLines)
 	{
 		CUIRect Rect = {x, y+LineHeight, w, LineHeight*(PlayerLines)};
-		RenderTools()->DrawRoundRect(&Rect, vec4(0.0f, 0.0f, 0.0f, 0.25f), 5.0f);
+		RenderTools()->DrawRoundRect(&Rect, vec4(0.05f, 0.11f, 0.20f, 0.62f), 5.0f);
 	}
 
 	const char *pPingStr = Localize("Ping");
@@ -348,7 +353,7 @@ float CScoreboard::RenderScoreboard(float x, float y, float w, int Team, const c
 	TextRender()->Text(0, PingOffset+PingLength-tw, y+Spacing, HeadlineFontsize, pPingStr, -1.0f);
 
 	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
-	TextRender()->Text(0, NameOffset+ TeeLength, y+Spacing, HeadlineFontsize, Localize("Name"), -1.0f);
+	TextRender()->Text(0, TextOffset, y+Spacing, HeadlineFontsize, Localize("Name"), -1.0f);
 
 	const char *pClanStr = Localize("Clan");
 	tw = TextRender()->TextWidth(0, HeadlineFontsize, pClanStr, -1, -1.0f);
@@ -499,7 +504,7 @@ float CScoreboard::RenderScoreboard(float x, float y, float w, int Team, const c
 			if(HighlightedLine)
 			{
 				CUIRect Rect = {x, y, w, LineHeight};
-				RenderTools()->DrawRoundRect(&Rect, vec4(1.0f, 1.0f, 1.0f, 0.75f*ColorAlpha), 5.0f);
+				RenderTools()->DrawRoundRect(&Rect, vec4(AE_COLOR_ACCENT.r, AE_COLOR_ACCENT.g, AE_COLOR_ACCENT.b, 0.92f*ColorAlpha), 5.0f);
 
 				// make color for own entry black
 				TextColor = vec3(0.0f, 0.0f, 0.0f);
@@ -569,12 +574,12 @@ float CScoreboard::RenderScoreboard(float x, float y, float w, int Team, const c
 			const int AeClass = m_pClient->AeClass(pInfo->m_ClientID);
 			if(AeClass >= 0)
 			{
-				const float BadgeSize = 9.0f*TeeSizeMod;
+				const float BadgeSize = 15.0f*TeeSizeMod;
 				Graphics()->BlendNormal();
 				Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
 				Graphics()->QuadsBegin();
 				RenderTools()->SelectSprite(SPRITE_AE_BADGE_SNIPER+AeClass);
-				IGraphics::CQuadItem Badge(TeeOffset+TeeLength-BadgeSize-1.0f, y+LineHeight-BadgeSize, BadgeSize, BadgeSize);
+				IGraphics::CQuadItem Badge(NameOffset+TeeLength+1.5f, y+(LineHeight-BadgeSize)/2, BadgeSize, BadgeSize);
 				Graphics()->QuadsDrawTL(&Badge, 1);
 				Graphics()->QuadsEnd();
 			}
@@ -586,13 +591,13 @@ float CScoreboard::RenderScoreboard(float x, float y, float w, int Team, const c
 			// id
 			if(Config()->m_ClShowUserId)
 			{
-				TextRender()->SetCursor(&Cursor, NameOffset+TeeLength-IdSize+Spacing, y+Spacing, FontSize, TEXTFLAG_RENDER);
+				TextRender()->SetCursor(&Cursor, TextOffset-IdSize+Spacing, y+Spacing, FontSize, TEXTFLAG_RENDER);
 				RenderTools()->DrawClientID(TextRender(), &Cursor, pInfo->m_ClientID);
 			}
 
 			// name
-			TextRender()->SetCursor(&Cursor, NameOffset+TeeLength, y+Spacing, FontSize, TEXTFLAG_RENDER|TEXTFLAG_STOP_AT_END);
-			Cursor.m_LineWidth = NameLength-TeeLength;
+			TextRender()->SetCursor(&Cursor, TextOffset, y+Spacing, FontSize, TEXTFLAG_RENDER|TEXTFLAG_STOP_AT_END);
+			Cursor.m_LineWidth = NameOffset+NameLength-TextOffset;
 			TextRender()->TextEx(&Cursor, m_pClient->m_aClients[pInfo->m_ClientID].m_aName, str_length(m_pClient->m_aClients[pInfo->m_ClientID].m_aName));
 			// ready / watching
 			if(ReadyMode && (pInfo->m_pPlayerInfo->m_PlayerFlags&PLAYERFLAG_READY))
@@ -656,7 +661,7 @@ float CScoreboard::RenderScoreboard(float x, float y, float w, int Team, const c
 
 			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-			TextRender()->SetCursor(&Cursor, NameOffset+TeeLength, y+Spacing, FontSize, TEXTFLAG_RENDER|TEXTFLAG_STOP_AT_END);
+			TextRender()->SetCursor(&Cursor, TextOffset, y+Spacing, FontSize, TEXTFLAG_RENDER|TEXTFLAG_STOP_AT_END);
 			Cursor.m_LineWidth = NameLength;
 			char aBuf[64], aBuf2[64];
 			str_format(aBuf, sizeof(aBuf), Localize("%d other players"), HoleSize);

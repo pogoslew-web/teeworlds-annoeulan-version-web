@@ -898,6 +898,7 @@ set(EXPECTED_DATA
   editor/entities.png
   emoticons.png
   fonts/DejaVuSans.ttf
+  fonts/Nunito.ttf
   game.png
   languages/belarusian.json
   languages/bosnian.json
@@ -973,6 +974,9 @@ set(EXPECTED_DATA
   mapres/winter_mountains.png
   mapres/winter_mountains2.png
   mapres/winter_mountains3.png
+  maps/Cactorama.map
+  maps/Givrefolie.map
+  maps/Lianapolis.map
   maps/ctf1.map
   maps/ctf2.map
   maps/ctf3.map
@@ -1426,6 +1430,7 @@ if(CLIENT)
     text.cpp
   )
   set_src(GAME_CLIENT GLOB_RECURSE src/game/client
+    ae_theme.h
     animstate.cpp
     animstate.h
     component.h
@@ -1467,6 +1472,7 @@ if(CLIENT)
     components/maplayers.h
     components/menus.cpp
     components/menus.h
+    components/menus_aelan.cpp
     components/menus_aeserver.cpp
     components/menus_browser.cpp
     components/menus_callback.cpp

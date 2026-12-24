@@ -16,6 +16,7 @@
 #include <engine/textrender.h>
 #include <engine/shared/config.h>
 
+#include <game/client/ae_theme.h>
 #include <game/version.h>
 #include <generated/protocol.h>
 
@@ -159,12 +160,12 @@ int CMenus::DoButton_Toggle(const void *pID, int Checked, const CUIRect *pRect, 
 
 int CMenus::DoButton_Menu(CButtonContainer *pBC, const char *pText, int Checked, const CUIRect *pRect, const char *pImageName, int Corners, float r, float FontFactor, vec4 ColorHot, bool TextFade)
 {
-	float Seconds = 0.6f; //  0.6 seconds for fade
+	float Seconds = 0.2f;
 	float Fade = ButtonFade(pBC, Seconds, Checked);
 	float FadeVal = Fade/Seconds;
 	CUIRect Text = *pRect;
 
-	vec4 Color = mix(vec4(0.0f, 0.0f, 0.0f, 0.25f), ColorHot, FadeVal);
+	vec4 Color = mix(AE_COLOR_BUTTON, ColorHot, FadeVal);
 	RenderTools()->DrawUIRect(pRect, Color, Corners, r);
 
 	if(pImageName)
@@ -216,11 +217,11 @@ int CMenus::DoButton_Menu(CButtonContainer *pBC, const char *pText, int Checked,
 
 void CMenus::DoButton_KeySelect(CButtonContainer *pBC, const char *pText, int Checked, const CUIRect *pRect)
 {
-	float Seconds = 0.6f; //  0.6 seconds for fade
+	float Seconds = 0.2f;
 	float Fade = ButtonFade(pBC, Seconds, Checked);
 	float FadeVal = Fade/Seconds;
 
-	RenderTools()->DrawUIRect(pRect, vec4(0.0f+FadeVal, 0.0f+FadeVal, 0.0f+FadeVal, 0.25f+FadeVal*0.5f), CUI::CORNER_ALL, 5.0f);
+	RenderTools()->DrawUIRect(pRect, mix(AE_COLOR_BUTTON, AE_COLOR_ACCENT, FadeVal), CUI::CORNER_ALL, 5.0f);
 	CUIRect Temp;
 	pRect->HMargin(1.0f, &Temp);
 	TextRender()->TextColor(1.0f-FadeVal, 1.0f-FadeVal, 1.0f-FadeVal, 1.0f);
@@ -236,7 +237,7 @@ int CMenus::DoButton_MenuTab(const void *pID, const char *pText, int Checked, co
 		RenderTools()->DrawUIRect(pRect, vec4(1.0f, 1.0f, 1.0f, 0.25f), Corners, 10.0f);
 	else
 	{
-		RenderTools()->DrawUIRect(pRect, vec4(0.0f, 0.0f, 0.0f, 0.25f), Corners, 10.0f);
+		RenderTools()->DrawUIRect(pRect, AE_COLOR_FIELD, Corners, 10.0f);
 		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 0.7f);
 	}
 
@@ -252,11 +253,12 @@ int CMenus::DoButton_MenuTabTop(CButtonContainer *pBC, const char *pText, int Ch
 {
 	if(UI()->MouseInside(pRect))
 		Alpha = 1.0f;
-	float Seconds = 0.6f; //  0.6 seconds for fade
+	float Seconds = 0.2f;
 	float Fade = ButtonFade(pBC, Seconds, Checked);
 	float FadeVal = (Fade/Seconds)*FontAlpha;
 
-	RenderTools()->DrawUIRect(pRect, vec4(0.0f+FadeVal, 0.0f+FadeVal, 0.0f+FadeVal, Config()->m_ClMenuAlpha/100.0f*Alpha+FadeVal*0.5f), Corners, r);
+	const vec4 Rest(AE_COLOR_BUTTON.r, AE_COLOR_BUTTON.g, AE_COLOR_BUTTON.b, AE_COLOR_BUTTON.a*Alpha);
+	RenderTools()->DrawUIRect(pRect, mix(Rest, AE_COLOR_ACCENT, FadeVal), Corners, r);
 	CUIRect Temp;
 	pRect->HMargin(pRect->h>=20.0f?2.0f:1.0f, &Temp);
 	Temp.HMargin((Temp.h*FontFactor)/2.0f, &Temp);
@@ -272,7 +274,7 @@ int CMenus::DoButton_GridHeader(const void *pID, const char *pText, int Checked,
 {
 	if(Checked)
 	{
-		RenderTools()->DrawUIRect(pRect, vec4(0.9f, 0.9f, 0.9f, 0.5f), CUI::CORNER_ALL, 5.0f);
+		RenderTools()->DrawUIRect(pRect, AE_COLOR_ACCENT, CUI::CORNER_ALL, 5.0f);
 		TextRender()->TextColor(0.0f, 0.0f, 0.0f, 1.0f);
 		TextRender()->TextOutlineColor(1.0f, 1.0f, 1.0f, 0.25f);
 	}
@@ -297,7 +299,7 @@ int CMenus::DoButton_GridHeader(const void *pID, const char *pText, int Checked,
 
 int CMenus::DoButton_CheckBox_Common(const void *pID, const char *pText, const char *pBoxText, const CUIRect *pRect, bool Checked, bool Locked)
 {
-	RenderTools()->DrawUIRect(pRect, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+	RenderTools()->DrawUIRect(pRect, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 
 	CUIRect c = *pRect;
 	CUIRect t = *pRect;
@@ -352,10 +354,10 @@ int CMenus::DoButton_CheckBox_Number(const void *pID, const char *pText, int Sel
 
 int CMenus::DoButton_SpriteID(CButtonContainer *pBC, int ImageID, int SpriteID, bool Checked, const CUIRect *pRect, int Corners, float r, bool Fade)
 {
-	float Seconds = 0.6f; //  0.6 seconds for fade
+	float Seconds = 0.2f;
 	float FadeVal = Fade ? ButtonFade(pBC, Seconds, Checked) / Seconds : 0.0f;
 
-	RenderTools()->DrawUIRect(pRect, vec4(0.0f + FadeVal, 0.0f + FadeVal, 0.0f + FadeVal, 0.25f + FadeVal * 0.5f), Corners, r);
+	RenderTools()->DrawUIRect(pRect, mix(AE_COLOR_BUTTON, AE_COLOR_ACCENT, FadeVal), Corners, r);
 
 	CUIRect Icon = *pRect;
 	if(Icon.w > Icon.h)
@@ -521,11 +523,11 @@ bool CMenus::DoEditBox(void *pID, const CUIRect *pRect, char *pStr, unsigned Str
 	CUIRect Textbox = *pRect;
 	vec4 Color;
 	if(UI()->LastActiveItem() == pID)
-		Color = vec4(0.25f, 0.25f, 0.25f, 0.25f);
+		Color = vec4(0.30f, 0.45f, 0.66f, 0.65f);
 	else if(Inside)
-		Color = vec4(0.5f, 0.5f, 0.5f, 0.25f);
+		Color = vec4(0.30f, 0.45f, 0.66f, 0.35f);
 	else
-		Color = vec4(0.0f, 0.0f, 0.0f, 0.25f);
+		Color = AE_COLOR_FIELD;
 	RenderTools()->DrawUIRect(&Textbox, Color, Corners, 5.0f);
 	Textbox.VMargin(2.0f, &Textbox);
 	Textbox.HMargin(2.0f, &Textbox);
@@ -594,7 +596,7 @@ bool CMenus::DoEditBox(void *pID, const CUIRect *pRect, char *pStr, unsigned Str
 
 void CMenus::DoEditBoxOption(void *pID, char *pOption, int OptionLength, const CUIRect *pRect, const char *pStr,  float VSplitVal, float *pOffset, bool Hidden)
 {
-	RenderTools()->DrawUIRect(pRect, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+	RenderTools()->DrawUIRect(pRect, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 
 	CUIRect Label, EditBox;
 	pRect->VSplitLeft(VSplitVal, &Label, &EditBox);
@@ -629,7 +631,7 @@ void CMenus::DoScrollbarOption(void *pID, int *pOption, const CUIRect *pRect, co
 	float FontSize = pRect->h*ms_FontmodHeight*0.8f;
 	float VSplitVal = max(TextRender()->TextWidth(0, FontSize, aBuf, -1, -1.0f), TextRender()->TextWidth(0, FontSize, aBufMax, -1, -1.0f));
 
-	RenderTools()->DrawUIRect(pRect, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+	RenderTools()->DrawUIRect(pRect, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 
 	CUIRect Label, ScrollBar;
 	pRect->VSplitLeft(pRect->h+10.0f+VSplitVal, &Label, &ScrollBar);
@@ -655,7 +657,7 @@ void CMenus::DoScrollbarOptionLabeled(void *pID, int *pOption, const CUIRect *pR
 
 	float FontSize = pRect->h*ms_FontmodHeight*0.8f;
 
-	RenderTools()->DrawUIRect(pRect, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+	RenderTools()->DrawUIRect(pRect, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 
 	CUIRect Label, ScrollBar;
 	pRect->VSplitLeft(5.0f, 0, &Label);
@@ -681,7 +683,7 @@ float CMenus::DoDropdownMenu(void *pID, const CUIRect *pRect, const char *pStr, 
 	View.HSplitTop(HeaderHeight, &Header, &View);
 
 	// background
-	RenderTools()->DrawUIRect(&Header, vec4(0.0f, 0.0f, 0.0f, 0.25f), Corners, 5.0f);
+	RenderTools()->DrawUIRect(&Header, AE_COLOR_FIELD, Corners, 5.0f);
 
 	// render icon
 	CUIRect Button;
@@ -733,7 +735,7 @@ float CMenus::DoIndependentDropdownMenu(void *pID, const CUIRect *pRect, const c
 	View.HSplitTop(HeaderHeight, &Header, &View);
 
 	// background
-	RenderTools()->DrawUIRect(&Header, vec4(0.0f, 0.0f, 0.0f, 0.25f), Corners, 5.0f);
+	RenderTools()->DrawUIRect(&Header, AE_COLOR_FIELD, Corners, 5.0f);
 
 	// render icon
 	CUIRect Button;
@@ -771,12 +773,12 @@ float CMenus::DoIndependentDropdownMenu(void *pID, const CUIRect *pRect, const c
 
 void CMenus::DoInfoBox(const CUIRect *pRect, const char *pLabel, const char *pValue)
 {
-	RenderTools()->DrawUIRect(pRect, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+	RenderTools()->DrawUIRect(pRect, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 
 	CUIRect Label, Value;
 	pRect->VSplitMid(&Label, &Value, 2.0f);
 
-	RenderTools()->DrawUIRect(&Value, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+	RenderTools()->DrawUIRect(&Value, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 
 	char aBuf[32];
 	str_format(aBuf, sizeof(aBuf), "%s:", pLabel);
@@ -843,11 +845,11 @@ float CMenus::DoScrollbarV(const void *pID, const CUIRect *pRect, float Current)
 
 	vec4 Color;
 	if(Grabbed)
-		Color = vec4(0.9f, 0.9f, 0.9f, 1.0f);
+		Color = AE_COLOR_ACCENT;
 	else if(InsideHandle)
-		Color = vec4(1.0f, 1.0f, 1.0f, 1.0f);
+		Color = vec4(1.0f, 0.88f, 0.45f, 1.0f);
 	else
-		Color = vec4(0.8f, 0.8f, 0.8f, 1.0f);
+		Color = vec4(0.86f, 0.90f, 0.96f, 1.0f);
 	RenderTools()->DrawUIRect(&Handle, Color, CUI::CORNER_ALL, Handle.w/2.0f);
 
 	return ReturnValue;
@@ -908,11 +910,11 @@ float CMenus::DoScrollbarH(const void *pID, const CUIRect *pRect, float Current)
 
 	vec4 Color;
 	if(Grabbed)
-		Color = vec4(0.9f, 0.9f, 0.9f, 1.0f);
+		Color = AE_COLOR_ACCENT;
 	else if(InsideHandle)
-		Color = vec4(1.0f, 1.0f, 1.0f, 1.0f);
+		Color = vec4(1.0f, 0.88f, 0.45f, 1.0f);
 	else
-		Color = vec4(0.8f, 0.8f, 0.8f, 1.0f);
+		Color = vec4(0.86f, 0.90f, 0.96f, 1.0f);
 	RenderTools()->DrawUIRect(&Handle, Color, CUI::CORNER_ALL, Handle.h/2.0f);
 
 	return ReturnValue;
@@ -1046,8 +1048,6 @@ void CMenus::RenderMenubar(CUIRect Rect)
 		CUIRect Left, Right;
 		Box.VSplitLeft(ButtonWidth*4.0f + Spacing*3.0f, &Left, 0);
 		Box.VSplitRight(ButtonWidth*1.5f + Spacing, 0, &Right);
-		RenderBackgroundShadow(&Left, false);
-		RenderBackgroundShadow(&Right, false);
 
 		Left.HSplitBottom(25.0f, 0, &Left);
 		Right.HSplitBottom(25.0f, 0, &Right);
@@ -1085,7 +1085,7 @@ void CMenus::RenderMenubar(CUIRect Rect)
 		static CButtonContainer s_ServerBrowserButton;
 		if(DoButton_SpriteID(&s_ServerBrowserButton, IMAGE_BROWSER, UI()->MouseInside(&Button) || m_GamePage == PAGE_INTERNET || m_GamePage == PAGE_LAN ? SPRITE_BROWSER_B : SPRITE_BROWSER_A,
 			m_GamePage == PAGE_INTERNET || m_GamePage == PAGE_LAN, &Button) || CheckHotKey(KEY_B))
-			NewPage = ServerBrowser()->GetType() == IServerBrowser::TYPE_INTERNET ? PAGE_INTERNET : PAGE_LAN;
+			NewPage = PAGE_LAN;
 
 		Rect.HSplitTop(Spacing, 0, &Rect);
 		Rect.HSplitTop(25.0f, &Box, &Rect);
@@ -1098,9 +1098,6 @@ void CMenus::RenderMenubar(CUIRect Rect)
 		float NotActiveAlpha = Client()->State() == IClient::STATE_ONLINE ? 0.5f : 1.0f;
 		int Corners = Client()->State() == IClient::STATE_ONLINE ? CUI::CORNER_T : CUI::CORNER_ALL;
 
-		// render header background
-		if(Client()->State() == IClient::STATE_OFFLINE)
-			RenderBackgroundShadow(&Box, false);
 
 		Box.HSplitBottom(25.0f, 0, &Box);
 
@@ -1168,53 +1165,15 @@ void CMenus::RenderMenubar(CUIRect Rect)
 			Config()->m_UiSettingsPage = SETTINGS_SOUND;
 		}
 	}
-	else if((Client()->State() == IClient::STATE_OFFLINE && m_MenuPage >= PAGE_INTERNET && m_MenuPage <= PAGE_LAN) || (Client()->State() == IClient::STATE_ONLINE && m_GamePage >= PAGE_INTERNET && m_GamePage <= PAGE_LAN))
-	{
-		float Spacing = 3.0f;
-		float ButtonWidth = (Box.w/6.0f)-(Spacing*5.0)/6.0f;
-		int Corners = Client()->State() == IClient::STATE_ONLINE ? CUI::CORNER_T : CUI::CORNER_ALL;
-		float NotActiveAlpha = Client()->State() == IClient::STATE_ONLINE ? 0.5f : 1.0f;
-
-		CUIRect Left;
-		Box.VSplitLeft(ButtonWidth*2.0f+Spacing, &Left, 0);
-
-		// render header backgrounds
-		if(Client()->State() == IClient::STATE_OFFLINE)
-			RenderBackgroundShadow(&Left, false);
-
-		Left.HSplitBottom(25.0f, 0, &Left);
-
-		Left.VSplitLeft(ButtonWidth*2.0f+Spacing, &Button, &Left);
-		// AnnoeuLan Edition: only the servers of the LAN, there is no "Global" tab
-		static CButtonContainer s_LanButton;
-		if(DoButton_MenuTabTop(&s_LanButton, Localize("Local"), m_ActivePage==PAGE_LAN && Client()->State() == IClient::STATE_OFFLINE, &Button,
-			m_ActivePage==PAGE_LAN ? 1.0f : NotActiveAlpha, 1.0f, Corners) || CheckHotKey(KEY_L))
-		{
-			m_pClient->m_pCamera->ChangePosition(CCamera::POS_LAN);
-			ServerBrowser()->SetType(IServerBrowser::TYPE_LAN);
-			NewPage = PAGE_LAN;
-			Config()->m_UiBrowserPage = PAGE_LAN;
-		}
-
-		if(Client()->State() == IClient::STATE_OFFLINE)
-		{
-			CUIRect Right, Button;
-			Box.VSplitRight(20.0f, &Box, 0);
-			Box.VSplitRight(60.0f, 0, &Right);
-			Right.HSplitBottom(20.0f, 0, &Button);
-		}
-	}
 	else if(Client()->State() == IClient::STATE_OFFLINE)
 	{
 		if(m_MenuPage == PAGE_DEMOS)
 		{
-			// render header background
-			RenderBackgroundShadow(&Box, false);
 
 			Box.HSplitBottom(25.0f, 0, &Box);
 
 			// make the header look like an active tab
-			RenderTools()->DrawUIRect(&Box, vec4(1.0f, 1.0f, 1.0f, 0.75f), CUI::CORNER_ALL, 5.0f);
+			RenderTools()->DrawUIRect(&Box, AE_COLOR_ACCENT, CUI::CORNER_ALL, 5.0f);
 			Box.HMargin(2.0f, &Box);
 			TextRender()->TextColor(0.0f, 0.0f, 0.0f, 1.0f);
 			TextRender()->TextOutlineColor(1.0f, 1.0f, 1.0f, 0.25f);
@@ -1280,12 +1239,24 @@ void CMenus::RenderLoading(int WorkedAmount)
 	CUIRect Rect = {x, y, w, h};
 
 	Graphics()->BlendNormal();
-	RenderTools()->DrawRoundRect(&Rect, vec4(0.0f, 0.0f, 0.0f, 0.5f), 40.0f);
+	AePanel(&Rect, 16.0f);
+
+	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_BANNER].m_Id);
+	const bool Banner = g_pData->m_aImages[IMAGE_BANNER].m_Id.IsValid();
+	if(Banner)
+	{
+		Graphics()->QuadsBegin();
+		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+		IGraphics::CQuadItem Logo(Rect.x+Rect.w/2-110.0f, Rect.y+8.0f, 220.0f, 110.0f);
+		Graphics()->QuadsDrawTL(&Logo, 1);
+		Graphics()->QuadsEnd();
+	}
 
 	Rect.y += 20;
 	TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
 	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
-	UI()->DoLabel(&Rect, "Teeworlds", 48.0f, CUI::ALIGN_CENTER);
+	if(!Banner)
+		UI()->DoLabel(&Rect, "Teeworlds", 48.0f, CUI::ALIGN_CENTER);
 
 	float Percent = m_LoadCurrent/(float)m_LoadTotal;
 	float Spacing = 40.0f;
@@ -1294,7 +1265,7 @@ void CMenus::RenderLoading(int WorkedAmount)
 	RenderTools()->DrawRoundRect(&FullBar, vec4(1.0f, 1.0f, 1.0f, 0.1f), Rounding);
 	CUIRect FillingBar = FullBar;
 	FillingBar.w = (FullBar.w-2*Rounding)*Percent+2*Rounding;
-	RenderTools()->DrawRoundRect(&FillingBar, vec4(1.0f, 1.0f, 1.0f, 0.75f), Rounding);
+	RenderTools()->DrawRoundRect(&FillingBar, AE_COLOR_ACCENT, Rounding);
 
 	if(Percent > 0.5f)
 	{
@@ -1325,7 +1296,6 @@ void CMenus::RenderBackButton(CUIRect MainView)
 	// render background
 	MainView.HSplitBottom(60.0f, 0, &MainView);
 	MainView.VSplitLeft(ButtonWidth, &MainView, 0);
-	RenderBackgroundShadow(&MainView, true);
 
 	// back to main menu
 	CUIRect Button;
@@ -1561,40 +1531,14 @@ int CMenus::Render()
 	}
 	else if(!m_pAeServer)
 	{
-		// AnnoeuLan Edition: search when the page opens, then until there is a server
-		static int64 s_LastSearch = 0;
-		static bool s_WasVisible = false;
-		static bool s_Select = false;
-		const bool Visible = Client()->State() == IClient::STATE_OFFLINE && m_MenuPage == PAGE_LAN;
-		if(Visible && (!s_WasVisible || (ServerBrowser()->NumServers() == 0 && time_get() > s_LastSearch+3*time_freq())))
-		{
-			s_LastSearch = time_get();
-			s_Select = true;
-			ServerBrowser()->Refresh(IServerBrowser::REFRESHFLAG_LAN);
-		}
-		// choose the first server that was found, so that "Connect" is enough
-		if(Visible && s_Select && UI()->LastActiveItem() != &Config()->m_UiServerAddressLan)
-		{
-			for(int i = 0; i < m_lFilters.size(); i++)
-			{
-				if(!m_lFilters[i].Extended() || m_lFilters[i].NumSortedServers() == 0)
-					continue;
-				s_Select = false;
-				bool Listed = false;
-				for(int k = 0; k < m_lFilters[i].NumSortedServers(); k++)
-					Listed |= str_comp(m_lFilters[i].SortedGet(k)->m_aAddress, Config()->m_UiServerAddressLan) == 0;
-				if(!Listed)
-					SetServerBrowserAddress(m_lFilters[i].SortedGet(0)->m_aAddress);
-				m_AddressSelection |= ADDR_SELECTION_CHANGE | ADDR_SELECTION_REVEAL;
-				break;
-			}
-		}
-		s_WasVisible = Visible;
+		AeSearchLan();
 	}
 
 	// render background only if needed
 	if(IsBackgroundNeeded())
 		RenderBackground(Client()->LocalTime());
+	else if(Client()->State() == IClient::STATE_ONLINE)
+		RenderTools()->DrawUIRect(&Screen, vec4(0.0f, 0.02f, 0.06f, 0.35f), 0, 0.0f); // the menu stands out
 
 	if(m_pAeServer)
 	{
@@ -1625,8 +1569,6 @@ int CMenus::Render()
 			float BarHeight = 60.0f;
 			if(Client()->State() == IClient::STATE_ONLINE && m_GamePage == PAGE_SETTINGS)
 				BarHeight += 3.0f + 25.0f;
-			else if(Client()->State() == IClient::STATE_ONLINE && m_GamePage >= PAGE_INTERNET && m_GamePage <= PAGE_LAN)
-				BarHeight += 3.0f + 25.0f;
 			float VMargin = Screen.w/2-365.0f;
 			if(Config()->m_UiWideview)
 				VMargin = min(VMargin, 60.0f);
@@ -1651,7 +1593,7 @@ int CMenus::Render()
 				static CButtonContainer s_QuitButton;
 
 				// draw red-blending button
-				vec4 Color = mix(vec4(0.f, 0.f, 0.f, 0.25f), vec4(1.f/0xff*0xf9, 1.f/0xff*0x2b, 1.f/0xff*0x2b, 0.75f), ButtonFade(&s_QuitButton, 0.6f, 0)/0.6f);
+				vec4 Color = mix(AE_COLOR_BUTTON, vec4(1.f/0xff*0xf9, 1.f/0xff*0x2b, 1.f/0xff*0x2b, 0.75f), ButtonFade(&s_QuitButton, 0.2f, 0)/0.2f);
 				RenderTools()->DrawUIRect(&Button, Color, CUI::CORNER_BL, 5.0f);
 
 				// draw non-blending X
@@ -1678,7 +1620,7 @@ int CMenus::Render()
 				Row.VSplitRight(5.0f, &Row, 0);
 				Row.VSplitRight(TopOffset, &Row, &Button);
 				static CButtonContainer s_WideButton;
-				if((m_MenuPage == PAGE_INTERNET || m_MenuPage == PAGE_LAN || m_MenuPage == PAGE_DEMOS) && DoButton_MenuTabTop(&s_WideButton, Config()->m_UiWideview ? "\xe2\x96\xaa" : "\xe2\x96\xac", false, &Button, 1.0f, 1.0f, CUI::CORNER_B))
+				if(m_MenuPage == PAGE_DEMOS && DoButton_MenuTabTop(&s_WideButton, Config()->m_UiWideview ? "\xe2\x96\xaa" : "\xe2\x96\xac", false, &Button, 1.0f, 1.0f, CUI::CORNER_B))
 					Config()->m_UiWideview ^= 1;
 			}
 
@@ -1696,18 +1638,18 @@ int CMenus::Render()
 				else if(m_GamePage == PAGE_SETTINGS)
 					RenderSettings(MainView);
 				else if(m_GamePage == PAGE_INTERNET)
-					RenderServerbrowser(MainView);
+					RenderAeLan(MainView);
 				else if(m_GamePage == PAGE_LAN)
-					RenderServerbrowser(MainView);
+					RenderAeLan(MainView);
 			}
 			else
 			{
 				if(m_MenuPage == PAGE_NEWS)
 					RenderNews(MainView);
 				else if(m_MenuPage == PAGE_INTERNET)
-					RenderServerbrowser(MainView);
+					RenderAeLan(MainView);
 				else if(m_MenuPage == PAGE_LAN)
-					RenderServerbrowser(MainView);
+					RenderAeLan(MainView);
 				else if(m_MenuPage == PAGE_DEMOS)
 					RenderDemoList(MainView);
 				else if(m_MenuPage == PAGE_SETTINGS)
@@ -1763,7 +1705,7 @@ int CMenus::Render()
 		else if(m_Popup == POPUP_DISCONNECTED)
 		{
 			pTitle = Localize("Disconnected");
-			pExtraText = Client()->ErrorString();
+			pExtraText = Localize(Client()->ErrorString());
 			pButtonText = Localize("Ok");
 			ExtraAlign = CUI::ALIGN_LEFT;
 		}
@@ -1824,7 +1766,7 @@ int CMenus::Render()
 		else if(m_Popup == POPUP_PASSWORD)
 		{
 			pTitle = Localize("Password incorrect");
-			pExtraText = "Please enter the password.";
+			pExtraText = Localize("Please enter the password.");
 		}
 		else if(m_Popup == POPUP_QUIT)
 		{
@@ -1851,8 +1793,11 @@ int CMenus::Render()
 		Box.VMargin(ButtonWidth+SpacingW, &Box);
 		Box.HMargin(Box.h/2.0f-((int)(NumOptions+1)*ButtonHeight+(int)(NumOptions)*SpacingH)/2.0f-10.0f, &Box);
 
-		// render the box
-		RenderTools()->DrawUIRect(&Box, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+		// render the box, the rest of the screen gets darker
+		RenderTools()->DrawUIRect(&Screen, vec4(0.0f, 0.0f, 0.0f, 0.35f), 0, 0.0f);
+		CUIRect Frame;
+		Box.Margin(-8.0f, &Frame);
+		AePanel(&Frame);
 
 		// headline
 		Box.HSplitTop(ButtonHeightBig, &Part, &Box);
@@ -1863,7 +1808,7 @@ int CMenus::Render()
 		Box.HSplitTop(SpacingH, 0, &Box);
 		Box.HSplitBottom(ButtonHeight+5.0f+SpacingH, &Box, &BottomBar);
 		BottomBar.HSplitTop(SpacingH, 0, &BottomBar);
-		RenderTools()->DrawUIRect(&Box, vec4(0.0f, 0.0f, 0.0f, 0.25f), CUI::CORNER_ALL, 5.0f);
+		RenderTools()->DrawUIRect(&Box, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 
 		if(m_Popup == POPUP_QUIT)
 		{
@@ -2624,16 +2569,6 @@ void CMenus::RenderBackground(float Time)
 	// restore screen
 	{CUIRect Screen = *UI()->Screen();
 	Graphics()->MapScreen(Screen.x, Screen.y, Screen.w, Screen.h);}
-}
-
-void CMenus::RenderBackgroundShadow(const CUIRect *pRect, bool TopToBottom)
-{
-	const vec4 Transparent(0.0f, 0.0f, 0.0f, 0.0f);
-	const vec4 Background(0.0f, 0.0f, 0.0f, Config()->m_ClMenuAlpha/100.0f);
-	if(TopToBottom)
-		RenderTools()->DrawUIRect4(pRect, Background, Background, Transparent, Transparent, CUI::CORNER_T, 5.0f);
-	else
-		RenderTools()->DrawUIRect4(pRect, Transparent, Transparent, Background, Background, CUI::CORNER_B, 5.0f);
 }
 
 void CMenus::ConchainUpdateMusicState(IConsole::IResult *pResult, void *pUserData, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData)

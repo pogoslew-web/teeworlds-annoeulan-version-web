@@ -9,14 +9,15 @@ QUEL FICHIER LANCER ?
 
 JOUER
   1. Décompresse tout le dossier (ne lance pas le jeu depuis le zip).
-  2. Un seul PC ouvre le serveur : double-clique sur teeworlds_srv.exe, choisis le
-     mode, la carte et les réglages, puis clique sur "Lancer le serveur".
+  2. Un seul PC ouvre le serveur : double-clique sur teeworlds_srv.exe, ou
+     clique sur "Héberger une partie" dans le menu du jeu. Choisis le mode,
+     la carte et les réglages, puis clique sur "Lancer le serveur".
      Tu peux réduire la fenêtre pendant la partie. La fermer arrête le serveur.
      Le bouton "Jouer sur ce PC" ouvre le jeu et rejoint la partie.
      Si Windows demande une autorisation réseau, coche "Privé" et "Public" :
      un câble relié à un switch sans box est souvent classé "Public".
-  3. Tout le monde lance teeworlds.exe, puis Jouer : le serveur apparaît tout seul.
-     Clique sur Connecter.
+  3. Tout le monde lance teeworlds.exe, puis Jouer : la partie apparaît toute seule.
+     Clique dessus, puis sur Rejoindre.
   Le PC serveur peut garder le Wi-Fi ou internet en même temps que le câble.
   Le jeu marche seulement sur le réseau local, jamais par internet.
 
@@ -24,8 +25,8 @@ LE SERVEUR N'APPARAÎT PAS ?
   - Vérifie que les PC sont branchés au même switch ou à la même box.
   - Sur le PC serveur, menu Démarrer, cherche "Autoriser une application via le
     Pare-feu Windows" et coche "Privé" et "Public" pour teeworlds_srv.exe.
-  - Tape dans "Adresse serveur" l'adresse affichée par la fenêtre du serveur, par
-    exemple 169.254.1.10:8303, puis Connecter.
+  - Tape dans "Adresse du serveur" l'adresse affichée par la fenêtre du serveur, par
+    exemple 169.254.1.10:8303, puis Rejoindre.
   - Mets le même zip sur tous les PC.
 
 LES TOUCHES (clavier français)
@@ -54,6 +55,12 @@ LES CLASSES
   Les caisses de munitions rechargent l'arme de n'importe quelle classe.
   Les munitions reviennent aussi toutes seules, à une vitesse propre à la classe.
   À la mort d'un joueur, sa tourelle et ses mines disparaissent.
+
+LES CARTES ANNOEULAN
+  Givrefolie   neige et grotte glacée          DM, TDM
+  Cactorama    canyon et mines du désert       DM, TDM
+  Lianapolis   deux temples dans la jungle     CTF
+  Les cartes d'origine de Teeworlds sont toujours là.
 
 LA FENÊTRE DU SERVEUR
   Avant la partie : mode de jeu, première carte, cartes suivantes (cases cochées), nom,
