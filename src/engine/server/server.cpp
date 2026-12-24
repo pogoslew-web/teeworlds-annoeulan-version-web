@@ -1,6 +1,9 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 
+#include <stdio.h>
+#include <stdlib.h>
+
 #include <base/math.h>
 #include <base/system.h>
 
@@ -1819,6 +1822,114 @@ void CServer::SnapSetStaticsize(int ItemType, int Size)
 
 static CServer *CreateServer() { return new CServer(); }
 
+// AnnoeuLan Edition - the portable server asks for the game mode when it is started with a double click
+static const char *s_pAeModeDir = "reglages-serveur";
+
+static bool AeModeMenuAvailable(IStorage *pStorage)
+{
+	char aBuf[128];
+	str_format(aBuf, sizeof(aBuf), "%s/dm.cfg", s_pAeModeDir);
+	IOHANDLE File = pStorage->OpenFile(aBuf, IOFLAG_READ, IStorage::TYPE_ALL);
+	if(!File)
+		return false;
+	io_close(File);
+	return true;
+}
+
+static void AeClearScreen()
+{
+#if defined(CONF_FAMILY_WINDOWS)
+	system("cls");
+#else
+	printf("\n");
+#endif
+}
+
+// returns false if the user wants to quit
+static bool AeModeMenu(IConsole *pConsole)
+{
+	static const struct
+	{
+		const char *m_pConfig;
+		int m_Classes;
+		const char *m_pName;
+	} s_aModes[] = {
+		{"dm", 1, "AnnoeuLan - DM avec classes"},
+		{"tdm", 1, "AnnoeuLan - TDM avec classes"},
+		{"ctf", 1, "AnnoeuLan - CTF avec classes"},
+		{"dm", 0, "AnnoeuLan - DM jeu de base"},
+		{"tdm", 0, "AnnoeuLan - TDM jeu de base"},
+		{"ctf", 0, "AnnoeuLan - CTF jeu de base"},
+	};
+
+	// plain ASCII, the code page of the console is unknown
+	bool Wrong = false;
+	while(true)
+	{
+		AeClearScreen();
+		printf(
+			"\n"
+			"  ==========================================\n"
+			"     SERVEUR TEEWORLDS ANNOEULAN EDITION\n"
+			"  ==========================================\n"
+			"\n"
+			"     Avec les classes\n"
+			"       1. Chacun pour soi (DM)\n"
+			"       2. Par equipes (TDM)\n"
+			"       3. Capture du drapeau (CTF)\n"
+			"\n"
+			"     Jeu de base\n"
+			"       4. Chacun pour soi (DM)\n"
+			"       5. Par equipes (TDM)\n"
+			"       6. Capture du drapeau (CTF)\n"
+			"\n"
+			"       0. Quitter\n"
+			"\n"
+			"%s"
+			"  Ton choix, puis Entree : ", Wrong ? "  Tape un chiffre de 0 a 6.\n" : "");
+		fflush(stdout);
+
+		char aLine[64];
+		if(!fgets(aLine, sizeof(aLine), stdin))
+			return false;
+		// skip the rest of a long line
+		if(!str_find(aLine, "\n"))
+			for(int c = getchar(); c != '\n' && c != EOF;)
+				c = getchar();
+
+		char *pChoice = str_skip_whitespaces(aLine);
+		for(int i = str_length(pChoice)-1; i >= 0 && (pChoice[i] == '\n' || pChoice[i] == '\r' || pChoice[i] == ' '); i--)
+			pChoice[i] = 0;
+		if(pChoice[0] == '0' && !pChoice[1])
+			return false;
+		if(pChoice[0] >= '1' && pChoice[0] <= '6' && !pChoice[1])
+		{
+			const int Mode = pChoice[0]-'1';
+			AeClearScreen();
+			printf("\n  %s\n  Laisse cette fenetre ouverte pendant toute la partie.\n  Pour arreter le serveur, ferme-la.\n\n", s_aModes[Mode].m_pName);
+			fflush(stdout);
+
+			char aBuf[128];
+			str_format(aBuf, sizeof(aBuf), "%s/%s.cfg", s_pAeModeDir, s_aModes[Mode].m_pConfig);
+			pConsole->ExecuteFile(aBuf);
+			str_format(aBuf, sizeof(aBuf), "sv_ae_classes %d", s_aModes[Mode].m_Classes);
+			pConsole->ExecuteLine(aBuf);
+			str_format(aBuf, sizeof(aBuf), "sv_name \"%s\"", s_aModes[Mode].m_pName);
+			pConsole->ExecuteLine(aBuf);
+#if defined(CONF_FAMILY_WINDOWS)
+			SetConsoleTitleA(s_aModes[Mode].m_pName);
+			// a click into the window would select text and stop the server
+			HANDLE Input = GetStdHandle(STD_INPUT_HANDLE);
+			DWORD ConsoleMode;
+			if(GetConsoleMode(Input, &ConsoleMode))
+				SetConsoleMode(Input, (ConsoleMode|0x0080)&~0x0040); // ENABLE_EXTENDED_FLAGS, ENABLE_QUICK_EDIT_MODE
+#endif
+			return true;
+		}
+		Wrong = true;
+	}
+}
+
 int main(int argc, const char **argv) // ignore_convention
 {
 #if defined(CONF_FAMILY_WINDOWS)
@@ -1888,6 +1999,8 @@ int main(int argc, const char **argv) // ignore_convention
 	pEngineMasterServer->Load();
 
 	pServer->InitInterfaces(pConfigManager->Values(), pConsole, pGameServer, pEngineMap, pStorage);
+	bool ModeMenu = argc == 1 && AeModeMenuAvailable(pStorage); // ignore_convention
+	bool Quit = false;
 	if(!UseDefaultConfig)
 	{
 		// register all console commands
@@ -1899,18 +2012,37 @@ int main(int argc, const char **argv) // ignore_convention
 		// parse the command line arguments
 		if(argc > 1) // ignore_convention
 			pConsole->ParseArguments(argc-1, &argv[1]); // ignore_convention
+
+		if(ModeMenu)
+			Quit = !AeModeMenu(pConsole);
 	}
 
 	// restore empty config strings to their defaults
 	pConfigManager->RestoreStrings();
 
-	pEngine->InitLogfile();
+	int Ret = 0;
+	if(!Quit)
+	{
+		pEngine->InitLogfile();
 
-	pServer->InitRconPasswordIfUnset();
+		pServer->InitRconPasswordIfUnset();
 
-	// run the server
-	dbg_msg("server", "starting...");
-	int Ret = pServer->Run();
+		// run the server
+		dbg_msg("server", "starting...");
+		Ret = pServer->Run();
+
+		if(ModeMenu)
+		{
+			// keep the window open, so that the reason can be read
+			if(Ret != 0)
+				printf("\n  Le serveur n'a pas pu demarrer.\n  Un autre serveur est peut-etre deja ouvert sur ce PC : ferme-le, puis recommence.\n");
+			else
+				printf("\n  Le serveur est arrete.\n");
+			printf("  Appuie sur Entree pour fermer.\n");
+			fflush(stdout);
+			getchar();
+		}
+	}
 
 	// free
 	delete pServer;

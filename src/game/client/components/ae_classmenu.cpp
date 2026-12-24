@@ -14,12 +14,14 @@
 #include "ae_classmenu.h"
 #include "binds.h"
 #include "chat.h"
+#include "controls.h"
 #include "menus.h"
 #include "motd.h"
 
 CAeClassMenu::CAeClassMenu()
 {
 	m_AutoOpened = false;
+	m_KeepClass = false;
 	m_Selected = -1;
 	m_Active = false;
 }
@@ -71,6 +73,10 @@ void CAeClassMenu::Select(int Class)
 	Msg.m_Arguments = gs_aAeClasses[Class].m_pCommand;
 	Client()->SendPackMsg(&Msg, MSGFLAG_VITAL);
 	Config()->m_ClAeClass = Class;
+	m_KeepClass = true;
+
+	// take the new weapon in hand, this is the key of the class weapon
+	m_pClient->m_pControls->m_InputData.m_WantedWeapon = WEAPON_SHOTGUN+1;
 }
 
 void CAeClassMenu::OnReset()
@@ -81,7 +87,9 @@ void CAeClassMenu::OnReset()
 
 void CAeClassMenu::OnStateChange(int NewState, int OldState)
 {
-	// ask again on every map
+	// ask once per server, the class stays the same on the next maps
+	if(NewState == IClient::STATE_OFFLINE)
+		m_KeepClass = false;
 	if(NewState != IClient::STATE_ONLINE)
 	{
 		m_AutoOpened = false;
@@ -116,9 +124,10 @@ bool CAeClassMenu::OnInput(IInput::CEvent Event)
 		m_Active = false;
 		return true;
 	}
-	if(Event.m_Key >= KEY_1 && Event.m_Key < KEY_1+NUM_AE_CLASSES)
+	const int Number = Event.m_Key >= KEY_KP_1 ? Event.m_Key-KEY_KP_1 : Event.m_Key-KEY_1;
+	if(Number >= 0 && Number < NUM_AE_CLASSES)
 	{
-		Select(Event.m_Key-KEY_1);
+		Select(Number);
 		m_Active = false;
 		return true;
 	}
@@ -152,7 +161,9 @@ void CAeClassMenu::OnRender()
 	if(!m_AutoOpened && pLocal && !m_pClient->m_pMotd->IsActive() && !m_pClient->m_pMenus->IsActive())
 	{
 		m_AutoOpened = true;
-		if(!Chosen)
+		if(!Chosen && m_KeepClass)
+			Select(clamp(Config()->m_ClAeClass, 0, NUM_AE_CLASSES-1));
+		else if(!Chosen)
 			Open();
 	}
 	if(!m_Active || m_pClient->m_pMenus->IsActive())
@@ -234,10 +245,7 @@ void CAeClassMenu::OnRender()
 	m_pClient->m_pBinds->GetKey("class_menu", aKey, sizeof(aKey));
 	Label.y = Box.y+Box.h-32.0f;
 	Label.h = 24.0f;
-	if(m_pClient->m_Snap.m_pLocalCharacter)
-		str_format(aBuf, sizeof(aBuf), "Marteau et pistolet toujours disponibles - changement à la prochaine réapparition (menu : %s)", aKey);
-	else
-		str_format(aBuf, sizeof(aBuf), "Marteau et pistolet toujours disponibles - clique ou touches 1 à 6 (menu : %s)", aKey);
+	str_format(aBuf, sizeof(aBuf), "Clique ou touches 1 à 6 : changement immédiat, même en pleine partie (menu : %s)", aKey);
 	UI()->DoLabel(&Label, aBuf, 12.0f, CUI::ALIGN_CENTER);
 
 	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_CURSOR].m_Id);

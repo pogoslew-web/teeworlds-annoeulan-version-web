@@ -62,6 +62,8 @@ public:
 
 	// class mode, see annoeulan.cpp
 	void AeEquip();
+	void AeChangeClass();
+	int AeChangeWait(); // seconds
 	bool AeRefill();
 	void AeFire(vec2 Direction);
 	void AeTick();
@@ -127,6 +129,8 @@ private:
 	int m_TriggeredEvents;
 
 	// class mode
+	int m_AeKnownClasses; // classes that already got their ammunition in this life
+	int m_AeChangeTick; // the class can be changed from here on
 	int m_AeRechargeTicks;
 	int m_AePoisonTicks;
 	int m_AePoisonFrom;

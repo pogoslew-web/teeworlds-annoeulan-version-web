@@ -744,7 +744,7 @@ void CHud::RenderAeEquipment(const CNetObj_Character *pCharacter, int ClientID)
 	}
 	else if(pInfo->m_NextClass != Class)
 	{
-		str_format(aBuf, sizeof(aBuf), "Prochaine vie : %s", gs_aAeClasses[pInfo->m_NextClass].m_pName);
+		str_format(aBuf, sizeof(aBuf), "Bientôt : %s", gs_aAeClasses[pInfo->m_NextClass].m_pName);
 		TextRender()->Text(0, 5.0f, y+h+5.0f, 6.0f, aBuf, -1.0f);
 	}
 	TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);

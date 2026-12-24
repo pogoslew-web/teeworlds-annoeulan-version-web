@@ -40,6 +40,7 @@ enum
 	AE_POISON_DURATION=3000,
 	AE_POISON_INTERVAL=1000,
 	AE_WAVE_REACH=270,
+	AE_CHANGE_DELAY=3000, // between two class changes during a life
 	AE_CHOICE_TIME=15, // seconds to choose a class before the first spawn
 
 	// CNetObj_AePlayer::m_Status = recharge progress in percent | deployed objects<<8

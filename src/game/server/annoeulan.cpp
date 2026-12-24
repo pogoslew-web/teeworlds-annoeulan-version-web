@@ -100,11 +100,16 @@ void CGameContext::AeSetClass(int ClientID, int Class)
 		return;
 
 	pPlayer->m_AeNextClass = Class;
+
+	// new players enter the game right after their choice
+	if(!pPlayer->m_AeChosen && !pPlayer->GetCharacter() && pPlayer->GetTeam() != TEAM_SPECTATORS)
+		pPlayer->Respawn();
 	pPlayer->m_AeChosen = true;
 
 	char aBuf[128];
-	if(pPlayer->GetCharacter() && pPlayer->m_AeClass != Class)
-		str_format(aBuf, sizeof(aBuf), "Classe %s : active à ta prochaine réapparition", gs_aAeClasses[Class].m_pName);
+	CCharacter *pChr = pPlayer->GetCharacter();
+	if(pChr && pPlayer->m_AeClass != Class && pChr->AeChangeWait() > 0)
+		str_format(aBuf, sizeof(aBuf), "Classe %s : active dans %d s", gs_aAeClasses[Class].m_pName, pChr->AeChangeWait());
 	else
 		str_format(aBuf, sizeof(aBuf), "Classe %s sélectionnée", gs_aAeClasses[Class].m_pName);
 	AeSendTo(ClientID, aBuf);
@@ -256,7 +261,45 @@ void CCharacter::AeEquip()
 	m_pPlayer->m_AeClass = m_pPlayer->m_AeNextClass;
 	int Weapon = AeClassWeapon(m_pPlayer->m_AeClass);
 	GiveWeapon(Weapon, g_pData->m_Weapons.m_aId[Weapon].m_Maxammo);
+	m_AeKnownClasses = 1<<m_pPlayer->m_AeClass;
+	m_AeChangeTick = 0;
 	m_AeRechargeTicks = 0;
+}
+
+int CCharacter::AeChangeWait()
+{
+	int Ticks = m_AeChangeTick-Server()->Tick();
+	return Ticks <= 0 ? 0 : (Ticks+Server()->TickSpeed()-1)/Server()->TickSpeed();
+}
+
+void CCharacter::AeChangeClass()
+{
+	const int OldWeapon = AeClassWeapon(m_pPlayer->m_AeClass);
+	const int Class = m_pPlayer->m_AeNextClass;
+	const int Weapon = AeClassWeapon(Class);
+
+	// turrets and mines only belong to the class which made them
+	GameServer()->AeRemoveDeployables(m_pPlayer->GetCID());
+	m_pPlayer->m_AeClass = Class;
+
+	// a class that was already played in this life keeps its ammunition,
+	// so changing back and forth doesn't refill anything
+	m_aWeapons[OldWeapon].m_Got = false;
+	m_aWeapons[Weapon].m_Got = true;
+	if(!(m_AeKnownClasses&(1<<Class)))
+		m_aWeapons[Weapon].m_Ammo = g_pData->m_Weapons.m_aId[Weapon].m_Maxammo;
+	m_AeKnownClasses |= 1<<Class;
+	m_AeRechargeTicks = 0;
+	m_AeChangeTick = Server()->Tick()+AE_CHANGE_DELAY*Server()->TickSpeed()/1000;
+
+	// take the new weapon in hand
+	if(m_QueuedWeapon == OldWeapon)
+		m_QueuedWeapon = Weapon;
+	if(m_ActiveWeapon == OldWeapon)
+		SetWeapon(Weapon);
+	if(m_LastWeapon == OldWeapon)
+		m_LastWeapon = WEAPON_HAMMER;
+	m_ReloadTimer = max(m_ReloadTimer, Server()->TickSpeed()/5);
 }
 
 bool CCharacter::AeRefill()
@@ -319,6 +362,9 @@ void CCharacter::AePoison(int From)
 
 void CCharacter::AeTick()
 {
+	if(m_pPlayer->m_AeNextClass != m_pPlayer->m_AeClass && Server()->Tick() >= m_AeChangeTick)
+		AeChangeClass();
+
 	// recharge the class weapon, no matter which weapon is in use
 	int Class = m_pPlayer->m_AeClass;
 	int Weapon = AeClassWeapon(Class);

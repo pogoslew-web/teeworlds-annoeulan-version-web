@@ -16,10 +16,13 @@ chacune avec son arme, en DM, TDM et CTF. Le jeu classique reste disponible.
 | Assaut | Canon de répulsion | 4 | 1,5 s | repousse les ennemis |
 
 Marteau et pistolet sont toujours disponibles. La classe se choisit dans le menu
-(touche `C`) ou dans le chat (`/classe sniper`, `/medecin`...) et change à la
-prochaine réapparition.
+(touche `C`) ou dans le chat (`/classe sniper`, `/medecin`...) ; le
+changement est immédiat, avec 3 secondes entre deux changements.
 
 Pour les joueurs : [fiche à imprimer (PDF)](other/annoeulan/portable/Fiche-joueur-AnnoeuLan.pdf).
+
+Dans le zip Windows, `teeworlds.exe` est le jeu et `teeworlds_srv.exe` le serveur :
+lancé d'un double-clic, il demande le mode de jeu.
 
 Réglages du serveur
 -------------------

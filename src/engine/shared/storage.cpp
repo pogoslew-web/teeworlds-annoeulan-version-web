@@ -99,6 +99,8 @@ public:
 			str_append(aBuffer, "/storage.cfg", sizeof(aBuffer));
 			File = io_open(aBuffer, IOFLAG_READ);
 			if(!File)
+				File = io_open("data/storage.cfg", IOFLAG_READ); // portable version
+			if(!File)
 			{
 				dbg_msg("storage", "couldn't open storage.cfg");
 				return;

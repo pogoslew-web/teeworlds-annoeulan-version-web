@@ -2,10 +2,15 @@ TEEWORLDS ANNOEULAN EDITION
 ===========================
 Mod de Teeworlds 0.7.5 pour les LAN. Rien à installer (Windows 10 et 11, 64 bits).
 
+QUEL FICHIER LANCER ?
+  teeworlds.exe        LE JEU       tout le monde
+  teeworlds_srv.exe    LE SERVEUR   un seul PC
+  Les autres fichiers et dossiers servent au jeu : n'y touche pas.
+
 JOUER
   1. Décompresse tout le dossier (ne lance pas le jeu depuis le zip).
-  2. Un seul PC ouvre le serveur : double-clique sur serveur.bat, tape le numéro
-     du mode voulu, puis Entrée :
+  2. Un seul PC ouvre le serveur : double-clique sur teeworlds_srv.exe, tape le
+     numéro du mode voulu, puis Entrée :
        1, 2, 3    DM, TDM ou CTF avec les classes
        4, 5, 6    DM, TDM ou CTF du jeu de base, sans classes
      Laisse la fenêtre ouverte pendant toute la partie.
@@ -13,6 +18,11 @@ JOUER
   3. Tout le monde lance teeworlds.exe, puis Jouer, onglet Local, et ouvre
      "Tout le monde" pour voir le serveur. S'il n'apparaît pas, tape l'adresse IP du
      PC serveur dans "Adresse serveur", puis Connecter.
+
+LES TOUCHES (clavier français)
+  Q et D : aller à gauche et à droite. Z ou Espace : sauter.
+  1, 2, 3 : marteau, pistolet, arme de classe (sans appuyer sur Maj).
+  C : menu des classes. Tout se change dans Options.
 
 LES CLASSES
   Tout est expliqué en images dans Fiche-joueur-AnnoeuLan.pdf (à imprimer).
@@ -29,15 +39,16 @@ LES CLASSES
   Changer de classe : touche C, puis un clic ou une touche de 1 à 6.
   Ou dans le chat : /classe sniper, /sniper, /medecin, /ingenieur, /soutien,
   /chimiste, /assaut.
-  Le changement se fait à la prochaine réapparition.
+  Le changement est immédiat, même en pleine partie (3 secondes entre deux
+  changements). Ta tourelle et tes mines disparaissent quand tu changes.
 
   Les caisses de munitions rechargent l'arme de n'importe quelle classe.
   Les munitions reviennent aussi toutes seules, à une vitesse propre à la classe.
   À la mort d'un joueur, sa tourelle et ses mines disparaissent.
 
 RÉGLER LE SERVEUR
-  Ouvre avec le Bloc-notes serveur_dm.cfg, serveur_tdm.cfg ou serveur_ctf.cfg :
-  cartes, score, durée, nombre de joueurs. Le même fichier sert avec les classes
+  Dans le dossier "reglages-serveur", ouvre avec le Bloc-notes dm.cfg, tdm.cfg ou
+  ctf.cfg : cartes, score, durée, nombre de joueurs. Le même fichier sert avec les classes
   et pour le jeu de base.
   Les joueurs peuvent aussi voter pour changer de mode (Échap, Voter).
 
@@ -47,4 +58,4 @@ BON À SAVOIR
   nouveaux dessins ni le menu des classes. Utilise ce jeu-ci sur tous les PC.
 
 Teeworlds a été créé par Magnus Auvinen et ses contributeurs.
-Les licences sont dans le dossier "licences".
+Les licences sont dans le dossier "data\licences".

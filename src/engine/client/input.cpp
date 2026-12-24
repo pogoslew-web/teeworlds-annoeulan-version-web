@@ -293,7 +293,19 @@ void CInput::Clear()
 
 bool CInput::KeyState(int Key) const
 {
+	if(Key >= KEY_0 && Key <= KEY_9)
+		return m_aInputState[Key == KEY_0 ? SDL_SCANCODE_0 : SDL_SCANCODE_1+Key-KEY_1];
 	return Key >= KEY_FIRST && Key < KEY_LAST && m_aInputState[Key>=KEY_MOUSE_1 ? Key : SDL_GetScancodeFromKey(KeyToKeycode(Key))];
+}
+
+// the row of digits works without shift on every keyboard, e.g. on french ones
+static int KeyFromEvent(const SDL_Keysym *pKeysym)
+{
+	if(pKeysym->scancode >= SDL_SCANCODE_1 && pKeysym->scancode <= SDL_SCANCODE_9)
+		return KEY_1+pKeysym->scancode-SDL_SCANCODE_1;
+	if(pKeysym->scancode == SDL_SCANCODE_0)
+		return KEY_0;
+	return KeycodeToKey(pKeysym->sym);
 }
 
 int CInput::Update()
@@ -337,12 +349,12 @@ int CInput::Update()
 
 				// handle keys
 				case SDL_KEYDOWN:
-					Key = KeycodeToKey(Event.key.keysym.sym);
+					Key = KeyFromEvent(&Event.key.keysym);
 					Scancode = Event.key.keysym.scancode;
 					break;
 				case SDL_KEYUP:
 					Action = IInput::FLAG_RELEASE;
-					Key = KeycodeToKey(Event.key.keysym.sym);
+					Key = KeyFromEvent(&Event.key.keysym);
 					Scancode = Event.key.keysym.scancode;
 					break;
 

@@ -8,6 +8,7 @@ class CAeClassMenu : public CComponent
 {
 	bool m_Active;
 	bool m_AutoOpened;
+	bool m_KeepClass;
 	int m_Selected;
 	vec2 m_Mouse;
 
