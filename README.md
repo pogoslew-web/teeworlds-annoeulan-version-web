@@ -20,6 +20,8 @@ Marteau et pistolet sont toujours disponibles. La classe se choisit dans le menu
 nouvelle classe est active à la réapparition suivante (ou tout de suite avec
 `sv_ae_instant_class 1`).
 
+**[Télécharger le jeu pour Windows (zip)](telechargement/Teeworlds-AnnoeuLan-windows.zip)**
+
 Pour les joueurs : [fiche à imprimer (PDF)](other/annoeulan/portable/Fiche-joueur-AnnoeuLan.pdf).
 
 Dans le zip Windows, `teeworlds.exe` est le jeu et `teeworlds_srv.exe` le serveur.
