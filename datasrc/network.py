@@ -1,6 +1,6 @@
 from datatypes import *
 
-Pickups = Enum("PICKUP", ["HEALTH", "ARMOR", "GRENADE", "SHOTGUN", "LASER", "NINJA", "GUN", "HAMMER"])
+Pickups = Enum("PICKUP", ["HEALTH", "ARMOR", "GRENADE", "SHOTGUN", "LASER", "NINJA", "GUN", "HAMMER", "AMMO"])
 Emotes = Enum("EMOTE", ["NORMAL", "PAIN", "HAPPY", "SURPRISE", "ANGRY", "BLINK"])
 Emoticons = Enum("EMOTICON", ["OOP", "EXCLAMATION", "HEARTS", "DROP", "DOTDOT", "MUSIC", "SORRY", "GHOST", "SUSHI", "SPLATTEE", "DEVILTEE", "ZOMG", "ZZZ", "WTF", "EYES", "QUESTION"])
 Votes = Enum("VOTE", ["UNKNOWN", "START_OP", "START_KICK", "START_SPEC", "END_ABORT", "END_PASS", "END_FAIL"]) # todo 0.8: add RUN_OP, RUN_KICK, RUN_SPEC; rem UNKNOWN
@@ -11,6 +11,10 @@ GameFlags = Flags("GAMEFLAG", ["TEAMS", "FLAGS", "SURVIVAL", "RACE"])
 GameStateFlags = Flags("GAMESTATEFLAG", ["WARMUP", "SUDDENDEATH", "ROUNDOVER", "GAMEOVER", "PAUSED", "STARTCOUNTDOWN"])
 CoreEventFlags = Flags("COREEVENTFLAG", ["GROUND_JUMP", "AIR_JUMP", "HOOK_ATTACH_PLAYER", "HOOK_ATTACH_GROUND", "HOOK_HIT_NOHOOK"])
 RaceFlags = Flags("RACEFLAG", ["HIDE_KILLMSG", "FINISHMSG_AS_CHAT", "KEEP_WANTED_WEAPON"])
+
+# AnnoeuLan Edition
+AePlayerFlags = Flags("AEPLAYERFLAG", ["POISONED", "CHOSEN"])
+AeEffects = Enum("AEEFFECT", ["SNIPER", "HEAL", "WAVE"])
 
 GameMsgIDs = Enum("GAMEMSG", ["TEAM_SWAP", "SPEC_INVALIDID", "TEAM_SHUFFLE", "TEAM_BALANCE", "CTF_DROP", "CTF_RETURN",
 
@@ -69,6 +73,7 @@ Enums = [
 	Votes,
 	ChatModes,
 	GameMsgIDs,
+	AeEffects,
 ]
 
 Flags = [
@@ -77,6 +82,7 @@ Flags = [
 	GameStateFlags,
 	CoreEventFlags,
 	RaceFlags,
+	AePlayerFlags,
 ]
 
 Objects = [
@@ -261,6 +267,47 @@ Objects = [
 		NetIntRange("m_BestTime", -1, 'max_int'),
 		NetIntRange("m_Precision", 0, 3),
 		NetFlag("m_RaceFlags", RaceFlags),
+	]),
+
+	## AnnoeuLan Edition (must stay at the end, only sent while the class mode is active)
+	NetObject("AePlayer", [
+		NetIntRange("m_Class", 0, 5),
+		NetIntRange("m_NextClass", 0, 5),
+		NetFlag("m_Flags", AePlayerFlags),
+		NetIntAny("m_Status"),
+	]),
+
+	NetObject("AeTurret", [
+		NetIntAny("m_X"),
+		NetIntAny("m_Y"),
+		NetIntAny("m_Angle"),
+		NetIntRange("m_Owner", 0, 'MAX_CLIENTS-1'),
+		NetIntRange("m_Health", 0, 10),
+		NetTick("m_AttackTick"),
+	]),
+
+	NetObject("AeMine", [
+		NetIntAny("m_X"),
+		NetIntAny("m_Y"),
+		NetIntRange("m_Side", 0, 3),
+		NetIntRange("m_Owner", 0, 'MAX_CLIENTS-1'),
+		NetBool("m_Armed"),
+	]),
+
+	NetObject("AeCloud", [
+		NetIntAny("m_X"),
+		NetIntAny("m_Y"),
+		NetTick("m_StartTick"),
+		NetTick("m_EndTick"),
+	]),
+
+	NetObject("AeEffect", [
+		NetIntAny("m_X"),
+		NetIntAny("m_Y"),
+		NetIntAny("m_FromX"),
+		NetIntAny("m_FromY"),
+		NetEnum("m_Type", AeEffects),
+		NetTick("m_StartTick"),
 	]),
 ]
 

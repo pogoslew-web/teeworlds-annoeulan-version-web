@@ -149,6 +149,10 @@ void CGameContext::CreateExplosion(vec2 Pos, int Owner, int Weapon, int MaxDamag
 		if((int)(Factor * MaxDamage))
 			apEnts[i]->TakeDamage(Force * Factor, Diff*-1, (int)(Factor * MaxDamage), Owner, Weapon);
 	}
+
+	// deal damage to turrets and mines
+	if(MaxDamage > 0)
+		AeDamageDeployables(Pos, InnerRadius, MaxDamage, Owner, Owner >= 0 && m_apPlayers[Owner] ? m_apPlayers[Owner]->GetTeam() : (Owner == PLAYER_TEAM_BLUE ? TEAM_BLUE : TEAM_RED));
 }
 
 void CGameContext::CreatePlayerSpawn(vec2 Pos)
@@ -507,6 +511,14 @@ void CGameContext::OnTick()
 
 	// copy tuning
 	m_World.m_Core.m_Tuning = m_Tuning;
+
+	// sv_ae_classes can be changed at any time
+	AeUpdateMode(true);
+#if defined(CONF_AE_SELFTEST)
+	void AeSelftestTick(CGameContext *pGS);
+	AeSelftestTick(this);
+#endif
+
 	m_World.Tick();
 
 	//if(world.paused) // make sure that the game object always updates
@@ -741,6 +753,7 @@ void CGameContext::OnClientTeamChange(int ClientID)
 		if(p->GetOwner() == ClientID)
 			p->LoseOwner();
 	}
+	AeLoseOwner(ClientID);
 }
 
 void CGameContext::OnClientDrop(int ClientID, const char *pReason)
@@ -775,6 +788,7 @@ void CGameContext::OnClientDrop(int ClientID, const char *pReason)
 		if(p->GetOwner() == ClientID)
 			p->LoseOwner();
 	}
+	AeLoseOwner(ClientID);
 
 	delete m_apPlayers[ClientID];
 	m_apPlayers[ClientID] = 0;
@@ -1583,6 +1597,8 @@ void CGameContext::OnInit()
 		m_pController = new CGameControllerDM(this);
 
 	m_pController->RegisterChatCommands(CommandManager());
+	m_AeActive = false;
+	AeUpdateMode(false);
 
 	// create all entities from the game layer
 	CMapItemLayerTilemap *pTileMap = m_Layers.GameLayer();

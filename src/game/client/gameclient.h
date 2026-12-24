@@ -70,7 +70,7 @@ class CGameClient : public IGameClient
 	static void ConchainBlacklistUpdate(IConsole::IResult *pResult, void *pUserData, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData);
 	static void ConchainXmasHatUpdate(IConsole::IResult *pResult, void *pUserData, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData);
 
-	void EvolveCharacter(CNetObj_Character *pCharacter, int Tick);
+	void EvolveCharacter(CNetObj_Character *pCharacter, int Tick, bool Slow);
 
 public:
 	IKernel *Kernel() { return IInterface::Kernel(); }
@@ -146,6 +146,10 @@ public:
 
 		const CNetObj_PlayerInfo *m_paPlayerInfos[MAX_CLIENTS];
 		const CNetObj_PlayerInfoRace *m_paPlayerInfosRace[MAX_CLIENTS];
+
+		// class mode, only available if it's active on the server
+		const CNetObj_AePlayer *m_apAePlayers[MAX_CLIENTS];
+		bool m_AeActive;
 		CPlayerInfoItem m_aInfoByScore[MAX_CLIENTS];
 
 		// spectate data
@@ -282,6 +286,11 @@ public:
 
 	int GetClientID(const char *pName);
 
+	// class mode
+	int AeClass(int ClientID) const; // -1 if unknown
+	bool AeIsPoisoned(int ClientID) const;
+	const struct CDataSprite *AeWeaponSprite(int Weapon) const; // body sprite of the weapon, can be in any image
+
 	// actions
 	// TODO: move these
 	void SendSwitchTeam(int Team);
@@ -311,6 +320,7 @@ public:
 	class CScoreboard *m_pScoreboard;
 	class CStats *m_pStats;
 	class CItems *m_pItems;
+	class CAeClassMenu *m_pAeClassMenu;
 	class CMapLayers *m_pMapLayersBackGround;
 	class CMapLayers *m_pMapLayersForeGround;
 };

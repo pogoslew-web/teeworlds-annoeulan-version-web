@@ -1,6 +1,8 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 
+#include <game/annoeulan.h>
+
 #include "entities/character.h"
 #include "entities/flag.h"
 #include "gamecontext.h"
@@ -33,6 +35,10 @@ CPlayer::CPlayer(CGameContext *pGameServer, int ClientID, bool Dummy, bool AsSpe
 	m_RespawnDisabled = GameServer()->m_pController->GetStartRespawnState();
 	m_DeadSpecMode = false;
 	m_Spawning = 0;
+	m_AeClass = AE_CLASS_ASSAULT;
+	m_AeNextClass = AE_CLASS_ASSAULT;
+	m_AeChosen = false;
+	m_AeJoinTick = -1;
 }
 
 CPlayer::~CPlayer()
@@ -109,6 +115,8 @@ void CPlayer::Tick()
 		++m_ScoreStartTick;
 		++m_LastActionTick;
 		++m_TeamChangeTick;
+		if(m_AeJoinTick >= 0)
+			++m_AeJoinTick;
  	}
 }
 
@@ -155,6 +163,25 @@ void CPlayer::Snap(int SnappingClient)
 
 	pPlayerInfo->m_Latency = SnappingClient == -1 ? m_Latency.m_Min : GameServer()->m_apPlayers[SnappingClient]->m_aActLatency[m_ClientID];
 	pPlayerInfo->m_Score = m_Score;
+
+	if(GameServer()->AeActive() && GameServer()->AeIsAeClient(SnappingClient))
+	{
+		CNetObj_AePlayer *pAePlayer = static_cast<CNetObj_AePlayer *>(Server()->SnapNewItem(NETOBJTYPE_AEPLAYER, m_ClientID, sizeof(CNetObj_AePlayer)));
+		if(!pAePlayer)
+			return;
+
+		CCharacter *pChr = GetCharacter();
+		pAePlayer->m_Class = m_AeClass;
+		pAePlayer->m_NextClass = m_AeNextClass;
+		pAePlayer->m_Flags = 0;
+		if(m_AeChosen)
+			pAePlayer->m_Flags |= AEPLAYERFLAG_CHOSEN;
+		if(pChr && pChr->AeIsPoisoned())
+			pAePlayer->m_Flags |= AEPLAYERFLAG_POISONED;
+		pAePlayer->m_Status = 0;
+		if(pChr && (SnappingClient == -1 || SnappingClient == m_ClientID || GameServer()->m_apPlayers[SnappingClient]->GetSpectatorID() == m_ClientID))
+			pAePlayer->m_Status = pChr->AeStatus();
+	}
 
 	if(m_ClientID == SnappingClient && (m_Team == TEAM_SPECTATORS || m_DeadSpecMode))
 	{
@@ -461,6 +488,15 @@ void CPlayer::SetTeam(int Team, bool DoChatMsg)
 void CPlayer::TryRespawn()
 {
 	vec2 SpawnPos;
+
+	// give new players some time to choose their class before they enter the game
+	if(GameServer()->AeActive() && !m_AeChosen && !IsDummy() && GameServer()->AeIsAeClient(m_ClientID))
+	{
+		if(m_AeJoinTick < 0)
+			m_AeJoinTick = Server()->Tick();
+		if(Server()->Tick() < m_AeJoinTick+AE_CHOICE_TIME*Server()->TickSpeed())
+			return;
+	}
 
 	if(!GameServer()->m_pController->CanSpawn(m_Team, &SpawnPos))
 		return;

@@ -60,6 +60,23 @@ public:
 
 	void SetEmote(int Emote, int Tick);
 
+	// class mode, see annoeulan.cpp
+	void AeEquip();
+	bool AeRefill();
+	void AeFire(vec2 Direction);
+	void AeTick();
+	void AePoison(int From);
+	bool AeIsPoisoned() const { return m_AePoisonTicks > 0; }
+	void AeReplaceOwner(int ClientID, int NewOwner);
+	int AeStatus();
+	int GetActiveWeapon() const { return m_ActiveWeapon; }
+	int GetHealth() const { return m_Health; }
+	int GetArmor() const { return m_Armor; }
+	int GetAmmo(int Weapon) const { return m_aWeapons[Weapon].m_Ammo; }
+	void AeSetAmmo(int Weapon, int Ammo) { m_aWeapons[Weapon].m_Ammo = Ammo; }
+	bool GotWeapon(int Weapon) const { return m_aWeapons[Weapon].m_Got; }
+	CCharacterCore *Core() { return &m_Core; }
+
 	bool IsAlive() const { return m_Alive; }
 	class CPlayer *GetPlayer() { return m_pPlayer; }
 
@@ -108,6 +125,11 @@ private:
 	int m_Armor;
 
 	int m_TriggeredEvents;
+
+	// class mode
+	int m_AeRechargeTicks;
+	int m_AePoisonTicks;
+	int m_AePoisonFrom;
 
 	// ninja
 	struct

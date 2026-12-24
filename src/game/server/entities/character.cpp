@@ -3,6 +3,7 @@
 #include <engine/shared/config.h>
 
 #include <generated/server_data.h>
+#include <game/annoeulan.h>
 #include <game/server/gamecontext.h>
 #include <game/server/gamecontroller.h>
 #include <game/server/player.h>
@@ -47,6 +48,9 @@ CCharacter::CCharacter(CGameWorld *pWorld)
 	m_Health = 0;
 	m_Armor = 0;
 	m_TriggeredEvents = 0;
+	m_AeRechargeTicks = 0;
+	m_AePoisonTicks = 0;
+	m_AePoisonFrom = -1;
 }
 
 void CCharacter::Reset()
@@ -242,6 +246,10 @@ void CCharacter::HandleWeaponSwitch()
 	if(m_LatestInput.m_WantedWeapon)
 		WantedWeapon = m_Input.m_WantedWeapon-1;
 
+	// every key of a missing weapon selects the class weapon in class mode
+	if(GameServer()->AeActive() && WantedWeapon >= WEAPON_SHOTGUN && WantedWeapon < NUM_WEAPONS && !m_aWeapons[WantedWeapon].m_Got)
+		WantedWeapon = AeClassWeapon(m_pPlayer->m_AeClass);
+
 	// check for insane values
 	if(WantedWeapon >= 0 && WantedWeapon < NUM_WEAPONS && WantedWeapon != m_ActiveWeapon && m_aWeapons[WantedWeapon].m_Got)
 		m_QueuedWeapon = WantedWeapon;
@@ -258,7 +266,8 @@ void CCharacter::FireWeapon()
 	vec2 Direction = normalize(vec2(m_LatestInput.m_TargetX, m_LatestInput.m_TargetY));
 
 	bool FullAuto = false;
-	if(m_ActiveWeapon == WEAPON_GRENADE || m_ActiveWeapon == WEAPON_SHOTGUN || m_ActiveWeapon == WEAPON_LASER)
+	if(m_ActiveWeapon == WEAPON_GRENADE || m_ActiveWeapon == WEAPON_SHOTGUN || m_ActiveWeapon == WEAPON_LASER ||
+		m_ActiveWeapon == WEAPON_MEDIC || m_ActiveWeapon == WEAPON_CHEMIST)
 		FullAuto = true;
 
 
@@ -332,6 +341,10 @@ void CCharacter::FireWeapon()
 				Hits++;
 			}
 
+			// smash turrets and mines
+			if(GameServer()->AeDamageDeployables(ProjStartPos, GetProximityRadius()*0.5f, g_pData->m_Weapons.m_Hammer.m_pBase->m_Damage, m_pPlayer->GetCID(), m_pPlayer->GetTeam()))
+				Hits++;
+
 			// if we Hit anything, we have to wait for the reload
 			if(Hits)
 				m_ReloadTimer = Server()->TickSpeed()/3;
@@ -401,6 +414,15 @@ void CCharacter::FireWeapon()
 
 			GameServer()->CreateSound(m_Pos, SOUND_NINJA_FIRE);
 		} break;
+
+		case WEAPON_SNIPER:
+		case WEAPON_MEDIC:
+		case WEAPON_ENGINEER:
+		case WEAPON_SUPPORT:
+		case WEAPON_CHEMIST:
+		case WEAPON_ASSAULT:
+			AeFire(Direction);
+			break;
 
 	}
 
@@ -543,6 +565,10 @@ void CCharacter::Tick()
 
 	// handle Weapons
 	HandleWeapons();
+
+	// recharge and poison of the class mode
+	if(m_Alive && GameServer()->AeActive())
+		AeTick();
 }
 
 void CCharacter::TickDefered()
@@ -661,6 +687,10 @@ void CCharacter::Die(int Killer, int Weapon)
 	// we got to wait 0.5 secs before respawning
 	m_Alive = false;
 	m_pPlayer->m_RespawnTick = Server()->Tick()+Server()->TickSpeed()/2;
+
+	// mines and turrets disappear with their owner
+	GameServer()->AeRemoveDeployables(m_pPlayer->GetCID());
+
 	int ModeSpecial = GameServer()->m_pController->OnCharacterDeath(this, (Killer < 0) ? 0 : GameServer()->m_apPlayers[Killer], Weapon);
 
 	char aBuf[256];
@@ -693,7 +723,7 @@ void CCharacter::Die(int Killer, int Weapon)
 		else
 		{
 			Msg.m_Killer = Killer;
-			Msg.m_Weapon = Weapon;
+			Msg.m_Weapon = GameServer()->AeWeaponFor(i, Weapon);
 		}
 		Server()->SendPackMsg(&Msg, MSGFLAG_VITAL, i);
 	}
@@ -837,7 +867,7 @@ void CCharacter::Snap(int SnappingClient)
 	pCharacter->m_Armor = 0;
 	pCharacter->m_TriggeredEvents = m_TriggeredEvents;
 
-	pCharacter->m_Weapon = m_ActiveWeapon;
+	pCharacter->m_Weapon = GameServer()->AeWeaponFor(SnappingClient, m_ActiveWeapon);
 	pCharacter->m_AttackTick = m_AttackTick;
 
 	pCharacter->m_Direction = m_Input.m_Direction;

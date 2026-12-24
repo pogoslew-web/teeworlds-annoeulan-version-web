@@ -1,0 +1,476 @@
+/* AnnoeuLan Edition - server side rules of the class mode */
+#include <generated/server_data.h>
+#include <engine/shared/config.h>
+#include <game/annoeulan.h>
+#include <game/version.h>
+
+#include "entities/ae_deployables.h"
+#include "entities/character.h"
+#include "entities/projectile.h"
+#include "gamecontext.h"
+#include "gamecontroller.h"
+#include "player.h"
+
+//////////////////////////////////////////////////
+// mode
+//////////////////////////////////////////////////
+void CGameContext::AeUpdateMode(bool Restart)
+{
+	const char *pType = m_pController->GetGameType();
+	bool Active = Config()->m_SvAeClasses && (str_comp(pType, "DM") == 0 || str_comp(pType, "TDM") == 0 || str_comp(pType, "CTF") == 0);
+	if(Active == m_AeActive)
+		return;
+
+	m_AeActive = Active;
+	if(Active)
+	{
+		CommandManager()->AddCommand("classe", "Choisir sa classe (ex: /classe sniper)", "?r", ComAeClass, this);
+		for(int i = 0; i < NUM_AE_CLASSES; i++)
+		{
+			char aHelp[64];
+			str_format(aHelp, sizeof(aHelp), "Classe %s", gs_aAeClasses[i].m_pName);
+			CommandManager()->AddCommand(gs_aAeClasses[i].m_pCommand, aHelp, "", ComAeClassShort, this);
+		}
+	}
+	else
+	{
+		CommandManager()->RemoveCommand("classe");
+		for(int i = 0; i < NUM_AE_CLASSES; i++)
+			CommandManager()->RemoveCommand(gs_aAeClasses[i].m_pCommand);
+	}
+
+	if(Restart)
+	{
+		// start again with the right equipment
+		SendChat(-1, CHAT_ALL, -1, Active ? "Mode classes activé" : "Mode classes désactivé : jeu classique");
+		m_pController->DoWarmup(0);
+	}
+}
+
+bool CGameContext::AeIsAeClient(int ClientID)
+{
+	// demos are always recorded with all objects
+	return ClientID < 0 || (Server()->GetClientVersion(ClientID)&AE_CLIENT_FLAG) != 0;
+}
+
+int CGameContext::AeWeaponFor(int ClientID, int Weapon)
+{
+	// clients of the original game only know the original weapons
+	static const int s_aReplacement[NUM_AE_CLASSES] = {WEAPON_LASER, WEAPON_LASER, WEAPON_GRENADE, WEAPON_GRENADE, WEAPON_GRENADE, WEAPON_SHOTGUN};
+	if(!AeIsClassWeapon(Weapon) || AeIsAeClient(ClientID))
+		return Weapon;
+	return s_aReplacement[Weapon-WEAPON_SNIPER];
+}
+
+float CGameContext::AeViewScale(int ClientID)
+{
+	if(!m_AeActive || !m_apPlayers[ClientID])
+		return 1.0f;
+	int Watched = ClientID;
+	if(!m_apPlayers[ClientID]->GetCharacter() && m_apPlayers[ClientID]->GetSpectatorID() >= 0)
+		Watched = m_apPlayers[ClientID]->GetSpectatorID();
+	CCharacter *pChr = GetPlayerChar(Watched);
+	return pChr && pChr->GetActiveWeapon() == WEAPON_SNIPER ? 1.5f : 1.0f;
+}
+
+bool CGameContext::AeIsEnemy(int Owner, int OwnerTeam, int ClientID)
+{
+	if(Owner == ClientID || !m_apPlayers[ClientID])
+		return false;
+	return !m_pController->IsTeamplay() || m_apPlayers[ClientID]->GetTeam() != OwnerTeam;
+}
+
+//////////////////////////////////////////////////
+// class selection
+//////////////////////////////////////////////////
+void CGameContext::AeSendTo(int ClientID, const char *pText)
+{
+	CNetMsg_Sv_Chat Msg;
+	Msg.m_Mode = CHAT_ALL;
+	Msg.m_ClientID = -1;
+	Msg.m_TargetID = -1;
+	Msg.m_pMessage = pText;
+	Server()->SendPackMsg(&Msg, MSGFLAG_VITAL|MSGFLAG_NORECORD, ClientID);
+}
+
+void CGameContext::AeSetClass(int ClientID, int Class)
+{
+	CPlayer *pPlayer = m_apPlayers[ClientID];
+	if(!m_AeActive || !pPlayer || Class < 0 || Class >= NUM_AE_CLASSES)
+		return;
+
+	pPlayer->m_AeNextClass = Class;
+	pPlayer->m_AeChosen = true;
+
+	char aBuf[128];
+	if(pPlayer->GetCharacter() && pPlayer->m_AeClass != Class)
+		str_format(aBuf, sizeof(aBuf), "Classe %s : active à ta prochaine réapparition", gs_aAeClasses[Class].m_pName);
+	else
+		str_format(aBuf, sizeof(aBuf), "Classe %s sélectionnée", gs_aAeClasses[Class].m_pName);
+	AeSendTo(ClientID, aBuf);
+}
+
+void CGameContext::ComAeClass(IConsole::IResult *pResult, void *pContext)
+{
+	CCommandManager::SCommandContext *pCom = (CCommandManager::SCommandContext *)pContext;
+	CGameContext *pSelf = (CGameContext *)pCom->m_pContext;
+
+	int Class = -1;
+	if(pResult->NumArguments())
+	{
+		char aName[32];
+		str_copy(aName, pResult->GetString(0), sizeof(aName));
+		for(int i = str_length(aName)-1; i >= 0 && aName[i] == ' '; i--)
+			aName[i] = 0;
+		Class = AeFindClass(aName);
+	}
+
+	if(Class >= 0)
+		pSelf->AeSetClass(pCom->m_ClientID, Class);
+	else
+		pSelf->AeSendTo(pCom->m_ClientID, "Classes : /sniper /medecin /ingenieur /soutien /chimiste /assaut");
+}
+
+void CGameContext::ComAeClassShort(IConsole::IResult *pResult, void *pContext)
+{
+	CCommandManager::SCommandContext *pCom = (CCommandManager::SCommandContext *)pContext;
+	((CGameContext *)pCom->m_pContext)->AeSetClass(pCom->m_ClientID, AeFindClass(pCom->m_pCommand));
+}
+
+//////////////////////////////////////////////////
+// turrets, mines and poison
+//////////////////////////////////////////////////
+static const int gs_aAeDeployables[2] = {CGameWorld::ENTTYPE_AE_TURRET, CGameWorld::ENTTYPE_AE_MINE};
+
+void CGameContext::AeRemoveDeployables(int ClientID)
+{
+	for(int t = 0; t < 2; t++)
+		for(CAeDeployable *p = (CAeDeployable *)m_World.FindFirst(gs_aAeDeployables[t]); p; p = (CAeDeployable *)p->TypeNext())
+			if(p->GetOwner() == ClientID && !p->IsMarkedForDestroy())
+			{
+				CreateHammerHit(p->GetPos());
+				m_World.DestroyEntity(p);
+			}
+}
+
+void CGameContext::AeLoseOwner(int ClientID)
+{
+	AeRemoveDeployables(ClientID);
+
+	int NewOwner = PLAYER_TEAM_RED;
+	for(CAeCloud *p = (CAeCloud *)m_World.FindFirst(CGameWorld::ENTTYPE_AE_CLOUD); p; p = (CAeCloud *)p->TypeNext())
+		if(p->GetOwner() == ClientID)
+			p->LoseOwner();
+	for(CCharacter *p = (CCharacter *)m_World.FindFirst(CGameWorld::ENTTYPE_CHARACTER); p; p = (CCharacter *)p->TypeNext())
+		p->AeReplaceOwner(ClientID, NewOwner);
+}
+
+int CGameContext::AeNumMines(int ClientID)
+{
+	int Num = 0;
+	for(CAeMine *p = (CAeMine *)m_World.FindFirst(CGameWorld::ENTTYPE_AE_MINE); p; p = (CAeMine *)p->TypeNext())
+		if(p->GetOwner() == ClientID && !p->IsMarkedForDestroy())
+			Num++;
+	return Num;
+}
+
+CAeTurret *CGameContext::AeFindTurret(int ClientID)
+{
+	for(CAeTurret *p = (CAeTurret *)m_World.FindFirst(CGameWorld::ENTTYPE_AE_TURRET); p; p = (CAeTurret *)p->TypeNext())
+		if(p->GetOwner() == ClientID && !p->IsMarkedForDestroy())
+			return p;
+	return 0;
+}
+
+CAeDeployable *CGameContext::AeIntersectDeployable(vec2 Pos0, vec2 Pos1, float Radius, int From, int FromTeam, vec2 *pHitPos)
+{
+	if(!m_AeActive || !Config()->m_SvAeDestructible)
+		return 0;
+
+	CAeDeployable *pClosest = 0;
+	float ClosestLen = distance(Pos0, Pos1)+1.0f;
+	for(int t = 0; t < 2; t++)
+		for(CAeDeployable *p = (CAeDeployable *)m_World.FindFirst(gs_aAeDeployables[t]); p; p = (CAeDeployable *)p->TypeNext())
+		{
+			if(p->IsMarkedForDestroy() || p->GetOwner() == From || (m_pController->IsTeamplay() && p->GetOwnerTeam() == FromTeam))
+				continue;
+			vec2 At = Pos0 == Pos1 ? Pos0 : closest_point_on_line(Pos0, Pos1, p->GetPos());
+			float Len = distance(Pos0, At);
+			if(distance(p->GetPos(), At) < p->GetProximityRadius()+Radius && Len < ClosestLen)
+			{
+				ClosestLen = Len;
+				pClosest = p;
+				*pHitPos = At;
+			}
+		}
+	return pClosest;
+}
+
+bool CGameContext::AeDamageDeployables(vec2 Pos, float Radius, int Damage, int From, int FromTeam)
+{
+	if(!m_AeActive || !Config()->m_SvAeDestructible)
+		return false;
+
+	bool Hit = false;
+	for(int t = 0; t < 2; t++)
+		for(CAeDeployable *p = (CAeDeployable *)m_World.FindFirst(gs_aAeDeployables[t]); p; p = (CAeDeployable *)p->TypeNext())
+		{
+			if(p->IsMarkedForDestroy() || p->GetOwner() == From || (m_pController->IsTeamplay() && p->GetOwnerTeam() == FromTeam))
+				continue;
+			if(distance(p->GetPos(), Pos) < p->GetProximityRadius()+Radius && !Collision()->IntersectLine(Pos, p->GetPos(), 0, 0))
+			{
+				p->TakeDamage(Damage, From);
+				Hit = true;
+			}
+		}
+	return Hit;
+}
+
+void CGameContext::AeToxicSplash(vec2 Pos, int Owner, int OwnerTeam, int Damage)
+{
+	CreateSound(Pos, SOUND_PLAYER_SPAWN);
+
+	// direct splash
+	CCharacter *apEnts[MAX_CLIENTS];
+	int Num = m_World.FindEntities(Pos, 45.0f, (CEntity**)apEnts, MAX_CLIENTS, CGameWorld::ENTTYPE_CHARACTER);
+	for(int i = 0; i < Num; i++)
+	{
+		if(!AeIsEnemy(Owner, OwnerTeam, apEnts[i]->GetPlayer()->GetCID()) || Collision()->IntersectLine(Pos, apEnts[i]->GetPos(), 0, 0))
+			continue;
+		apEnts[i]->AePoison(Owner);
+		apEnts[i]->TakeDamage(vec2(0, 0), Pos-apEnts[i]->GetPos(), Damage, Owner, WEAPON_CHEMIST);
+	}
+	AeDamageDeployables(Pos, 30.0f, Damage, Owner, OwnerTeam);
+
+	// puddle on the ground below
+	vec2 Ground;
+	if(Collision()->IntersectLine(Pos, Pos+vec2(0, 250), 0, &Ground))
+		new CAeCloud(&m_World, Owner, OwnerTeam, Ground);
+}
+
+//////////////////////////////////////////////////
+// character
+//////////////////////////////////////////////////
+void CCharacter::AeEquip()
+{
+	m_pPlayer->m_AeClass = m_pPlayer->m_AeNextClass;
+	int Weapon = AeClassWeapon(m_pPlayer->m_AeClass);
+	GiveWeapon(Weapon, g_pData->m_Weapons.m_aId[Weapon].m_Maxammo);
+	m_AeRechargeTicks = 0;
+}
+
+bool CCharacter::AeRefill()
+{
+	// every class gets something else out of the universal ammunition crate
+	static const int s_aAmount[NUM_AE_CLASSES] = {3, 10, 1, 3, 4, 4};
+	int Class = m_pPlayer->m_AeClass;
+	int Weapon = AeClassWeapon(Class);
+	bool Used = false;
+
+	// the crate also repairs the turret
+	if(Class == AE_CLASS_ENGINEER)
+	{
+		CAeTurret *pTurret = GameServer()->AeFindTurret(m_pPlayer->GetCID());
+		if(pTurret && pTurret->GetHealth() < AE_TURRET_HEALTH)
+		{
+			pTurret->Repair();
+			Used = true;
+		}
+	}
+
+	if(GiveWeapon(Weapon, m_aWeapons[Weapon].m_Ammo+s_aAmount[Class]))
+	{
+		m_AeRechargeTicks = 0;
+		Used = true;
+	}
+
+	// ammunition for the pistol
+	if(GiveWeapon(WEAPON_GUN, 10))
+		Used = true;
+	return Used;
+}
+
+int CCharacter::AeStatus()
+{
+	int Class = m_pPlayer->m_AeClass;
+	int Percent = m_AeRechargeTicks*100/max(1, gs_aAeClasses[Class].m_RechargeTime*Server()->TickSpeed()/1000);
+	int Deployed = 0;
+	if(Class == AE_CLASS_SUPPORT)
+		Deployed = GameServer()->AeNumMines(m_pPlayer->GetCID());
+	else if(Class == AE_CLASS_ENGINEER && GameServer()->AeFindTurret(m_pPlayer->GetCID()))
+		Deployed = max(1, GameServer()->AeFindTurret(m_pPlayer->GetCID())->GetHealth());
+	return clamp(Percent, 0, 100) | (Deployed<<AE_STATUS_DEPLOYED_SHIFT);
+}
+
+void CCharacter::AeReplaceOwner(int ClientID, int NewOwner)
+{
+	if(m_AePoisonFrom == ClientID)
+		m_AePoisonFrom = m_pPlayer->GetTeam() == TEAM_RED && GameServer()->m_pController->IsTeamplay() ? (int)PLAYER_TEAM_BLUE : NewOwner;
+}
+
+void CCharacter::AePoison(int From)
+{
+	if(m_AePoisonTicks <= 0)
+		m_ReckoningTick = 0; // the clients have to know that the movement changes
+	m_AePoisonTicks = AE_POISON_DURATION*Server()->TickSpeed()/1000 + m_AePoisonTicks%(AE_POISON_INTERVAL*Server()->TickSpeed()/1000);
+	m_AePoisonFrom = From;
+	m_Core.m_Slow = true;
+}
+
+void CCharacter::AeTick()
+{
+	// recharge the class weapon, no matter which weapon is in use
+	int Class = m_pPlayer->m_AeClass;
+	int Weapon = AeClassWeapon(Class);
+	if(m_aWeapons[Weapon].m_Got && m_aWeapons[Weapon].m_Ammo < g_pData->m_Weapons.m_aId[Weapon].m_Maxammo)
+	{
+		if(++m_AeRechargeTicks >= gs_aAeClasses[Class].m_RechargeTime*Server()->TickSpeed()/1000)
+		{
+			m_AeRechargeTicks = 0;
+			m_aWeapons[Weapon].m_Ammo++;
+		}
+	}
+	else
+		m_AeRechargeTicks = 0;
+
+	if(m_AePoisonTicks > 0)
+	{
+		m_AePoisonTicks--;
+		if(m_AePoisonTicks == 0)
+		{
+			m_Core.m_Slow = false;
+			m_ReckoningTick = 0;
+		}
+		if(m_AePoisonTicks%(AE_POISON_INTERVAL*Server()->TickSpeed()/1000) == 0)
+			TakeDamage(vec2(0, 0), vec2(0, -1), 1, m_AePoisonFrom, WEAPON_CHEMIST);
+	}
+}
+
+void CCharacter::AeFire(vec2 Direction)
+{
+	const int CID = m_pPlayer->GetCID();
+	const int Team = m_pPlayer->GetTeam();
+	const int Damage = g_pData->m_Weapons.m_aId[m_ActiveWeapon].m_Damage;
+
+	switch(m_ActiveWeapon)
+	{
+		case WEAPON_SNIPER:
+		{
+			vec2 To = m_Pos+Direction*(float)AE_SNIPER_REACH;
+			GameServer()->Collision()->IntersectLine(m_Pos, To, 0, &To);
+			CCharacter *pTarget = GameWorld()->IntersectCharacter(m_Pos, To, 0.0f, To, this);
+			CAeDeployable *pDeployable = GameServer()->AeIntersectDeployable(m_Pos, To, 0.0f, CID, Team, &To);
+			new CAeEffect(GameWorld(), AEEFFECT_SNIPER, m_Pos+Direction*50.0f, To);
+			GameServer()->CreateSound(m_Pos, SOUND_LASER_FIRE);
+			if(pDeployable)
+				pDeployable->TakeDamage(Damage, CID);
+			else if(pTarget)
+				pTarget->TakeDamage(Direction*4.0f, Direction*-1, Damage, CID, WEAPON_SNIPER);
+		} break;
+
+		case WEAPON_MEDIC:
+		{
+			// the ray catches the teammate closest to the crosshair
+			CCharacter *pTarget = 0;
+			float Best = AE_HEAL_AIM_RADIUS;
+			vec2 To = m_Pos+Direction*(float)AE_HEAL_REACH;
+			if(GameServer()->m_pController->IsTeamplay())
+			{
+				CCharacter *p = (CCharacter *)GameWorld()->FindFirst(CGameWorld::ENTTYPE_CHARACTER);
+				for(; p; p = (CCharacter *)p->TypeNext())
+				{
+					if(p == this || p->GetPlayer()->GetTeam() != Team || distance(p->GetPos(), m_Pos) > AE_HEAL_REACH || p->m_Health >= 10)
+						continue;
+					float Distance = distance(p->GetPos(), closest_point_on_line(m_Pos, To, p->GetPos()));
+					if(Distance < Best && !GameServer()->Collision()->IntersectLine(m_Pos, p->GetPos(), 0, 0))
+					{
+						Best = Distance;
+						pTarget = p;
+					}
+				}
+			}
+			if(!pTarget && Config()->m_SvAeMedicSelfheal && m_Health < 10)
+				pTarget = this;
+
+			if(pTarget)
+			{
+				pTarget->IncreaseHealth(1);
+				pTarget->SetEmote(EMOTE_HAPPY, Server()->Tick()+Server()->TickSpeed()/2);
+				To = pTarget->GetPos();
+				GameServer()->CreateSound(To, SOUND_PICKUP_HEALTH);
+			}
+			else
+			{
+				// nobody to heal: doesn't use up any charge
+				GameServer()->Collision()->IntersectLine(m_Pos, To, 0, &To);
+				GameServer()->CreateSound(m_Pos, SOUND_HOOK_LOOP);
+				m_aWeapons[WEAPON_MEDIC].m_Ammo++;
+			}
+			new CAeEffect(GameWorld(), AEEFFECT_HEAL, m_Pos, To);
+		} break;
+
+		case WEAPON_ENGINEER:
+		{
+			// only one turret per engineer, the old one is replaced
+			GameServer()->AeRemoveDeployables(CID);
+			vec2 Pos = m_Pos+vec2(Direction.x < 0 ? -34.0f : 34.0f, 0);
+			if(GameServer()->Collision()->TestBox(Pos, vec2(CAeTurret::SIZE, CAeTurret::SIZE)) || GameServer()->Collision()->IntersectLine(m_Pos, Pos, 0, 0))
+				Pos = m_Pos;
+			new CAeTurret(GameWorld(), CID, Pos, Direction);
+			GameServer()->CreateSound(m_Pos, SOUND_PICKUP_GRENADE);
+		} break;
+
+		case WEAPON_SUPPORT:
+		{
+			// the oldest mine makes room for the new one
+			if(GameServer()->AeNumMines(CID) >= AE_MINE_MAX)
+			{
+				CAeMine *pOldest = 0;
+				for(CAeMine *p = (CAeMine *)GameWorld()->FindFirst(CGameWorld::ENTTYPE_AE_MINE); p; p = (CAeMine *)p->TypeNext())
+					if(p->GetOwner() == CID && !p->IsMarkedForDestroy())
+						pOldest = p; // new entities are added at the front of the list
+				if(pOldest)
+				{
+					GameServer()->CreateHammerHit(pOldest->GetPos());
+					GameWorld()->DestroyEntity(pOldest);
+				}
+			}
+			new CAeMine(GameWorld(), CID, m_Pos, Direction*15.0f);
+			GameServer()->CreateSound(m_Pos, SOUND_GRENADE_FIRE);
+		} break;
+
+		case WEAPON_CHEMIST:
+		{
+			new CProjectile(GameWorld(), WEAPON_CHEMIST, CID, m_Pos+Direction*GetProximityRadius()*0.75f, Direction,
+				(int)(Server()->TickSpeed()*GameServer()->Tuning()->m_GrenadeLifetime), Damage, false, 0, -1, WEAPON_CHEMIST);
+			GameServer()->CreateSound(m_Pos, SOUND_HOOK_ATTACH_PLAYER);
+		} break;
+
+		case WEAPON_ASSAULT:
+		{
+			new CAeEffect(GameWorld(), AEEFFECT_WAVE, m_Pos, m_Pos+Direction*(float)AE_WAVE_REACH);
+			GameServer()->CreateSound(m_Pos, SOUND_SHOTGUN_FIRE);
+
+			CCharacter *apEnts[MAX_CLIENTS];
+			int Num = GameWorld()->FindEntities(m_Pos, AE_WAVE_REACH, (CEntity**)apEnts, MAX_CLIENTS, CGameWorld::ENTTYPE_CHARACTER);
+			for(int i = 0; i < Num; i++)
+			{
+				CCharacter *p = apEnts[i];
+				vec2 Diff = p->GetPos()-m_Pos;
+				float Distance = length(Diff);
+				if(p == this || !GameServer()->AeIsEnemy(CID, Team, p->GetPlayer()->GetCID()) || GameServer()->Collision()->IntersectLine(m_Pos, p->GetPos(), 0, 0))
+					continue;
+				// a cone of 45 degrees to both sides, everybody very close is hit too
+				if(Distance > 40.0f && dot(Diff/Distance, Direction) < 0.7f)
+					continue;
+				vec2 PushDir = normalize((Distance > 1.0f ? Diff/Distance : Direction)+Direction+vec2(0, -0.35f));
+				float Strength = mix(24.0f, 14.0f, clamp(Distance/AE_WAVE_REACH, 0.0f, 1.0f));
+				p->TakeDamage(PushDir*Strength, Direction*-1, Damage, CID, WEAPON_ASSAULT);
+			}
+			GameServer()->AeDamageDeployables(m_Pos+Direction*90.0f, 70.0f, Damage, CID, Team);
+
+			// the recoil gives mobility
+			m_Core.m_Vel -= Direction*11.0f;
+		} break;
+	}
+}

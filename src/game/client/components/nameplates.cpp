@@ -62,6 +62,19 @@ void CNamePlates::RenderNameplate(
 		{
 			RenderTools()->DrawClientID(TextRender(), &Cursor, ClientID, BgIdColor, IdTextColor);
 			TextRender()->TextEx(&Cursor, aName, -1);
+
+			// class
+			const int Class = m_pClient->AeClass(ClientID);
+			if(Class >= 0)
+			{
+				Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
+				Graphics()->QuadsBegin();
+				Graphics()->SetColor(a, a, a, a);
+				RenderTools()->SelectSprite(SPRITE_AE_BADGE_SNIPER+Class);
+				IGraphics::CQuadItem Badge(Position.x-tw/2.0f-FontSize*1.25f, Position.y-FontSize-37.0f, FontSize*1.15f, FontSize*1.15f);
+				Graphics()->QuadsDrawTL(&Badge, 1);
+				Graphics()->QuadsEnd();
+			}
 		}
 
 		TextRender()->TextColor(1,1,1,1);

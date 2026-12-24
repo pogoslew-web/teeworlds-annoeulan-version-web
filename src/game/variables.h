@@ -24,6 +24,8 @@ MACRO_CONFIG_INT(ClAirjumpindicator, cl_airjumpindicator, 1, 0, 1, CFGFLAG_CLIEN
 MACRO_CONFIG_INT(ClWarningTeambalance, cl_warning_teambalance, 1, 0, 1, CFGFLAG_CLIENT|CFGFLAG_SAVE, "Warn about team balance")
 
 MACRO_CONFIG_INT(ClDynamicCamera, cl_dynamic_camera, 0, 0, 1, CFGFLAG_CLIENT|CFGFLAG_SAVE, "Switches camera mode. 0=static camera, 1=dynamic camera")
+MACRO_CONFIG_INT(ClAeScope, cl_ae_scope, 1, 0, 1, CFGFLAG_CLIENT|CFGFLAG_SAVE, "Class mode: the camera follows the crosshair of the sniper rifle")
+MACRO_CONFIG_INT(ClAeClass, cl_ae_class, 0, 0, 5, CFGFLAG_CLIENT|CFGFLAG_SAVE, "Class mode: last class that was selected")
 MACRO_CONFIG_INT(ClMouseDeadzone, cl_mouse_deadzone, 300, 0, 0, CFGFLAG_CLIENT|CFGFLAG_SAVE, "Zone that doesn't trigger the dynamic camera")
 MACRO_CONFIG_INT(ClMouseFollowfactor, cl_mouse_followfactor, 60, 0, 200, CFGFLAG_CLIENT|CFGFLAG_SAVE, "Trigger amount for the dynamic camera")
 MACRO_CONFIG_INT(ClMouseMaxDistanceDynamic, cl_mouse_max_distance_dynamic, 1000, 0, 0, CFGFLAG_CLIENT|CFGFLAG_SAVE, "Mouse max distance, in dynamic camera mode")
@@ -107,6 +109,10 @@ MACRO_CONFIG_INT(SvWarmup, sv_warmup, 0, -1, 1000, CFGFLAG_SAVE|CFGFLAG_SERVER, 
 MACRO_CONFIG_INT(SvCountdown, sv_countdown, 0, -1, 1000, CFGFLAG_SAVE|CFGFLAG_SERVER, "Number of seconds to freeze the game in a countdown before match starts (0 enables only for survival gamemodes, -1 disables)")
 MACRO_CONFIG_STR(SvMotd, sv_motd, 900, "", CFGFLAG_SAVE|CFGFLAG_SERVER, "Message of the day to display for the clients")
 MACRO_CONFIG_INT(SvTeamdamage, sv_teamdamage, 0, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Team damage")
+// AnnoeuLan Edition
+MACRO_CONFIG_INT(SvAeClasses, sv_ae_classes, 1, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Class mode in DM, TDM and CTF (0 = classic game)")
+MACRO_CONFIG_INT(SvAeMedicSelfheal, sv_ae_medic_selfheal, 0, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Class mode: medics heal themselves when they have no teammate in reach")
+MACRO_CONFIG_INT(SvAeDestructible, sv_ae_destructible, 1, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Class mode: turrets and mines can be destroyed by enemies")
 MACRO_CONFIG_STR(SvMaprotation, sv_maprotation, 768, "", CFGFLAG_SAVE|CFGFLAG_SERVER, "Maps to rotate between")
 MACRO_CONFIG_INT(SvMatchesPerMap, sv_matches_per_map, 1, 1, 100, CFGFLAG_SAVE|CFGFLAG_SERVER, "Number of matches on each map before rotating")
 MACRO_CONFIG_INT(SvMatchSwap, sv_match_swap, 1, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Swap teams between matches")

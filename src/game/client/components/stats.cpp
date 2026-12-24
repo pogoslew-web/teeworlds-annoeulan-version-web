@@ -251,21 +251,22 @@ void CStats::OnRender()
 	// sprite headers now
 	if(Config()->m_ClStatboardInfos & TC_STATS_WEAPS)
 	{
-		Graphics()->TextureSet(g_pData->m_aImages[IMAGE_GAME].m_Id);
-		Graphics()->QuadsBegin();
 		for(i=0; i<NUM_WEAPONS; i++)
 		{
 			if(!aDisplayWeapon[i])
 				continue;
 
-			RenderTools()->SelectSprite(g_pData->m_Weapons.m_aId[i].m_pSpriteBody);
+			CDataSprite Sprite = *m_pClient->AeWeaponSprite(i);
+			Graphics()->TextureSet(Sprite.m_pSet->m_pImage->m_Id);
+			Graphics()->QuadsBegin();
+			RenderTools()->SelectSprite(&Sprite);
 			if(i == 0)
 				RenderTools()->DrawSprite(x+px-40, y+10, g_pData->m_Weapons.m_aId[i].m_VisualSize*0.8);
 			else
-				RenderTools()->DrawSprite(x+px-40, y+10, g_pData->m_Weapons.m_aId[i].m_VisualSize);
+				RenderTools()->DrawSprite(x+px-40, y+10, min(g_pData->m_Weapons.m_aId[i].m_VisualSize, 96));
+			Graphics()->QuadsEnd();
 			px += 80;
 		}
-		Graphics()->QuadsEnd();
 		if(!NoDisplayedWeapon)
 			px += 10;
 	}
@@ -437,7 +438,7 @@ void CStats::OnRender()
 			CUIRect Rect = {x + StartX, y+0.3f*LineHeight, 0.0f, BarHeight};
 			for(i=0; i<NUM_WEAPONS; i++)
 			{
-				extern int _dummy[(int)(NUM_WEAPONS == 6)]; (void)_dummy; // static assert that there are 6 weapons
+				extern int _dummy[(int)(NUM_WEAPONS == 12)]; (void)_dummy; // static assert that there are 12 weapons
 				static const vec4 Colors[NUM_WEAPONS] =
 				{
 					// crosshair colors
@@ -447,6 +448,13 @@ void CStats::OnRender()
 					vec4(163/255.0f, 51/255.0f, 56/255.0f, 1.0f),
 					vec4(65/255.0f, 97/255.0f, 161/255.0f, 1.0f),
 					vec4(182/255.0f, 137/255.0f, 40/255.0f, 1.0f),
+					// class weapons
+					vec4(0.94f, 0.20f, 0.24f, 1.0f),
+					vec4(0.27f, 0.86f, 0.55f, 1.0f),
+					vec4(1.00f, 0.57f, 0.16f, 1.0f),
+					vec4(1.00f, 0.80f, 0.20f, 1.0f),
+					vec4(0.51f, 0.88f, 0.16f, 1.0f),
+					vec4(0.33f, 0.69f, 1.00f, 1.0f),
 				};
 				if(pStats->m_aFragsWith[i])
 				{

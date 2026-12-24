@@ -3,6 +3,7 @@
 #include <game/server/gamecontext.h>
 #include <game/server/player.h>
 
+#include "ae_deployables.h"
 #include "character.h"
 #include "projectile.h"
 
@@ -46,6 +47,7 @@ vec2 CProjectile::GetPos(float Time)
 	switch(m_Type)
 	{
 		case WEAPON_GRENADE:
+		case WEAPON_CHEMIST:
 			Curvature = GameServer()->Tuning()->m_GrenadeCurvature;
 			Speed = GameServer()->Tuning()->m_GrenadeSpeed;
 			break;
@@ -71,19 +73,31 @@ void CProjectile::Tick()
 	float Ct = (Server()->Tick()-m_StartTick)/(float)Server()->TickSpeed();
 	vec2 PrevPos = GetPos(Pt);
 	vec2 CurPos = GetPos(Ct);
-	int Collide = GameServer()->Collision()->IntersectLine(PrevPos, CurPos, &CurPos, 0);
+	vec2 FreePos;
+	int Collide = GameServer()->Collision()->IntersectLine(PrevPos, CurPos, &CurPos, &FreePos);
 	CCharacter *OwnerChar = GameServer()->GetPlayerChar(m_Owner);
 	CCharacter *TargetChr = GameWorld()->IntersectCharacter(PrevPos, CurPos, 6.0f, CurPos, OwnerChar);
 
+	// turrets and mines can be shot
+	CAeDeployable *pDeployable = GameServer()->AeIntersectDeployable(PrevPos, CurPos, 6.0f, m_Owner, m_OwnerTeam, &CurPos);
+	if(pDeployable)
+		TargetChr = 0;
+
 	m_LifeSpan--;
 
-	if(TargetChr || Collide || m_LifeSpan < 0 || GameLayerClipped(CurPos))
+	if(TargetChr || pDeployable || Collide || m_LifeSpan < 0 || GameLayerClipped(CurPos))
 	{
 		if(m_LifeSpan >= 0 || m_Weapon == WEAPON_GRENADE)
 			GameServer()->CreateSound(CurPos, m_SoundImpact);
 
 		if(m_Explosive)
 			GameServer()->CreateExplosion(CurPos, m_Owner, m_Weapon, m_Damage);
+
+		else if(m_Weapon == WEAPON_CHEMIST)
+			GameServer()->AeToxicSplash(TargetChr || pDeployable ? CurPos : FreePos, m_Owner, m_OwnerTeam, m_Damage);
+
+		else if(pDeployable)
+			pDeployable->TakeDamage(m_Damage, m_Owner);
 
 		else if(TargetChr)
 			TargetChr->TakeDamage(m_Direction * max(0.001f, m_Force), m_Direction*-1, m_Damage, m_Owner, m_Weapon);
@@ -116,5 +130,8 @@ void CProjectile::Snap(int SnappingClient)
 
 	CNetObj_Projectile *pProj = static_cast<CNetObj_Projectile *>(Server()->SnapNewItem(NETOBJTYPE_PROJECTILE, GetID(), sizeof(CNetObj_Projectile)));
 	if(pProj)
+	{
 		FillInfo(pProj);
+		pProj->m_Type = GameServer()->AeWeaponFor(SnappingClient, pProj->m_Type);
+	}
 }

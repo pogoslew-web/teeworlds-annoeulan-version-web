@@ -16,12 +16,14 @@
 #include <generated/protocol.h>
 #include <generated/client_data.h>
 
+#include <game/annoeulan.h>
 #include <game/version.h>
 #include "localization.h"
 #include "render.h"
 
 #include "gameclient.h"
 
+#include "components/ae_classmenu.h"
 #include "components/binds.h"
 #include "components/broadcast.h"
 #include "components/camera.h"
@@ -109,6 +111,7 @@ static CEffects gs_Effects;
 static CScoreboard gs_Scoreboard;
 static CSounds gs_Sounds;
 static CEmoticon gs_Emoticon;
+static CAeClassMenu gs_AeClassMenu;
 static CDamageInd gsDamageInd;
 static CVoting gs_Voting;
 static CSpectator gs_Spectator;
@@ -129,7 +132,7 @@ const char *CGameClient::Version() const { return GAME_VERSION; }
 const char *CGameClient::NetVersion() const { return GAME_NETVERSION; }
 const char *CGameClient::NetVersionHashUsed() const { return GAME_NETVERSION_HASH_FORCED; }
 const char *CGameClient::NetVersionHashReal() const{ return GAME_NETVERSION_HASH; }
-int CGameClient::ClientVersion() const { return CLIENT_VERSION; }
+int CGameClient::ClientVersion() const { return CLIENT_VERSION|AE_CLIENT_FLAG; }
 const char *CGameClient::GetItemName(int Type) const { return m_NetObjHandler.GetObjName(Type); }
 bool CGameClient::IsXmas() const { return Config()->m_ClShowXmasHats == 2 || (Config()->m_ClShowXmasHats == 1 && m_IsXmasDay); }
 bool CGameClient::IsEaster() const { return Config()->m_ClShowEasterEggs == 2 || (Config()->m_ClShowEasterEggs == 1 && m_IsEasterDay); }
@@ -244,6 +247,7 @@ void CGameClient::OnConsoleInit()
 	m_pMapLayersBackGround = &::gs_MapLayersBackGround;
 	m_pMapLayersForeGround = &::gs_MapLayersForeGround;
 	m_pStats = &::gs_Stats;
+	m_pAeClassMenu = &::gs_AeClassMenu;
 
 	// make a list of all the systems, make sure to add them in the corrent render order
 	m_All.Add(m_pSkins);
@@ -270,6 +274,7 @@ void CGameClient::OnConsoleInit()
 	m_All.Add(&gs_Hud);
 	m_All.Add(&gs_Spectator);
 	m_All.Add(&gs_Emoticon);
+	m_All.Add(&gs_AeClassMenu);
 	m_All.Add(&gs_InfoMessages);
 	m_All.Add(m_pChat);
 	m_All.Add(&gs_Broadcast);
@@ -289,6 +294,7 @@ void CGameClient::OnConsoleInit()
 	m_Input.Add(m_pChat); // chat has higher prio due to tha you can quit it by pressing esc
 	m_Input.Add(m_pMotd); // for pressing esc to remove it
 	m_Input.Add(m_pMenus);
+	m_Input.Add(&gs_AeClassMenu);
 	m_Input.Add(&gs_Spectator);
 	m_Input.Add(&gs_Emoticon);
 	m_Input.Add(m_pControls);
@@ -533,13 +539,36 @@ void CGameClient::UpdatePositions()
 	}
 }
 
-void CGameClient::EvolveCharacter(CNetObj_Character *pCharacter, int Tick)
+int CGameClient::AeClass(int ClientID) const
+{
+	if(ClientID < 0 || ClientID >= MAX_CLIENTS || !m_Snap.m_apAePlayers[ClientID])
+		return -1;
+	return m_Snap.m_apAePlayers[ClientID]->m_Class;
+}
+
+bool CGameClient::AeIsPoisoned(int ClientID) const
+{
+	return AeClass(ClientID) >= 0 && m_Snap.m_apAePlayers[ClientID]->m_Flags&AEPLAYERFLAG_POISONED;
+}
+
+const CDataSprite *CGameClient::AeWeaponSprite(int Weapon) const
+{
+	Weapon = clamp(Weapon, 0, NUM_WEAPONS-1);
+	if(m_Snap.m_AeActive && Weapon == WEAPON_HAMMER)
+		return &g_pData->m_aSprites[SPRITE_AE_HAMMER];
+	if(m_Snap.m_AeActive && Weapon == WEAPON_GUN)
+		return &g_pData->m_aSprites[SPRITE_AE_GUN];
+	return g_pData->m_Weapons.m_aId[Weapon].m_pSpriteBody;
+}
+
+void CGameClient::EvolveCharacter(CNetObj_Character *pCharacter, int Tick, bool Slow)
 {
 	CWorldCore TempWorld;
 	CCharacterCore TempCore;
 	mem_zero(&TempCore, sizeof(TempCore));
 	TempCore.Init(&TempWorld, Collision());
 	TempCore.Read(pCharacter);
+	TempCore.m_Slow = Slow;
 
 	while(pCharacter->m_Tick < Tick)
 	{
@@ -1174,6 +1203,19 @@ void CGameClient::OnNewSnapshot()
 	// go trough all the items in the snapshot and gather the info we want
 	{
 		int Num = Client()->SnapNumItems(IClient::SNAP_CURRENT);
+
+		// the characters need the class info
+		for(int i = 0; i < Num; i++)
+		{
+			IClient::CSnapItem Item;
+			const void *pData = Client()->SnapGetItem(IClient::SNAP_CURRENT, i, &Item);
+			if(Item.m_Type == NETOBJTYPE_AEPLAYER && Item.m_ID < MAX_CLIENTS)
+			{
+				m_Snap.m_apAePlayers[Item.m_ID] = (const CNetObj_AePlayer *)pData;
+				m_Snap.m_AeActive = true;
+			}
+		}
+
 		for(int i = 0; i < Num; i++)
 		{
 			IClient::CSnapItem Item;
@@ -1281,9 +1323,9 @@ void CGameClient::OnNewSnapshot()
 						m_Snap.m_aCharacters[Item.m_ID].m_Prev = *((const CNetObj_Character *)pOld);
 
 						if(m_Snap.m_aCharacters[Item.m_ID].m_Prev.m_Tick)
-							EvolveCharacter(&m_Snap.m_aCharacters[Item.m_ID].m_Prev, Client()->PrevGameTick());
+							EvolveCharacter(&m_Snap.m_aCharacters[Item.m_ID].m_Prev, Client()->PrevGameTick(), AeIsPoisoned(Item.m_ID));
 						if(m_Snap.m_aCharacters[Item.m_ID].m_Cur.m_Tick)
-							EvolveCharacter(&m_Snap.m_aCharacters[Item.m_ID].m_Cur, Client()->GameTick());
+							EvolveCharacter(&m_Snap.m_aCharacters[Item.m_ID].m_Cur, Client()->GameTick(), AeIsPoisoned(Item.m_ID));
 					}
 
 					if(Item.m_ID != m_LocalClientID || Client()->State() == IClient::STATE_DEMOPLAYBACK)
@@ -1529,6 +1571,7 @@ void CGameClient::OnPredict()
 		m_aClients[i].m_Predicted.Init(&World, Collision());
 		World.m_apCharacters[i] = &m_aClients[i].m_Predicted;
 		m_aClients[i].m_Predicted.Read(&m_Snap.m_aCharacters[i].m_Cur);
+		m_aClients[i].m_Predicted.m_Slow = AeIsPoisoned(i);
 	}
 
 	// predict

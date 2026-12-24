@@ -95,6 +95,12 @@ public:
 
 	int m_InactivityTickCounter;
 
+	// class mode
+	int m_AeClass;
+	int m_AeNextClass; // applied with the next spawn
+	bool m_AeChosen;
+	int m_AeJoinTick;
+
 	struct
 	{
 		int m_TargetX;

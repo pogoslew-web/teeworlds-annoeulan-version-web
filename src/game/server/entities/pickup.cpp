@@ -17,16 +17,25 @@ CPickup::CPickup(CGameWorld *pGameWorld, int Type, vec2 Pos)
 	GameWorld()->InsertEntity(this);
 }
 
+int CPickup::GetType()
+{
+	if(GameServer()->AeActive() && m_Type != PICKUP_HEALTH && m_Type != PICKUP_ARMOR)
+		return PICKUP_AMMO;
+	return m_Type;
+}
+
 void CPickup::Reset()
 {
-	if (g_pData->m_aPickups[m_Type].m_Spawndelay > 0)
-		m_SpawnTick = Server()->Tick() + Server()->TickSpeed() * g_pData->m_aPickups[m_Type].m_Spawndelay;
+	const int Type = GetType();
+	if (g_pData->m_aPickups[Type].m_Spawndelay > 0)
+		m_SpawnTick = Server()->Tick() + Server()->TickSpeed() * g_pData->m_aPickups[Type].m_Spawndelay;
 	else
 		m_SpawnTick = -1;
 }
 
 void CPickup::Tick()
 {
+	const int Type = GetType();
 	// wait for respawn
 	if(m_SpawnTick > 0)
 	{
@@ -35,7 +44,7 @@ void CPickup::Tick()
 			// respawn
 			m_SpawnTick = -1;
 
-			if(m_Type == PICKUP_GRENADE || m_Type == PICKUP_SHOTGUN || m_Type == PICKUP_LASER)
+			if(Type == PICKUP_AMMO || Type == PICKUP_GRENADE || Type == PICKUP_SHOTGUN || Type == PICKUP_LASER)
 				GameServer()->CreateSound(m_Pos, SOUND_WEAPON_SPAWN);
 		}
 		else
@@ -47,7 +56,7 @@ void CPickup::Tick()
 	{
 		// player picked us up, is someone was hooking us, let them go
 		bool Picked = false;
-		switch (m_Type)
+		switch (Type)
 		{
 			case PICKUP_HEALTH:
 				if(pChr->IncreaseHealth(1))
@@ -111,6 +120,14 @@ void CPickup::Tick()
 					break;
 				}
 
+			case PICKUP_AMMO:
+				if(pChr->AeRefill())
+				{
+					Picked = true;
+					GameServer()->CreateSound(m_Pos, SOUND_PICKUP_SHOTGUN);
+				}
+				break;
+
 			default:
 				break;
 		};
@@ -119,9 +136,9 @@ void CPickup::Tick()
 		{
 			char aBuf[256];
 			str_format(aBuf, sizeof(aBuf), "pickup player='%d:%s' item=%d",
-				pChr->GetPlayer()->GetCID(), Server()->ClientName(pChr->GetPlayer()->GetCID()), m_Type);
+				pChr->GetPlayer()->GetCID(), Server()->ClientName(pChr->GetPlayer()->GetCID()), Type);
 			GameServer()->Console()->Print(IConsole::OUTPUT_LEVEL_DEBUG, "game", aBuf);
-			int RespawnTime = g_pData->m_aPickups[m_Type].m_Respawntime;
+			int RespawnTime = g_pData->m_aPickups[Type].m_Respawntime;
 			if(RespawnTime >= 0)
 				m_SpawnTick = Server()->Tick() + Server()->TickSpeed() * RespawnTime;
 		}
@@ -145,5 +162,7 @@ void CPickup::Snap(int SnappingClient)
 
 	pP->m_X = (int)m_Pos.x;
 	pP->m_Y = (int)m_Pos.y;
-	pP->m_Type = m_Type;
+	pP->m_Type = GetType();
+	if(pP->m_Type == PICKUP_AMMO && !GameServer()->AeIsAeClient(SnappingClient))
+		pP->m_Type = PICKUP_SHOTGUN;
 }

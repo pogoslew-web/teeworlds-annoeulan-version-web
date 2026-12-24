@@ -84,6 +84,7 @@ option(CLIENT "Compile client" ON)
 option(DOWNLOAD_DEPENDENCIES "Download dependencies (only available on Windows)" ${AUTO_DEPENDENCIES_DEFAULT})
 option(DOWNLOAD_GTEST "Download and compile GTest if not found" ${AUTO_DEPENDENCIES_DEFAULT})
 option(PREFER_BUNDLED_LIBS "Prefer bundled libraries over system libraries" ${AUTO_DEPENDENCIES_DEFAULT})
+option(AE_SELFTEST "Compile the automatic test of the class mode into the server (Linux only)" OFF)
 option(DEV "Don't generate stuff necessary for packaging" OFF)
 
 set(OpenGL_GL_PREFERENCE LEGACY)
@@ -500,6 +501,7 @@ endif()
 ########################################################################
 
 set(EXPECTED_DATA
+  annoeulan.png
   audio/foley_body_impact-01.wv
   audio/foley_body_impact-02.wv
   audio/foley_body_impact-03.wv
@@ -1361,6 +1363,7 @@ set_src(ENGINE_SHARED GLOB src/engine/shared
 )
 set(ENGINE_GENERATED_SHARED src/generated/nethash.cpp src/generated/protocol.cpp src/generated/protocol.h)
 set_src(GAME_SHARED GLOB src/game
+  annoeulan.h
   collision.cpp
   collision.h
   commands.h
@@ -1424,6 +1427,8 @@ if(CLIENT)
     animstate.cpp
     animstate.h
     component.h
+    components/ae_classmenu.cpp
+    components/ae_classmenu.h
     components/binds.cpp
     components/binds.h
     components/broadcast.cpp
@@ -1595,7 +1600,11 @@ set_src(ENGINE_SERVER GLOB src/engine/server
   server.h
 )
 set_src(GAME_SERVER GLOB_RECURSE src/game/server
+  ae_selftest.cpp
   alloc.h
+  annoeulan.cpp
+  entities/ae_deployables.cpp
+  entities/ae_deployables.h
   entities/character.cpp
   entities/character.h
   entities/flag.cpp
@@ -1655,6 +1664,9 @@ add_executable(${TARGET_SERVER}
   $<TARGET_OBJECTS:game-shared>
 )
 target_link_libraries(${TARGET_SERVER} ${LIBS_SERVER})
+if(AE_SELFTEST)
+  target_compile_definitions(${TARGET_SERVER} PRIVATE CONF_AE_SELFTEST)
+endif()
 list(APPEND TARGETS_OWN ${TARGET_SERVER})
 list(APPEND TARGETS_LINK ${TARGET_SERVER})
 

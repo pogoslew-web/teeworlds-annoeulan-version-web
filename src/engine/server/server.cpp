@@ -1422,6 +1422,11 @@ int CServer::Run()
 				}
 			}
 
+#if defined(CONF_AE_SELFTEST)
+			// the automatic test runs faster than real time
+			if(getenv("AE_SELFTEST"))
+				m_GameStartTime -= time_freq()/SERVER_TICK_SPEED*20;
+#endif
 			while(t > TickStartTime(m_CurrentGameTick+1))
 			{
 				m_CurrentGameTick++;

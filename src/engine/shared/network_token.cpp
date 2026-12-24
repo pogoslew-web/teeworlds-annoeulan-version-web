@@ -259,10 +259,9 @@ void CNetTokenCache::AddToken(const NETADDR *pAddr, TOKEN Token, int TokenFLag)
 	bool Found = false;
 	while(pInfo)
 	{
-		NETADDR NullAddr = { 0 };
-		NullAddr.type = 7;	// cover broadcasts
-		NullAddr.port = pAddr->port;
-		if(net_addr_comp(&pInfo->m_Addr, pAddr) == 0 || ((TokenFLag&NET_TOKENFLAG_ALLOWBROADCAST) && net_addr_comp(&pInfo->m_Addr, &NullAddr) == 0))
+		// cover broadcasts, the type depends on the available protocols (IPv6 can be missing)
+		const bool Broadcast = (pInfo->m_Addr.type&NETTYPE_LINK_BROADCAST) && pInfo->m_Addr.port == pAddr->port;
+		if(net_addr_comp(&pInfo->m_Addr, pAddr) == 0 || ((TokenFLag&NET_TOKENFLAG_ALLOWBROADCAST) && Broadcast))
 		{
 			// notify the user that the packet gets delivered
 			if(pInfo->m_pfnCallback)

@@ -72,3 +72,7 @@ googletest-src
 install_manifest.txt
 pack_*/
 rules.ninja
+
+# AnnoeuLan builds
+/build-*/
+/dist/

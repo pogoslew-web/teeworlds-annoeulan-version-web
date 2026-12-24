@@ -211,10 +211,13 @@ void CInfoMessages::RenderKillMsg(const CInfoMsg *pInfoMsg, float x, float y) co
 	x -= 44.0f;
 	if (pInfoMsg->m_Weapon >= 0)
 	{
-		Graphics()->TextureSet(g_pData->m_aImages[IMAGE_GAME].m_Id);
+		// turrets and mines are easier to recognize than the tools which place them
+		const bool Placed = pInfoMsg->m_Weapon == WEAPON_ENGINEER || pInfoMsg->m_Weapon == WEAPON_SUPPORT;
+		CDataSprite Sprite = Placed ? *g_pData->m_Weapons.m_aId[pInfoMsg->m_Weapon].m_pSpriteProj : *m_pClient->AeWeaponSprite(pInfoMsg->m_Weapon);
+		Graphics()->TextureSet(Sprite.m_pSet->m_pImage->m_Id);
 		Graphics()->QuadsBegin();
-		RenderTools()->SelectSprite(g_pData->m_Weapons.m_aId[pInfoMsg->m_Weapon].m_pSpriteBody);
-		RenderTools()->DrawSprite(x, y+28, 96);
+		RenderTools()->SelectSprite(&Sprite);
+		RenderTools()->DrawSprite(x, y+28, Placed ? 76 : 96);
 		Graphics()->QuadsEnd();
 	}
 	x -= 52.0f;

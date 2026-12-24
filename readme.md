@@ -1,3 +1,61 @@
+![Teeworlds AnnoeuLan Edition](datasrc/ui/gui_logo.png)
+
+Teeworlds AnnoeuLan Edition
+===========================
+
+Mod de Teeworlds 0.7.5 (client et serveur) pour les LAN AnnoeuLan : six classes,
+chacune avec son arme, en DM, TDM et CTF. Le jeu classique reste disponible.
+
+| Classe | Arme | Munitions | Retour d'une munition | Effet |
+|---|---|---|---|---|
+| Sniper | Fusil de précision | 5 | 4 s | 8 dégâts, très longue portée |
+| Médecin | Pistolet de soin | 10 | 0,7 s | soigne un coéquipier à distance |
+| Ingénieur | Tourelle déployable | 1 | 10 s | tire toute seule, une à la fois |
+| Soutien | Lance-mine | 3 | 5 s | 3 mines de proximité au maximum |
+| Chimiste | Lanceur toxique | 6 | 1,8 s | flaque qui ralentit et empoisonne |
+| Assaut | Canon de répulsion | 4 | 1,5 s | repousse les ennemis |
+
+Marteau et pistolet sont toujours disponibles. La classe se choisit dans le menu
+(touche `C`) ou dans le chat (`/classe sniper`, `/medecin`...) et change à la
+prochaine réapparition.
+
+Réglages du serveur
+-------------------
+
+| Option | Défaut | Rôle |
+|---|---|---|
+| `sv_ae_classes` | 1 | 1 = classes, 0 = Teeworlds classique |
+| `sv_ae_medic_selfheal` | 0 | le médecin se soigne s'il n'a pas de coéquipier à portée |
+| `sv_ae_destructible` | 1 | tourelles et mines destructibles par les ennemis |
+
+Côté client : `cl_ae_scope` (caméra du sniper, 1 par défaut).
+
+Où est quoi
+-----------
+
+- `src/game/annoeulan.h` : classes, textes et valeurs d'équilibrage ; dégâts et
+  munitions dans `datasrc/content.py`.
+- `src/game/server/annoeulan.cpp`, `src/game/server/entities/ae_deployables.cpp` :
+  règles du jeu, tourelle, mines, flaques.
+- `src/game/client/components/ae_classmenu.cpp` : menu des classes.
+- `scripts/annoeulan_assets.py` : découpe les dessins depuis `other/annoeulan/`.
+- `scripts/annoeulan_test.sh` : tests automatiques du mode classes.
+- `scripts/annoeulan_package.sh` : zip portable Windows.
+
+Construire le zip Windows (sous Linux, avec mingw-w64)
+------------------------------------------------------
+
+Copier `sdl` et `freetype` de
+[teeworlds-libs](https://github.com/teeworlds/teeworlds-libs) dans `other/`, puis :
+
+    cmake -G Ninja -S . -B build-win -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/mingw64.toolchain
+    ninja -C build-win
+    scripts/annoeulan_package.sh build-win dist
+
+Le mod se compile avec CMake ; les anciens fichiers `bam` n'ont pas été adaptés.
+
+---
+
 <a href="https://repology.org/metapackage/teeworlds/versions">
     <img src="https://repology.org/badge/vertical-allrepos/teeworlds.svg" alt="Packaging status" align="right">
 </a>

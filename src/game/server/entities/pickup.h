@@ -17,6 +17,10 @@ public:
 	virtual void TickPaused();
 	virtual void Snap(int SnappingClient);
 
+	// weapons are replaced by ammunition crates in class mode
+	int GetType();
+	bool IsSpawned() const { return m_SpawnTick == -1; }
+
 private:
 	int m_Type;
 	int m_SpawnTick;

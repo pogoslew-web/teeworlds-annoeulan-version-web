@@ -218,6 +218,12 @@ bool CControls::OnMouseMove(float x, float y)
 	return true;
 }
 
+bool CControls::ScopeActive() const
+{
+	const CNetObj_Character *pLocal = m_pClient->m_Snap.m_pLocalCharacter;
+	return m_pClient->Config()->m_ClAeScope && m_pClient->m_Snap.m_AeActive && pLocal && pLocal->m_Weapon == WEAPON_SNIPER && !m_pClient->m_Snap.m_SpecInfo.m_Active;
+}
+
 void CControls::ClampMousePos()
 {
 	if(m_pClient->m_Snap.m_SpecInfo.m_Active && !m_pClient->m_Snap.m_SpecInfo.m_UsePosition)
@@ -228,7 +234,9 @@ void CControls::ClampMousePos()
 	else
 	{
 		float MouseMax;
-		if(Config()->m_ClDynamicCamera)
+		if(ScopeActive())
+			MouseMax = SCOPE_MAXDISTANCE;
+		else if(Config()->m_ClDynamicCamera)
 		{
 			float CameraMaxDistance = 200.0f;
 			float FollowFactor = Config()->m_ClMouseFollowfactor/100.0f;

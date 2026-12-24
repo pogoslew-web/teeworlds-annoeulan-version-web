@@ -19,6 +19,7 @@
 #include <game/client/render.h>
 #include <game/client/ui.h>
 
+#include "ae_classmenu.h"
 #include "menus.h"
 #include "motd.h"
 #include "voting.h"
@@ -190,8 +191,23 @@ void CMenus::RenderGame(CUIRect MainView)
 		if(DoButton_Menu(&s_DisconnectButton, Localize("Disconnect"), 0, &Button))
 			Client()->Disconnect();
 
+		// class button
+		if(m_pClient->m_Snap.m_AeActive)
+		{
+			CUIRect ClassRow = ButtonRow;
+			ClassRow.VSplitLeft(ButtonWidth, &Button, 0);
+			if(!(m_pClient->m_GameInfo.m_GameFlags&GAMEFLAG_TEAMS))
+				Button.x += Spacing;
+			static CButtonContainer s_ClassButton;
+			if(DoButton_Menu(&s_ClassButton, "Classe", 0, &Button))
+			{
+				SetActive(false);
+				m_pClient->m_pAeClassMenu->Open();
+			}
+		}
+
 		// Record button
-		ButtonRow.VSplitRight(50.0f, &ButtonRow, 0);
+		ButtonRow.VSplitRight(m_pClient->m_Snap.m_AeActive ? Spacing : 50.0f, &ButtonRow, 0);
 		ButtonRow.VSplitRight(ButtonWidth, &ButtonRow, &Button);
 		static CButtonContainer s_DemoButton;
 		bool Recording = DemoRecorder()->IsRecording();

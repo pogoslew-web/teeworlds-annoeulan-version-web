@@ -5,6 +5,11 @@
 #include <base/vmath.h>
 #include <game/client/component.h>
 
+// view of the sniper rifle
+#define SCOPE_DEADZONE 200.0f
+#define SCOPE_FOLLOW 0.7f
+#define SCOPE_MAXDISTANCE 850.0f
+
 class CControls : public CComponent
 {
 public:
@@ -28,5 +33,6 @@ public:
 
 	int SnapInput(int *pData);
 	void ClampMousePos();
+	bool ScopeActive() const;
 };
 #endif

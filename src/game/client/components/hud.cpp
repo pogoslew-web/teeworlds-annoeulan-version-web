@@ -7,6 +7,7 @@
 #include <generated/protocol.h>
 #include <generated/client_data.h>
 #include <game/layers.h>
+#include <game/annoeulan.h>
 #include <game/client/gameclient.h>
 #include <game/client/animstate.h>
 #include <game/client/render.h>
@@ -361,6 +362,7 @@ void CHud::RenderWarmupTimer()
 		const char *pText = Localize("Warmup");
 		const bool LargeTimer = IsLargeWarmupTimerShown();
 		const float FontSizeTitle = LargeTimer ? 20.0f : 8.0f;
+		const float SmallY = m_pClient->m_Snap.m_AeActive ? 78.0f : 45.0f; // below the class equipment
 		const float FontSizeMessage = LargeTimer ? 16.0f : 6.0f;
 
 		if(LargeTimer)
@@ -371,7 +373,7 @@ void CHud::RenderWarmupTimer()
 		else
 		{
 			TextRender()->TextColor(1, 1, 0.5f, 1);
-			TextRender()->Text(0, 10, 45, FontSizeTitle, pText, -1.0f);
+			TextRender()->Text(0, 10, SmallY, FontSizeTitle, pText, -1.0f);
 		}
 
 		if(m_pClient->m_Snap.m_pGameData->m_GameStateEndTick == 0)
@@ -409,7 +411,7 @@ void CHud::RenderWarmupTimer()
 		}
 		else
 		{
-			TextRender()->Text(0, 10, 54, FontSizeMessage, aBuf, -1.0f);
+			TextRender()->Text(0, 10, SmallY+(54-45), FontSizeMessage, aBuf, -1.0f);
 			TextRender()->TextColor(1, 1, 1, 1);
 		}
 	}
@@ -507,12 +509,14 @@ void CHud::RenderCursor()
 
 	vec2 Pos = *m_pClient->m_pCamera->GetCenter();
 	RenderTools()->MapScreenToGroup(Pos.x, Pos.y, Layers()->GameGroup(), m_pClient->m_pCamera->GetZoom());
-	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_GAME].m_Id);
+	const int Weapon = m_pClient->m_Snap.m_pLocalCharacter->m_Weapon%NUM_WEAPONS;
+	CDataSprite Sprite = *g_pData->m_Weapons.m_aId[Weapon].m_pSpriteCursor;
+	Graphics()->TextureSet(Sprite.m_pSet->m_pImage->m_Id);
 	Graphics()->QuadsBegin();
 
 	// render cursor
-	RenderTools()->SelectSprite(g_pData->m_Weapons.m_aId[m_pClient->m_Snap.m_pLocalCharacter->m_Weapon%NUM_WEAPONS].m_pSpriteCursor);
-	float CursorSize = 64;
+	RenderTools()->SelectSprite(&Sprite);
+	float CursorSize = Weapon == WEAPON_SNIPER ? 130 : 64;
 	RenderTools()->DrawSprite(m_pClient->m_pControls->m_TargetPos.x, m_pClient->m_pControls->m_TargetPos.y, CursorSize);
 	Graphics()->QuadsEnd();
 }
@@ -611,7 +615,15 @@ void CHud::RenderHealthAndAmmo(const CNetObj_Character *pCharacter)
 	}
 	else
 	{
-		RenderTools()->SelectSprite(g_pData->m_Weapons.m_aId[pCharacter->m_Weapon%NUM_WEAPONS].m_pSpriteProj);
+		CDataSprite Sprite = *g_pData->m_Weapons.m_aId[pCharacter->m_Weapon%NUM_WEAPONS].m_pSpriteProj;
+		if(AeIsClassWeapon(pCharacter->m_Weapon))
+		{
+			// class weapons have their own image
+			Graphics()->QuadsEnd();
+			Graphics()->TextureSet(Sprite.m_pSet->m_pImage->m_Id);
+			Graphics()->QuadsBegin();
+		}
+		RenderTools()->SelectSprite(&Sprite);
 		if(pCharacter->m_Weapon == WEAPON_GRENADE)
 		{
 			for(i = 0; i < min(pCharacter->m_AmmoCount, 10); i++)
@@ -623,6 +635,12 @@ void CHud::RenderHealthAndAmmo(const CNetObj_Character *pCharacter)
 				Array[i] = IGraphics::CQuadItem(x+i*12, y+24, 12, 12);
 		}
 		Graphics()->QuadsDrawTL(Array, i);
+		if(AeIsClassWeapon(pCharacter->m_Weapon))
+		{
+			Graphics()->QuadsEnd();
+			Graphics()->TextureSet(g_pData->m_aImages[IMAGE_GAME].m_Id);
+			Graphics()->QuadsBegin();
+		}
 	}
 
 	int h = 0;
@@ -653,6 +671,83 @@ void CHud::RenderHealthAndAmmo(const CNetObj_Character *pCharacter)
 	Graphics()->QuadsDrawTL(Array, i);
 	Graphics()->QuadsEnd();
 	Graphics()->WrapNormal();
+}
+
+// class mode: hammer, pistol and class weapon with recharge state
+void CHud::RenderAeEquipment(const CNetObj_Character *pCharacter, int ClientID)
+{
+	const int Class = m_pClient->AeClass(ClientID);
+	if(!pCharacter || Class < 0)
+		return;
+
+	const CNetObj_AePlayer *pInfo = m_pClient->m_Snap.m_apAePlayers[ClientID];
+	const float y = 45.0f, h = 18.0f;
+	const float aX[3] = {5.0f, 26.0f, 47.0f}, aW[3] = {19.0f, 19.0f, 24.0f};
+	const int aWeapon[3] = {WEAPON_HAMMER, WEAPON_GUN, AeClassWeapon(Class)};
+	const int aSprite[3] = {SPRITE_AE_HAMMER, SPRITE_AE_GUN, SPRITE_AE_TILE_SNIPER+Class};
+
+	for(int i = 0; i < 3; i++)
+	{
+		const bool Selected = pCharacter->m_Weapon == aWeapon[i];
+		CUIRect Slot = {aX[i], y, aW[i], h};
+		if(Selected)
+		{
+			CUIRect Frame = {Slot.x-1.0f, Slot.y-1.0f, Slot.w+2.0f, Slot.h+2.0f};
+			RenderTools()->DrawUIRect(&Frame, vec4(1.0f, 1.0f, 1.0f, 0.9f), CUI::CORNER_ALL, 3.5f);
+		}
+		RenderTools()->DrawUIRect(&Slot, Selected ? vec4(0.35f, 0.38f, 0.45f, 1.0f) : vec4(0.0f, 0.0f, 0.0f, 0.4f), CUI::CORNER_ALL, 3.0f);
+
+		Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
+		Graphics()->QuadsBegin();
+		const float a = Selected ? 1.0f : 0.75f;
+		Graphics()->SetColor(a, a, a, a);
+		RenderTools()->SelectSprite(aSprite[i]);
+		if(i == 2)
+		{
+			IGraphics::CQuadItem Quad(Slot.x, Slot.y, Slot.w, Slot.h);
+			Graphics()->QuadsDrawTL(&Quad, 1);
+		}
+		else
+			RenderTools()->DrawSprite(Slot.x+Slot.w/2, Slot.y+Slot.h/2, 18.0f);
+		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+		Graphics()->QuadsEnd();
+	}
+
+	// recharge
+	const float Percent = (pInfo->m_Status&((1<<AE_STATUS_DEPLOYED_SHIFT)-1))/100.0f;
+	const float *pColor = gs_aAeClasses[Class].m_aColor;
+	CUIRect Bar = {aX[2], y+h+2.0f, aW[2], 2.0f};
+	RenderTools()->DrawUIRect(&Bar, vec4(0.0f, 0.0f, 0.0f, 0.5f), 0, 0.0f);
+	Bar.w *= clamp(Percent, 0.0f, 1.0f);
+	RenderTools()->DrawUIRect(&Bar, vec4(pColor[0], pColor[1], pColor[2], 1.0f), 0, 0.0f);
+
+	// class name and state of the deployed objects
+	const int Deployed = pInfo->m_Status>>AE_STATUS_DEPLOYED_SHIFT;
+	char aBuf[64];
+	TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.8f);
+	TextRender()->TextColor(pColor[0], pColor[1], pColor[2], 1.0f);
+	TextRender()->Text(0, aX[2]+aW[2]+4.0f, y-1.0f, 7.0f, gs_aAeClasses[Class].m_pName, -1.0f);
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+	aBuf[0] = 0;
+	if(Class == AE_CLASS_ENGINEER && Deployed)
+		str_format(aBuf, sizeof(aBuf), "Tourelle %d/%d", Deployed, (int)AE_TURRET_HEALTH);
+	else if(Class == AE_CLASS_SUPPORT)
+		str_format(aBuf, sizeof(aBuf), "Mines posées %d/%d", Deployed, (int)AE_MINE_MAX);
+	if(aBuf[0])
+		TextRender()->Text(0, aX[2]+aW[2]+4.0f, y+8.0f, 5.5f, aBuf, -1.0f);
+
+	if(pInfo->m_Flags&AEPLAYERFLAG_POISONED)
+	{
+		TextRender()->TextColor(0.55f, 0.95f, 0.25f, 1.0f);
+		TextRender()->Text(0, 5.0f, y+h+5.0f, 6.0f, "Empoisonné : ralenti", -1.0f);
+		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+	}
+	else if(pInfo->m_NextClass != Class)
+	{
+		str_format(aBuf, sizeof(aBuf), "Prochaine vie : %s", gs_aAeClasses[pInfo->m_NextClass].m_pName);
+		TextRender()->Text(0, 5.0f, y+h+5.0f, 6.0f, aBuf, -1.0f);
+	}
+	TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
 }
 
 void CHud::RenderSpectatorHud()
@@ -825,6 +920,7 @@ void CHud::OnRender()
 		if(m_pClient->m_Snap.m_pLocalCharacter && !(m_pClient->m_Snap.m_pGameData->m_GameStateFlags&(GAMESTATEFLAG_ROUNDOVER|GAMESTATEFLAG_GAMEOVER)))
 		{
 			RenderHealthAndAmmo(m_pClient->m_Snap.m_pLocalCharacter);
+			RenderAeEquipment(m_pClient->m_Snap.m_pLocalCharacter, m_pClient->m_LocalClientID);
 			if(Race)
 			{
 				RenderRaceTime(m_pClient->m_Snap.m_paPlayerInfosRace[m_pClient->m_LocalClientID]);
@@ -836,6 +932,7 @@ void CHud::OnRender()
 			if(m_pClient->m_Snap.m_SpecInfo.m_SpectatorID != -1)
 			{
 				RenderHealthAndAmmo(&m_pClient->m_Snap.m_aCharacters[m_pClient->m_Snap.m_SpecInfo.m_SpectatorID].m_Cur);
+				RenderAeEquipment(&m_pClient->m_Snap.m_aCharacters[m_pClient->m_Snap.m_SpecInfo.m_SpectatorID].m_Cur, m_pClient->m_Snap.m_SpecInfo.m_SpectatorID);
 				if(Race)
 				{
 					RenderRaceTime(m_pClient->m_Snap.m_paPlayerInfosRace[m_pClient->m_Snap.m_SpecInfo.m_SpectatorID]);

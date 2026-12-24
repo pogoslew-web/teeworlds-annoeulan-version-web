@@ -163,6 +163,7 @@ public:
 	int m_Angle;
 
 	bool m_Death;
+	bool m_Slow; // slowed down by poison (class mode)
 
 	CNetObj_PlayerInput m_Input;
 

@@ -19,6 +19,7 @@
 
 #include "menus.h"
 #include "stats.h"
+#include "ae_classmenu.h"
 #include "scoreboard.h"
 #include "stats.h"
 
@@ -564,6 +565,20 @@ float CScoreboard::RenderScoreboard(float x, float y, float w, int Team, const c
 				RenderTools()->RenderTee(CAnimState::GetIdle(), &TeeInfo, EMOTE_NORMAL, vec2(1.0f, 0.0f), vec2(TeeOffset+TeeLength/2, y+LineHeight/2+Spacing));
 			}
 
+			// class
+			const int AeClass = m_pClient->AeClass(pInfo->m_ClientID);
+			if(AeClass >= 0)
+			{
+				const float BadgeSize = 9.0f*TeeSizeMod;
+				Graphics()->BlendNormal();
+				Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
+				Graphics()->QuadsBegin();
+				RenderTools()->SelectSprite(SPRITE_AE_BADGE_SNIPER+AeClass);
+				IGraphics::CQuadItem Badge(TeeOffset+TeeLength-BadgeSize-1.0f, y+LineHeight-BadgeSize, BadgeSize, BadgeSize);
+				Graphics()->QuadsDrawTL(&Badge, 1);
+				Graphics()->QuadsEnd();
+			}
+
 			// TODO: make an eye icon or something
 			if(RenderDead && pInfo->m_pPlayerInfo->m_PlayerFlags&PLAYERFLAG_WATCHING)
 				TextRender()->TextColor(1.0f, 1.0f, 0.0f, ColorAlpha);
@@ -681,6 +696,10 @@ void CScoreboard::RenderRecordingNotification(float x)
 
 void CScoreboard::OnRender()
 {
+	// don't cover the class selection
+	if(m_pClient->m_pAeClassMenu->IsActive() && !m_Active)
+		return;
+
 	// don't render scoreboard if menu or statboard is open
 	if(m_pClient->m_pMenus->IsActive() || m_pClient->m_pStats->IsActive())
 		return;

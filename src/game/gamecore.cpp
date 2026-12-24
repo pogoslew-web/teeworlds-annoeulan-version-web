@@ -1,5 +1,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
+#include "annoeulan.h"
 #include "gamecore.h"
 
 const char *CTuningParams::m_apNames[] =
@@ -75,6 +76,7 @@ void CCharacterCore::Reset()
 	m_Jumped = 0;
 	m_TriggeredEvents = 0;
 	m_Death = false;
+	m_Slow = false;
 }
 
 void CCharacterCore::Tick(bool UseInput)
@@ -93,6 +95,8 @@ void CCharacterCore::Tick(bool UseInput)
 	m_Vel.y += m_pWorld->m_Tuning.m_Gravity;
 
 	float MaxSpeed = Grounded ? m_pWorld->m_Tuning.m_GroundControlSpeed : m_pWorld->m_Tuning.m_AirControlSpeed;
+	if(m_Slow)
+		MaxSpeed *= AE_SLOW_FACTOR;
 	float Accel = Grounded ? m_pWorld->m_Tuning.m_GroundControlAccel : m_pWorld->m_Tuning.m_AirControlAccel;
 	float Friction = Grounded ? m_pWorld->m_Tuning.m_GroundFriction : m_pWorld->m_Tuning.m_AirFriction;
 

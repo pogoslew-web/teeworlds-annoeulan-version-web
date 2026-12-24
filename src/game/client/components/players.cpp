@@ -272,13 +272,16 @@ void CPlayers::RenderPlayer(
 
 	// draw gun
 	{
-		Graphics()->TextureSet(g_pData->m_aImages[IMAGE_GAME].m_Id);
+		int iw = clamp(Player.m_Weapon, 0, NUM_WEAPONS-1);
+		const CDataSprite *pBody = m_pClient->AeWeaponSprite(iw);
+		const bool Upright = iw == WEAPON_ENGINEER; // the remote control isn't pointed at anything
+		Graphics()->TextureSet(pBody->m_pSet->m_pImage->m_Id);
 		Graphics()->QuadsBegin();
-		Graphics()->QuadsSetRotation(State.GetAttach()->m_Angle*pi*2+Angle);
+		Graphics()->QuadsSetRotation(Upright ? 0 : State.GetAttach()->m_Angle*pi*2+Angle);
 
 		// normal weapons
-		int iw = clamp(Player.m_Weapon, 0, NUM_WEAPONS-1);
-		RenderTools()->SelectSprite(g_pData->m_Weapons.m_aId[iw].m_pSpriteBody, Direction.x < 0 ? SPRITE_FLAG_FLIP_Y : 0);
+		CDataSprite Body = *pBody;
+		RenderTools()->SelectSprite(&Body, Direction.x < 0 ? (Upright ? SPRITE_FLAG_FLIP_X : SPRITE_FLAG_FLIP_Y) : 0);
 
 		vec2 Dir = Direction;
 		float Recoil = 0.0f;
@@ -403,6 +406,11 @@ void CPlayers::RenderPlayer(
 				if (Alpha > 0.0f && g_pData->m_Weapons.m_aId[iw].m_aSpriteMuzzles[IteX])
 				{
 					float OffsetY = -g_pData->m_Weapons.m_aId[iw].m_Muzzleoffsety;
+					// the muzzle flash is always in the original image
+					Graphics()->QuadsEnd();
+					Graphics()->TextureSet(g_pData->m_aImages[IMAGE_GAME].m_Id);
+					Graphics()->QuadsBegin();
+					Graphics()->QuadsSetRotation(State.GetAttach()->m_Angle*pi*2+Angle);
 					RenderTools()->SelectSprite(g_pData->m_Weapons.m_aId[iw].m_aSpriteMuzzles[IteX], Direction.x < 0 ? SPRITE_FLAG_FLIP_Y : 0);
 					if(Direction.x < 0)
 						OffsetY = -OffsetY;
@@ -421,6 +429,12 @@ void CPlayers::RenderPlayer(
 			case WEAPON_GUN: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -3*pi/4, vec2(-15, 4)); break;
 			case WEAPON_SHOTGUN: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-5, 4)); break;
 			case WEAPON_GRENADE: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-4, 7)); break;
+			case WEAPON_SNIPER: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-24, 9)); break;
+			case WEAPON_MEDIC: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -3*pi/4, vec2(-26, 9)); break;
+			case WEAPON_ENGINEER: RenderTools()->RenderTeeHand(&RenderInfo, p, vec2(Direction.x < 0 ? -1 : 1, 0), -pi/2, vec2(-12, 8)); break;
+			case WEAPON_SUPPORT: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-12, 14)); break;
+			case WEAPON_CHEMIST: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-14, 15)); break;
+			case WEAPON_ASSAULT: RenderTools()->RenderTeeHand(&RenderInfo, p, Direction, -pi/2, vec2(-14, 14)); break;
 		}
 
 	}

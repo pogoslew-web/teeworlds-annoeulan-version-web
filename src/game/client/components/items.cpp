@@ -5,6 +5,7 @@
 #include <generated/protocol.h>
 #include <generated/client_data.h>
 
+#include <game/annoeulan.h>
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
 #include <game/client/render.h>
@@ -20,7 +21,7 @@ void CItems::RenderProjectile(const CNetObj_Projectile *pCurrent, int ItemID)
 	// get positions
 	float Curvature = 0;
 	float Speed = 0;
-	if(pCurrent->m_Type == WEAPON_GRENADE)
+	if(pCurrent->m_Type == WEAPON_GRENADE || pCurrent->m_Type == WEAPON_CHEMIST)
 	{
 		Curvature = m_pClient->m_Tuning.m_GrenadeCurvature;
 		Speed = m_pClient->m_Tuning.m_GrenadeSpeed;
@@ -49,11 +50,26 @@ void CItems::RenderProjectile(const CNetObj_Projectile *pCurrent, int ItemID)
 	vec2 PrevPos = CalcPos(StartPos, StartVel, Curvature, Speed, Ct-0.001f);
 
 
+	vec2 Vel = Pos-PrevPos;
+
+	if(pCurrent->m_Type == WEAPON_CHEMIST)
+	{
+		// toxic blob
+		m_pClient->m_pEffects->AeToxicDrop(Pos, Vel*200.0f, 1.0f);
+		Graphics()->BlendNormal();
+		Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
+		Graphics()->QuadsBegin();
+		RenderTools()->SelectSprite(SPRITE_AE_TOXIC);
+		Graphics()->QuadsSetRotation(length(Vel) > 0.00001f ? angle(Vel) : 0);
+		RenderTools()->DrawSprite(Pos.x, Pos.y, 44.0f);
+		Graphics()->QuadsEnd();
+		return;
+	}
+
 	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_GAME].m_Id);
 	Graphics()->QuadsBegin();
 
 	RenderTools()->SelectSprite(g_pData->m_Weapons.m_aId[clamp(pCurrent->m_Type, 0, NUM_WEAPONS-1)].m_pSpriteProj);
-	vec2 Vel = Pos-PrevPos;
 	//vec2 pos = mix(vec2(prev->x, prev->y), vec2(current->x, current->y), Client()->IntraGameTick());
 
 
@@ -98,7 +114,7 @@ void CItems::RenderProjectile(const CNetObj_Projectile *pCurrent, int ItemID)
 
 void CItems::RenderPickup(const CNetObj_Pickup *pPrev, const CNetObj_Pickup *pCurrent)
 {
-	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_GAME].m_Id);
+	Graphics()->TextureSet(g_pData->m_aImages[pCurrent->m_Type == PICKUP_AMMO ? IMAGE_ANNOEULAN : IMAGE_GAME].m_Id);
 	Graphics()->QuadsBegin();
 	vec2 Pos = mix(vec2(pPrev->m_X, pPrev->m_Y), vec2(pCurrent->m_X, pCurrent->m_Y), Client()->IntraGameTick());
 	float Angle = 0.0f;
@@ -111,7 +127,8 @@ void CItems::RenderPickup(const CNetObj_Pickup *pPrev, const CNetObj_Pickup *pCu
 		SPRITE_PICKUP_LASER,
 		SPRITE_PICKUP_NINJA,
 		SPRITE_PICKUP_GUN,
-		SPRITE_PICKUP_HAMMER
+		SPRITE_PICKUP_HAMMER,
+		SPRITE_AE_CRATE
 		};
 	RenderTools()->SelectSprite(c[pCurrent->m_Type]);
 
@@ -270,6 +287,235 @@ void CItems::RenderLaser(const struct CNetObj_Laser *pCurrent)
 	Graphics()->BlendNormal();
 }
 
+static float AeSeconds(IClient *pClient, int StartTick)
+{
+	return (pClient->GameTick()-StartTick+pClient->IntraGameTick())/(float)SERVER_TICK_SPEED;
+}
+
+void CItems::RenderAeTurret(const CNetObj_AeTurret *pPrev, const CNetObj_AeTurret *pCurrent)
+{
+	const float Unit = 13.0f;
+	vec2 Pos = mix(vec2(pPrev->m_X, pPrev->m_Y), vec2(pCurrent->m_X, pCurrent->m_Y), Client()->IntraGameTick());
+	const float Ground = Pos.y+15.0f;
+
+	vec2 Dir = direction(pCurrent->m_Angle/256.0f);
+	const bool Left = Dir.x < 0;
+	float Recoil = 0.0f;
+	float a = AeSeconds(Client(), pCurrent->m_AttackTick)/0.12f;
+	if(a >= 0 && a < 1)
+		Recoil = sinf(a*pi)*4.0f;
+
+	Graphics()->BlendNormal();
+	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
+	Graphics()->QuadsBegin();
+	RenderTools()->SelectSprite(SPRITE_AE_TURRET_LEGS);
+	IGraphics::CQuadItem Legs(Pos.x, Ground-10.0f, 5*Unit, 3*Unit);
+	Graphics()->QuadsDraw(&Legs, 1);
+
+	RenderTools()->SelectSprite(SPRITE_AE_TURRET_HEAD, Left ? SPRITE_FLAG_FLIP_Y : 0);
+	Graphics()->QuadsSetRotation(angle(Dir));
+	IGraphics::CQuadItem Head(Pos.x-Dir.x*Recoil, Ground-35.0f-Dir.y*Recoil, 5*Unit, 4*Unit);
+	Graphics()->QuadsDraw(&Head, 1);
+	Graphics()->QuadsSetRotation(0);
+	Graphics()->QuadsEnd();
+
+	if(a >= 0 && a < 1)
+	{
+		// muzzle flash
+		Graphics()->TextureSet(g_pData->m_aImages[IMAGE_PARTICLES].m_Id);
+		Graphics()->QuadsBegin();
+		RenderTools()->SelectSprite(SPRITE_PART_SPLAT01+pCurrent->m_AttackTick%3);
+		Graphics()->QuadsSetRotation(pCurrent->m_AttackTick);
+		Graphics()->SetColor(1.0f, 0.75f, 0.2f, 1.0f-a);
+		IGraphics::CQuadItem Flash(Pos.x+Dir.x*38.0f, Ground-35.0f+Dir.y*38.0f, 26, 26);
+		Graphics()->QuadsDraw(&Flash, 1);
+		Graphics()->QuadsEnd();
+	}
+
+	// health, coloured from the point of view of the local player
+	const int Local = m_pClient->m_LocalClientID;
+	const bool Friendly = pCurrent->m_Owner == Local || (Local >= 0 && m_pClient->m_GameInfo.m_GameFlags&GAMEFLAG_TEAMS &&
+		m_pClient->m_aClients[pCurrent->m_Owner].m_Team == m_pClient->m_aClients[Local].m_Team);
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor(0.0f, 0.0f, 0.0f, 0.6f);
+	IGraphics::CQuadItem Back(Pos.x-21.0f, Ground-71.0f, 42.0f, 7.0f);
+	Graphics()->QuadsDrawTL(&Back, 1);
+	if(Friendly)
+		Graphics()->SetColor(0.35f, 0.9f, 0.4f, 1.0f);
+	else
+		Graphics()->SetColor(0.95f, 0.25f, 0.25f, 1.0f);
+	IGraphics::CQuadItem Bar(Pos.x-20.0f, Ground-70.0f, 40.0f*clamp(pCurrent->m_Health/(float)AE_TURRET_HEALTH, 0.0f, 1.0f), 5.0f);
+	Graphics()->QuadsDrawTL(&Bar, 1);
+	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+	Graphics()->QuadsEnd();
+}
+
+void CItems::RenderAeMine(const CNetObj_AeMine *pPrev, const CNetObj_AeMine *pCurrent, int ItemID)
+{
+	vec2 Pos = mix(vec2(pPrev->m_X, pPrev->m_Y), vec2(pCurrent->m_X, pCurrent->m_Y), Client()->IntraGameTick());
+
+	// the feet of the mine stand on the surface
+	static const float s_aAngle[4] = {0.0f, pi, pi/2, -pi/2};
+	const float Angle = s_aAngle[pCurrent->m_Side];
+	const vec2 Up(sinf(Angle), -cosf(Angle));
+	const vec2 Center = Pos+Up*14.0f;
+
+	Graphics()->BlendNormal();
+	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
+	Graphics()->QuadsBegin();
+	Graphics()->QuadsSetRotation(Angle);
+	RenderTools()->SelectSprite(SPRITE_AE_MINE);
+	IGraphics::CQuadItem Mine(Center.x, Center.y, 36, 36);
+	Graphics()->QuadsDraw(&Mine, 1);
+	Graphics()->QuadsSetRotation(0);
+	Graphics()->QuadsEnd();
+
+	// armed mines blink
+	if(pCurrent->m_Armed)
+	{
+		float Glow = 0.5f+0.5f*sinf(Client()->LocalTime()*9.0f+ItemID);
+		Graphics()->TextureSet(g_pData->m_aImages[IMAGE_PARTICLES].m_Id);
+		Graphics()->BlendAdditive();
+		Graphics()->QuadsBegin();
+		RenderTools()->SelectSprite(SPRITE_PART_BALL);
+		Graphics()->SetColor(1.0f*Glow, 0.15f*Glow, 0.1f*Glow, Glow);
+		IGraphics::CQuadItem Light(Center.x+Up.x*11.0f, Center.y+Up.y*11.0f, 26, 26);
+		Graphics()->QuadsDraw(&Light, 1);
+		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+		Graphics()->QuadsEnd();
+		Graphics()->BlendNormal();
+	}
+}
+
+void CItems::RenderAeCloud(const CNetObj_AeCloud *pCurrent, int ItemID)
+{
+	const float Age = AeSeconds(Client(), pCurrent->m_StartTick);
+	const float Left = -AeSeconds(Client(), pCurrent->m_EndTick);
+	const float Grow = clamp(Age/0.2f, 0.1f, 1.0f);
+	const float Alpha = clamp(Left/0.6f, 0.0f, 1.0f);
+	const vec2 Pos(pCurrent->m_X, pCurrent->m_Y);
+
+	Graphics()->BlendNormal();
+	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor(Alpha, Alpha, Alpha, Alpha);
+	RenderTools()->SelectSprite(SPRITE_AE_PUDDLE);
+	const float Height = (44.0f+2.0f*sinf(Client()->LocalTime()*4.0f+ItemID))*Grow;
+	IGraphics::CQuadItem Puddle(Pos.x, Pos.y+8.0f-Height/2, (AE_TOXIC_RADIUS+8)*2*Grow, Height);
+	Graphics()->QuadsDraw(&Puddle, 1);
+	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+	Graphics()->QuadsEnd();
+
+	m_pClient->m_pEffects->AeToxicDrop(Pos+vec2((frandom()-0.5f)*2*AE_TOXIC_RADIUS, -4.0f), vec2(0, -60.0f), 0.3f*Alpha);
+}
+
+void CItems::RenderAeEffect(const CNetObj_AeEffect *pCurrent)
+{
+	const float Time = AeSeconds(Client(), pCurrent->m_StartTick);
+	const vec2 Pos(pCurrent->m_X, pCurrent->m_Y);
+	const vec2 From(pCurrent->m_FromX, pCurrent->m_FromY);
+	const float Length = distance(Pos, From);
+	const vec2 Dir = Length > 0.1f ? (Pos-From)/Length : vec2(1, 0);
+	const vec2 Side(Dir.y, -Dir.x);
+	if(Time < 0)
+		return;
+
+	Graphics()->BlendNormal();
+	if(pCurrent->m_Type == AEEFFECT_SNIPER)
+	{
+		const float a = 1.0f-clamp(Time/0.35f, 0.0f, 1.0f);
+		const vec3 aColors[2] = {vec3(0.95f, 0.2f, 0.2f), vec3(1.0f, 0.95f, 0.85f)};
+		const float aWidth[2] = {5.0f, 2.0f};
+		Graphics()->TextureClear();
+		Graphics()->QuadsBegin();
+		for(int i = 0; i < 2; i++)
+		{
+			vec2 Out = Side*(aWidth[i]*a);
+			Graphics()->SetColor(aColors[i].r*a, aColors[i].g*a, aColors[i].b*a, a);
+			IGraphics::CFreeformItem Freeform(
+				From.x-Out.x*0.4f, From.y-Out.y*0.4f, From.x+Out.x*0.4f, From.y+Out.y*0.4f,
+				Pos.x-Out.x, Pos.y-Out.y, Pos.x+Out.x, Pos.y+Out.y);
+			Graphics()->QuadsDrawFreeform(&Freeform, 1);
+		}
+		Graphics()->QuadsEnd();
+
+		Graphics()->TextureSet(g_pData->m_aImages[IMAGE_PARTICLES].m_Id);
+		Graphics()->QuadsBegin();
+		RenderTools()->SelectSprite(SPRITE_PART_SPLAT01+pCurrent->m_StartTick%3);
+		Graphics()->QuadsSetRotation(pCurrent->m_StartTick);
+		Graphics()->SetColor(a, a*0.7f, a*0.4f, a);
+		IGraphics::CQuadItem Impact(Pos.x, Pos.y, 40*a, 40*a);
+		Graphics()->QuadsDraw(&Impact, 1);
+		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+		Graphics()->QuadsEnd();
+	}
+	else if(pCurrent->m_Type == AEEFFECT_HEAL)
+	{
+		const float a = 1.0f-clamp(Time/0.3f, 0.0f, 1.0f);
+		// waving ray
+		Graphics()->TextureClear();
+		Graphics()->QuadsBegin();
+		const int Segments = clamp((int)(Length/14.0f), 1, 40);
+		for(int k = 0; k < 2; k++)
+		{
+			const float Width = k == 0 ? 5.0f : 2.0f;
+			if(k == 0)
+				Graphics()->SetColor(0.24f*a, 0.84f*a, 0.59f*a, a);
+			else
+				Graphics()->SetColor(0.94f*a, a, 0.97f*a, a);
+			for(int i = 0; i < Segments; i++)
+			{
+				float t0 = i/(float)Segments, t1 = (i+1)/(float)Segments;
+				vec2 p0 = mix(From, Pos, t0)+Side*(sinf(t0*Length*0.06f-Client()->LocalTime()*18.0f)*5.0f*sinf(t0*pi));
+				vec2 p1 = mix(From, Pos, t1)+Side*(sinf(t1*Length*0.06f-Client()->LocalTime()*18.0f)*5.0f*sinf(t1*pi));
+				vec2 Out = Side*Width;
+				IGraphics::CFreeformItem Freeform(p0.x-Out.x, p0.y-Out.y, p0.x+Out.x, p0.y+Out.y, p1.x-Out.x, p1.y-Out.y, p1.x+Out.x, p1.y+Out.y);
+				Graphics()->QuadsDrawFreeform(&Freeform, 1);
+			}
+		}
+		Graphics()->QuadsEnd();
+
+		// crosses rise at the end of the ray
+		Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
+		Graphics()->QuadsBegin();
+		RenderTools()->SelectSprite(SPRITE_AE_CROSS);
+		Graphics()->SetColor(a, a, a, a);
+		for(int i = 0; i < 3; i++)
+		{
+			float Size = 22.0f-i*4.0f;
+			IGraphics::CQuadItem Cross(Pos.x+(i-1)*20.0f, Pos.y-24.0f-(1.0f-a)*(24.0f+i*8.0f)-(i == 1 ? 10.0f : 0.0f), Size, Size);
+			Graphics()->QuadsDraw(&Cross, 1);
+		}
+		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+		Graphics()->QuadsEnd();
+	}
+	else
+	{
+		// shock wave: three arcs run through the cone
+		Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
+		Graphics()->QuadsBegin();
+		RenderTools()->SelectSprite(SPRITE_AE_WAVE);
+		Graphics()->QuadsSetRotation(angle(Dir));
+		for(int i = 0; i < 3; i++)
+		{
+			float t = (Time-i*0.05f)/0.28f;
+			if(t < 0 || t > 1)
+				continue;
+			float a = 1.0f-t*t;
+			float Reach = 40.0f+(Length-40.0f)*t;
+			float Size = 40.0f+Reach*1.1f;
+			vec2 p = From+Dir*(Reach-Size*0.2f);
+			Graphics()->SetColor(a, a, a, a);
+			IGraphics::CQuadItem Wave(p.x, p.y, Size/2, Size);
+			Graphics()->QuadsDraw(&Wave, 1);
+		}
+		Graphics()->QuadsSetRotation(0);
+		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+		Graphics()->QuadsEnd();
+	}
+}
+
 void CItems::OnRender()
 {
 	if(Client()->State() < IClient::STATE_ONLINE)
@@ -295,7 +541,30 @@ void CItems::OnRender()
 		{
 			RenderLaser((const CNetObj_Laser *)pData);
 		}
+		else if(Item.m_Type == NETOBJTYPE_AETURRET)
+		{
+			const void *pPrev = Client()->SnapFindItem(IClient::SNAP_PREV, Item.m_Type, Item.m_ID);
+			RenderAeTurret((const CNetObj_AeTurret *)(pPrev ? pPrev : pData), (const CNetObj_AeTurret *)pData);
+		}
+		else if(Item.m_Type == NETOBJTYPE_AEMINE)
+		{
+			const void *pPrev = Client()->SnapFindItem(IClient::SNAP_PREV, Item.m_Type, Item.m_ID);
+			RenderAeMine((const CNetObj_AeMine *)(pPrev ? pPrev : pData), (const CNetObj_AeMine *)pData, Item.m_ID);
+		}
+		else if(Item.m_Type == NETOBJTYPE_AECLOUD)
+		{
+			RenderAeCloud((const CNetObj_AeCloud *)pData, Item.m_ID);
+		}
+		else if(Item.m_Type == NETOBJTYPE_AEEFFECT)
+		{
+			RenderAeEffect((const CNetObj_AeEffect *)pData);
+		}
 	}
+
+	// poisoned players drip
+	for(int i = 0; i < MAX_CLIENTS; i++)
+		if(m_pClient->AeIsPoisoned(i) && m_pClient->m_Snap.m_aCharacters[i].m_Active)
+			m_pClient->m_pEffects->AeToxicDrop(m_pClient->m_Snap.m_aCharacters[i].m_Position+vec2((frandom()-0.5f)*40.0f, (frandom()-0.5f)*40.0f), vec2(0, -30.0f), 0.35f);
 
 	// render flag
 	for(int i = 0; i < Num; i++)

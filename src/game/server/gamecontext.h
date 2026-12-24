@@ -99,6 +99,26 @@ public:
 
 	int m_LockTeams;
 
+	// class mode, see annoeulan.cpp
+	bool m_AeActive;
+	bool AeActive() const { return m_AeActive; }
+	void AeUpdateMode(bool Restart);
+	bool AeIsAeClient(int ClientID); // false for clients that only know the original game
+	int AeWeaponFor(int ClientID, int Weapon);
+	float AeViewScale(int ClientID);
+	bool AeIsEnemy(int Owner, int OwnerTeam, int ClientID);
+	void AeSetClass(int ClientID, int Class);
+	void AeSendTo(int ClientID, const char *pText);
+	void AeRemoveDeployables(int ClientID);
+	void AeLoseOwner(int ClientID);
+	int AeNumMines(int ClientID);
+	class CAeTurret *AeFindTurret(int ClientID);
+	class CAeDeployable *AeIntersectDeployable(vec2 Pos0, vec2 Pos1, float Radius, int From, int FromTeam, vec2 *pHitPos);
+	bool AeDamageDeployables(vec2 Pos, float Radius, int Damage, int From, int FromTeam);
+	void AeToxicSplash(vec2 Pos, int Owner, int OwnerTeam, int Damage);
+	static void ComAeClass(IConsole::IResult *pResult, void *pContext);
+	static void ComAeClassShort(IConsole::IResult *pResult, void *pContext);
+
 	// voting
 	void StartVote(const char *pDesc, const char *pCommand, const char *pReason);
 	void EndVote(int Type, bool Force);

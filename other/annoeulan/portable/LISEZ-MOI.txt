@@ -1,0 +1,47 @@
+TEEWORLDS ANNOEULAN EDITION
+===========================
+Mod de Teeworlds 0.7.5 pour les LAN. Rien à installer (Windows 10 et 11, 64 bits).
+
+JOUER
+  1. Décompresse tout le dossier (ne lance pas le jeu depuis le zip).
+  2. Un seul PC ouvre un serveur en double-cliquant sur l'un de ces fichiers :
+       serveur_dm.bat          Deathmatch avec les classes
+       serveur_tdm.bat         Team Deathmatch avec les classes
+       serveur_ctf.bat         Capture The Flag avec les classes
+       serveur_classique.bat   Teeworlds classique, sans classes
+     Si Windows demande une autorisation réseau, accepte pour le réseau privé.
+  3. Tout le monde lance teeworlds.exe, puis Jouer, onglet Local, et ouvre
+     "Tout le monde" pour voir le serveur. S'il n'apparaît pas, tape l'adresse IP du
+     PC serveur dans "Adresse serveur", puis Connecter.
+
+LES CLASSES
+  Le marteau et le pistolet sont toujours disponibles.
+  Chaque classe a en plus une arme à elle (touche 3).
+    1 Sniper      Fusil de précision : très puissant, très longue portée.
+    2 Médecin     Pistolet de soin : garde le tir appuyé sur un coéquipier.
+    3 Ingénieur   Tourelle automatique : une seule à la fois.
+    4 Soutien     Lance-mine : trois mines posées au maximum.
+    5 Chimiste    Lanceur toxique : flaque qui ralentit et empoisonne.
+    6 Assaut      Canon de répulsion : repousse les ennemis.
+
+  Changer de classe : touche C, puis un clic ou une touche de 1 à 6.
+  Ou dans le chat : /classe sniper, /sniper, /medecin, /ingenieur, /soutien,
+  /chimiste, /assaut.
+  Le changement se fait à la prochaine réapparition.
+
+  Les caisses de munitions rechargent l'arme de n'importe quelle classe.
+  Les munitions reviennent aussi toutes seules, à une vitesse propre à la classe.
+  À la mort d'un joueur, sa tourelle et ses mines disparaissent.
+
+RÉGLER LE SERVEUR
+  Ouvre le fichier .cfg du même nom que le .bat avec le Bloc-notes.
+  sv_ae_classes 1 active les classes, sv_ae_classes 0 remet le jeu classique.
+  Les joueurs peuvent aussi voter pour changer de mode (Échap, Voter).
+
+BON À SAVOIR
+  Tes réglages restent dans le dossier "utilisateur".
+  Un Teeworlds 0.7.5 d'origine peut rejoindre le serveur, mais il n'a pas les
+  nouveaux dessins ni le menu des classes. Utilise ce jeu-ci sur tous les PC.
+
+Teeworlds a été créé par Magnus Auvinen et ses contributeurs.
+Les licences sont dans le dossier "licences".

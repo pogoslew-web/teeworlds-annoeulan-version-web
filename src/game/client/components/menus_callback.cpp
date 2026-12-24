@@ -41,6 +41,7 @@ static CKeyInfo gs_aKeys[] =
 	{ "Scoreboard", "+scoreboard", 0, 0},
 	{ "Statboard", "+stats", 0, 0},
 	{ "Emoticon", "+emote", 0, 0},
+	{ "Class menu", "class_menu", 0, 0}, // Localize("Class menu","control")
 
 	{ "Spectator mode", "+spectate", 0, 0},
 	{ "Spectate next", "spectate_next", 0, 0},

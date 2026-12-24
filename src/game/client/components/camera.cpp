@@ -63,7 +63,9 @@ void CCamera::OnRender()
 			vec2 CameraOffset(0, 0);
 
 			float l = length(m_pClient->m_pControls->m_MousePos);
-			if(Config()->m_ClDynamicCamera && l > 0.0001f) // make sure that this isn't 0
+			if(m_pClient->m_pControls->ScopeActive() && l > 0.0001f)
+				CameraOffset = m_pClient->m_pControls->m_MousePos*(max(l-SCOPE_DEADZONE, 0.0f)*SCOPE_FOLLOW/l);
+			else if(Config()->m_ClDynamicCamera && l > 0.0001f) // make sure that this isn't 0
 			{
 				float DeadZone = Config()->m_ClMouseDeadzone;
 				float FollowFactor = Config()->m_ClMouseFollowfactor/100.0f;
