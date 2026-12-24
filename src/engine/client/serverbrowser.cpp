@@ -138,7 +138,9 @@ void CServerBrowser::Set(const NETADDR &Addr, int SetType, int Token, const CSer
 			if(!pEntry && (m_RefreshFlags&IServerBrowser::REFRESHFLAG_LAN) && m_BroadcastTime+time_freq() >= time_get())
 			{
 				Type = IServerBrowser::TYPE_LAN;
-				pEntry = Add(Type, Addr);
+				// a server can answer several times, the request goes out on all networks
+				if(!Find(Type, Addr))
+					pEntry = Add(Type, Addr);
 			}
 
 			// set info

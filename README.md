@@ -37,6 +37,7 @@ Réglages du serveur
 |---|---|---|
 | `sv_ae_classes` | 1 | 1 = classes, 0 = Teeworlds classique |
 | `sv_ae_instant_class` | 0 | 0 = nouvelle classe à la réapparition, 1 = tout de suite (3 s entre deux changements) |
+| `sv_ae_lan_only` | 1 | seuls les joueurs du réseau local sont acceptés |
 | `sv_ae_medic_selfheal` | 0 | le médecin se soigne s'il n'a pas de coéquipier à portée |
 | `sv_ae_destructible` | 1 | tourelles et mines destructibles par les ennemis |
 

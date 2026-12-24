@@ -137,6 +137,7 @@ struct CAeServerWindow
 	char m_aNewMap[64];
 	char m_aaAddresses[4][32];
 	int m_NumAddresses;
+	int64 m_AddressTime;
 
 	char m_aMessage[256];
 	bool m_CloseNow;
@@ -340,6 +341,7 @@ static bool AeSaveChoices(CAeServerWindow *p, IStorage *pStorage)
 		WriteStr(File, "sv_rcon_password", p->m_aAdminPassword);
 	WriteInt(File, "sv_port", p->m_Port);
 	WriteInt(File, "sv_register", 0);
+	WriteInt(File, "sv_ae_lan_only", 1);
 	WriteInt(File, "sv_vote_kick", p->m_Votes);
 	WriteInt(File, "sv_vote_spectate", p->m_Votes);
 	if(p->m_Votes)
@@ -593,7 +595,7 @@ static void AeStart(CAeServerWindow *p, IStorage *pStorage)
 	p->m_NumPlayers = p->m_NumNewPlayers = 0;
 	str_copy(p->m_aCurrentMap, p->m_aaMap[p->m_Mode], sizeof(p->m_aCurrentMap));
 	str_copy(p->m_aWantedMap, p->m_aCurrentMap, sizeof(p->m_aWantedMap));
-	p->m_NumAddresses = AeLocalAddresses(p->m_aaAddresses, 4);
+	p->m_AddressTime = 0;
 }
 
 static void AeStop(CAeServerWindow *p)
@@ -1068,17 +1070,23 @@ void CMenus::AeRunningPage(CUIRect View)
 		p->m_StartedClasses ? ", avec classes" : "", p->m_aCurrentMap);
 	AeLabel(&Left, aBuf, 13.0f, CUI::ALIGN_LEFT);
 	Right.HSplitTop(26.0f, &Label, &Right);
+	// a cable can be plugged in later
+	if(!p->m_AddressTime || time_get() > p->m_AddressTime+3*time_freq())
+	{
+		p->m_NumAddresses = AeLocalAddresses(p->m_aaAddresses, 4);
+		p->m_AddressTime = time_get();
+	}
 	if(p->m_NumAddresses)
 	{
 		str_format(aBuf, sizeof(aBuf), "Adresse : %s:%d", p->m_aaAddresses[0], p->m_StartedPort);
 		AeLabel(&Label, aBuf, 19.0f, CUI::ALIGN_LEFT);
 	}
 	else
-		AeLabel(&Label, "Aucun réseau trouvé sur ce PC.", 16.0f, CUI::ALIGN_LEFT);
-	str_copy(aBuf, p->m_HasPassword ? "Sur les autres PC : Jouer, puis Local. Mot de passe demandé." : "Sur les autres PC : teeworlds.exe, Jouer, puis Local.", sizeof(aBuf));
+		AeLabel(&Label, "Branche le câble réseau de la LAN.", 16.0f, CUI::ALIGN_LEFT);
+	str_copy(aBuf, p->m_HasPassword ? "Sur les autres PC : teeworlds.exe, puis Jouer. Mot de passe demandé." : "Sur les autres PC : teeworlds.exe, puis Jouer.", sizeof(aBuf));
 	if(p->m_NumAddresses > 1)
 	{
-		str_copy(aBuf, "Autres adresses de ce PC : ", sizeof(aBuf));
+		str_copy(aBuf, "Autre réseau de ce PC : ", sizeof(aBuf));
 		for(int i = 1; i < p->m_NumAddresses; i++)
 		{
 			str_append(aBuf, p->m_aaAddresses[i], sizeof(aBuf));

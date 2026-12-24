@@ -24,6 +24,8 @@
 	#include <fcntl.h>
 	#include <pthread.h>
 	#include <arpa/inet.h>
+	#include <net/if.h>
+	#include <ifaddrs.h>
 
 	#include <dirent.h>
 
@@ -1135,6 +1137,44 @@ NETSOCKET net_udp_create(NETADDR bindaddr, int use_random_port)
 	return sock;
 }
 
+/* the broadcast addresses of all networks of this computer, in network byte order.
+	INADDR_BROADCAST only reaches one of them when there are several, e.g. cable and wifi */
+static int priv_net_broadcast_addrs(unsigned *addrs, int max)
+{
+	int num = 0;
+#if defined(CONF_FAMILY_WINDOWS)
+	INTERFACE_INFO infos[64];
+	DWORD size = 0;
+	unsigned i;
+	SOCKET s = socket(AF_INET, SOCK_DGRAM, 0);
+	if(s == INVALID_SOCKET)
+		return 0;
+	if(WSAIoctl(s, SIO_GET_INTERFACE_LIST, 0, 0, infos, sizeof(infos), &size, 0, 0) == 0)
+		for(i = 0; i < size/sizeof(infos[0]) && num < max; i++)
+		{
+			unsigned ip = infos[i].iiAddress.AddressIn.sin_addr.s_addr;
+			unsigned mask = infos[i].iiNetmask.AddressIn.sin_addr.s_addr;
+			if((infos[i].iiFlags&IFF_UP) && !(infos[i].iiFlags&IFF_LOOPBACK) && ip && mask && ~mask)
+				addrs[num++] = ip|~mask;
+		}
+	closesocket(s);
+#else
+	struct ifaddrs *list = 0, *p;
+	if(getifaddrs(&list) != 0)
+		return 0;
+	for(p = list; p && num < max; p = p->ifa_next)
+		if(p->ifa_addr && p->ifa_netmask && p->ifa_addr->sa_family == AF_INET && (p->ifa_flags&IFF_UP) && !(p->ifa_flags&IFF_LOOPBACK))
+		{
+			unsigned ip = ((struct sockaddr_in *)p->ifa_addr)->sin_addr.s_addr;
+			unsigned mask = ((struct sockaddr_in *)p->ifa_netmask)->sin_addr.s_addr;
+			if(ip && mask && ~mask)
+				addrs[num++] = ip|~mask;
+		}
+	freeifaddrs(list);
+#endif
+	return num;
+}
+
 int net_udp_send(NETSOCKET sock, const NETADDR *addr, const void *data, int size)
 {
 	int d = -1;
@@ -1149,6 +1189,15 @@ int net_udp_send(NETSOCKET sock, const NETADDR *addr, const void *data, int size
 				mem_zero(&sa, sizeof(sa));
 				sa.sin_port = htons(addr->port);
 				sa.sin_family = AF_INET;
+				{
+					unsigned addrs[16];
+					int i, num = priv_net_broadcast_addrs(addrs, 16);
+					for(i = 0; i < num; i++)
+					{
+						sa.sin_addr.s_addr = addrs[i];
+						sendto((int)sock.ipv4sock, (const char*)data, size, 0, (struct sockaddr *)&sa, sizeof(sa));
+					}
+				}
 				sa.sin_addr.s_addr = INADDR_BROADCAST;
 			}
 			else

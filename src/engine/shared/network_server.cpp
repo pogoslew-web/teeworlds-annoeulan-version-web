@@ -6,6 +6,7 @@
 #include <engine/console.h>
 
 #include "netban.h"
+#include "config.h"
 #include "network.h"
 
 
@@ -91,6 +92,20 @@ int CNetServer::Update()
 /*
 	TODO: chopp up this function into smaller working parts
 */
+// private, link-local and loopback addresses
+static bool IsLanAddress(const NETADDR *pAddr)
+{
+	const unsigned char *ip = pAddr->ip;
+	if(pAddr->type&NETTYPE_IPV4)
+		return ip[0] == 10 || ip[0] == 127 || (ip[0] == 172 && (ip[1]&0xf0) == 16) || (ip[0] == 192 && ip[1] == 168) || (ip[0] == 169 && ip[1] == 254);
+	if((ip[0]&0xfe) == 0xfc || (ip[0] == 0xfe && (ip[1]&0xc0) == 0x80))
+		return true;
+	for(int i = 0; i < 15; i++)
+		if(ip[i])
+			return false;
+	return ip[15] == 1;
+}
+
 int CNetServer::Recv(CNetChunk *pChunk, TOKEN *pResponseToken)
 {
 	while(1)
@@ -108,6 +123,10 @@ int CNetServer::Recv(CNetChunk *pChunk, TOKEN *pResponseToken)
 
 		if(!Result)
 		{
+			// nobody from the internet, without any answer
+			if(Config()->m_SvAeLanOnly && !IsLanAddress(&Addr))
+				continue;
+
 			// check for bans
 			char aBuf[128];
 			int LastInfoQuery;

@@ -13,10 +13,20 @@ JOUER
      mode, la carte et les réglages, puis clique sur "Lancer le serveur".
      Tu peux réduire la fenêtre pendant la partie. La fermer arrête le serveur.
      Le bouton "Jouer sur ce PC" ouvre le jeu et rejoint la partie.
-     Si Windows demande une autorisation réseau, accepte pour le réseau privé.
-  3. Tout le monde lance teeworlds.exe, puis Jouer, onglet Local, et ouvre
-     "Tout le monde" pour voir le serveur. S'il n'apparaît pas, tape l'adresse IP du
-     PC serveur dans "Adresse serveur", puis Connecter.
+     Si Windows demande une autorisation réseau, coche "Privé" et "Public" :
+     un câble relié à un switch sans box est souvent classé "Public".
+  3. Tout le monde lance teeworlds.exe, puis Jouer : le serveur apparaît tout seul.
+     Clique sur Connecter.
+  Le PC serveur peut garder le Wi-Fi ou internet en même temps que le câble.
+  Le jeu marche seulement sur le réseau local, jamais par internet.
+
+LE SERVEUR N'APPARAÎT PAS ?
+  - Vérifie que les PC sont branchés au même switch ou à la même box.
+  - Sur le PC serveur, menu Démarrer, cherche "Autoriser une application via le
+    Pare-feu Windows" et coche "Privé" et "Public" pour teeworlds_srv.exe.
+  - Tape dans "Adresse serveur" l'adresse affichée par la fenêtre du serveur, par
+    exemple 169.254.1.10:8303, puis Connecter.
+  - Mets le même zip sur tous les PC.
 
 LES TOUCHES (clavier français)
   Q et D : aller à gauche et à droite. Z ou Espace : sauter.

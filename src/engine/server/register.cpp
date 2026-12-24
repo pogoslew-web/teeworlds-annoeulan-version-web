@@ -104,7 +104,7 @@ void CRegister::RegisterUpdate(int Nettype)
 	int64 Now = time_get();
 	int64 Freq = time_freq();
 
-	if(!m_pConfig->m_SvRegister)
+	if(!m_pConfig->m_SvRegister || m_pConfig->m_SvAeLanOnly)
 		return;
 
 	m_pMasterServer->Update();

@@ -1986,10 +1986,6 @@ void CClient::Run()
 	// init the input
 	Input()->Init();
 
-	// start refreshing addresses while we load
-	if(!Config()->m_ClAeServerUi)
-		MasterServer()->RefreshAddresses(m_ContactClient.NetType());
-
 	GameClient()->OnInit();
 
 	char aBuf[256];
@@ -2011,9 +2007,7 @@ void CClient::Run()
 
 	while (1)
 	{
-		//
-		if(!Config()->m_ClAeServerUi)
-			VersionUpdate();
+		// AnnoeuLan Edition: the game stays in the LAN, no master servers and no version check
 
 		// handle pending connects
 		if(m_aCmdConnect[0])

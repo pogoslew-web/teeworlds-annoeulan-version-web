@@ -1184,19 +1184,8 @@ void CMenus::RenderMenubar(CUIRect Rect)
 
 		Left.HSplitBottom(25.0f, 0, &Left);
 
-		Left.VSplitLeft(ButtonWidth, &Button, &Left);
-		static CButtonContainer s_InternetButton;
-		if(DoButton_MenuTabTop(&s_InternetButton, Localize("Global"), m_ActivePage==PAGE_INTERNET && Client()->State() == IClient::STATE_OFFLINE, &Button,
-			m_ActivePage==PAGE_INTERNET ? 1.0f : NotActiveAlpha, 1.0f, Corners) || CheckHotKey(KEY_G))
-		{
-			m_pClient->m_pCamera->ChangePosition(CCamera::POS_INTERNET);
-			ServerBrowser()->SetType(IServerBrowser::TYPE_INTERNET);
-			NewPage = PAGE_INTERNET;
-			Config()->m_UiBrowserPage = PAGE_INTERNET;
-		}
-
-		Left.VSplitLeft(Spacing, 0, &Left); // little space
-		Left.VSplitLeft(ButtonWidth, &Button, &Left);
+		Left.VSplitLeft(ButtonWidth*2.0f+Spacing, &Button, &Left);
+		// AnnoeuLan Edition: only the servers of the LAN, there is no "Global" tab
 		static CButtonContainer s_LanButton;
 		if(DoButton_MenuTabTop(&s_LanButton, Localize("Local"), m_ActivePage==PAGE_LAN && Client()->State() == IClient::STATE_OFFLINE, &Button,
 			m_ActivePage==PAGE_LAN ? 1.0f : NotActiveAlpha, 1.0f, Corners) || CheckHotKey(KEY_L))
@@ -1498,6 +1487,13 @@ void CMenus::OnInit()
 	LoadFilters();
 	// add standard filters in case they are missing
 	InitDefaultFilters();
+
+	// AnnoeuLan Edition: always the LAN, with the list of all servers opened
+	Config()->m_UiBrowserPage = PAGE_LAN;
+	for(int i = 0; i < m_lFilters.size(); i++)
+		if((m_lFilters[i].Custom() == CBrowserFilter::FILTER_ALL) != m_lFilters[i].Extended())
+			m_lFilters[i].Switch();
+
 	RenderLoading(1);
 
 	// load game type icons
@@ -1560,8 +1556,40 @@ int CMenus::Render()
 			// else the increased rendering time at startup prevents
 			// the network from being pumped effectively.
 			if(!m_pAeServer)
-				ServerBrowser()->Refresh(IServerBrowser::REFRESHFLAG_INTERNET|IServerBrowser::REFRESHFLAG_LAN);
+				ServerBrowser()->Refresh(IServerBrowser::REFRESHFLAG_LAN);
 		}
+	}
+	else if(!m_pAeServer)
+	{
+		// AnnoeuLan Edition: search when the page opens, then until there is a server
+		static int64 s_LastSearch = 0;
+		static bool s_WasVisible = false;
+		static bool s_Select = false;
+		const bool Visible = Client()->State() == IClient::STATE_OFFLINE && m_MenuPage == PAGE_LAN;
+		if(Visible && (!s_WasVisible || (ServerBrowser()->NumServers() == 0 && time_get() > s_LastSearch+3*time_freq())))
+		{
+			s_LastSearch = time_get();
+			s_Select = true;
+			ServerBrowser()->Refresh(IServerBrowser::REFRESHFLAG_LAN);
+		}
+		// choose the first server that was found, so that "Connect" is enough
+		if(Visible && s_Select && UI()->LastActiveItem() != &Config()->m_UiServerAddressLan)
+		{
+			for(int i = 0; i < m_lFilters.size(); i++)
+			{
+				if(!m_lFilters[i].Extended() || m_lFilters[i].NumSortedServers() == 0)
+					continue;
+				s_Select = false;
+				bool Listed = false;
+				for(int k = 0; k < m_lFilters[i].NumSortedServers(); k++)
+					Listed |= str_comp(m_lFilters[i].SortedGet(k)->m_aAddress, Config()->m_UiServerAddressLan) == 0;
+				if(!Listed)
+					SetServerBrowserAddress(m_lFilters[i].SortedGet(0)->m_aAddress);
+				m_AddressSelection |= ADDR_SELECTION_CHANGE | ADDR_SELECTION_REVEAL;
+				break;
+			}
+		}
+		s_WasVisible = Visible;
 	}
 
 	// render background only if needed

@@ -502,12 +502,14 @@ void CAeParentPipe::WriteLine(const char *pLine)
 //////////////////////////////////////////////////
 // addresses
 //////////////////////////////////////////////////
-static void AddAddress(unsigned Ip, char (*paaAddresses)[32], int *pNum, int Max, bool Private)
+static void AddAddress(unsigned Ip, char (*paaAddresses)[32], int *pNum, int Max, int Kind)
 {
 	const int a = Ip>>24, b = (Ip>>16)&0xff;
-	if(a == 127 || a == 0 || (a == 169 && b == 254))
+	if(a == 127 || a == 0)
 		return;
-	if((a == 10 || (a == 172 && b >= 16 && b < 32) || (a == 192 && b == 168)) != Private || *pNum >= Max)
+	// a cable without a router has 169.254.x.x: that's the LAN itself, so it's the first one
+	const int This = a == 169 && b == 254 ? 0 : a == 10 || (a == 172 && b >= 16 && b < 32) || (a == 192 && b == 168) ? 1 : 2;
+	if(This != Kind || *pNum >= Max)
 		return;
 	char aBuf[32];
 	str_format(aBuf, sizeof(aBuf), "%d.%d.%d.%d", a, b, (Ip>>8)&0xff, Ip&0xff);
@@ -548,9 +550,7 @@ static unsigned RouteAddress()
 int AeLocalAddresses(char (*paaAddresses)[32], int Max)
 {
 	int Num = 0;
-	if(const unsigned Route = RouteAddress())
-		for(int k = 0; k < 2; k++)
-			AddAddress(Route, paaAddresses, &Num, Max, k == 0);
+	const unsigned Route = RouteAddress();
 #if defined(CONF_FAMILY_WINDOWS)
 	INTERFACE_INFO aInfos[64];
 	DWORD Size = 0;
@@ -559,20 +559,26 @@ int AeLocalAddresses(char (*paaAddresses)[32], int Max)
 		return Num;
 	if(WSAIoctl(Socket, SIO_GET_INTERFACE_LIST, 0, 0, aInfos, sizeof(aInfos), &Size, 0, 0) == 0)
 	{
-		for(int k = 0; k < 2; k++)
+		for(int k = 0; k < 3; k++)
+		{
+			AddAddress(Route, paaAddresses, &Num, Max, k);
 			for(unsigned i = 0; i < Size/sizeof(aInfos[0]); i++)
 				if(aInfos[i].iiFlags&IFF_UP)
-					AddAddress(ntohl(aInfos[i].iiAddress.AddressIn.sin_addr.s_addr), paaAddresses, &Num, Max, k == 0);
+					AddAddress(ntohl(aInfos[i].iiAddress.AddressIn.sin_addr.s_addr), paaAddresses, &Num, Max, k);
+		}
 	}
 	closesocket(Socket);
 #else
 	struct ifaddrs *pList = 0;
 	if(getifaddrs(&pList) != 0)
 		return Num;
-	for(int k = 0; k < 2; k++)
+	for(int k = 0; k < 3; k++)
+	{
+		AddAddress(Route, paaAddresses, &Num, Max, k);
 		for(struct ifaddrs *p = pList; p; p = p->ifa_next)
 			if(p->ifa_addr && p->ifa_addr->sa_family == AF_INET && p->ifa_flags&IFF_UP)
-				AddAddress(ntohl(((struct sockaddr_in *)p->ifa_addr)->sin_addr.s_addr), paaAddresses, &Num, Max, k == 0);
+				AddAddress(ntohl(((struct sockaddr_in *)p->ifa_addr)->sin_addr.s_addr), paaAddresses, &Num, Max, k);
+	}
 	freeifaddrs(pList);
 #endif
 	return Num;
