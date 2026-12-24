@@ -12,6 +12,7 @@ NAME=Teeworlds-AnnoeuLan
 [ ! -e "$OUT/$NAME" ] || { echo "$OUT/$NAME already exists"; exit 1; }
 mkdir -p "$OUT/$NAME"
 cp -r other/annoeulan/portable/. "$OUT/$NAME/"
+cmake "$BUILD" > /dev/null 2>&1 # copies the data again, a build alone does not
 cp -r "$BUILD/data" "$OUT/$NAME/data"
 mkdir "$OUT/$NAME/data/licences"
 mv "$OUT/$NAME/storage.cfg" "$OUT/$NAME/data/"
