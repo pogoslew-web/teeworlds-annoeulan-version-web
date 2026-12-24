@@ -404,8 +404,7 @@ void CBinds::ConfigSaveCallback(IConfigManager *pConfigManager, void *pUserData)
 {
 	CBinds *pSelf = (CBinds *)pUserData;
 
-	char aBuffer[256];
-	char *pEnd = aBuffer+sizeof(aBuffer)-8;
+	char aBuffer[512];
 	for(int i = 0; i < KEY_LAST; i++)
 	{
 		for(int m = 0; m < MODIFIER_COUNT; m++)
@@ -413,21 +412,20 @@ void CBinds::ConfigSaveCallback(IConfigManager *pConfigManager, void *pUserData)
 			if(pSelf->m_aaaKeyBindings[i][m][0] == 0)
 				continue;
 
-			str_format(aBuffer, sizeof(aBuffer), "bind %s%s ", GetModifierName(m), pSelf->Input()->KeyName(i));
-
 			// process the string. we need to escape some characters
 			const char *pSrc = pSelf->m_aaaKeyBindings[i][m];
-			char *pDst = aBuffer + str_length(aBuffer);
-			*pDst++ = '"';
+			char aBind[2*sizeof(pSelf->m_aaaKeyBindings[i][m])];
+			char *pDst = aBind;
+			const char *pEnd = aBind+sizeof(aBind)-2;
 			while(*pSrc && pDst < pEnd)
 			{
 				if(*pSrc == '"' || *pSrc == '\\') // escape \ and "
 					*pDst++ = '\\';
 				*pDst++ = *pSrc++;
 			}
-			*pDst++ = '"';
-			*pDst++ = 0;
+			*pDst = 0;
 
+			str_format(aBuffer, sizeof(aBuffer), "bind %s%s \"%s\"", GetModifierName(m), pSelf->Input()->KeyName(i), aBind);
 			pConfigManager->WriteLine(aBuffer);
 		}
 	}

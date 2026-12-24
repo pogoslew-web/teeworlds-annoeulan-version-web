@@ -46,7 +46,7 @@ public:
 	virtual void Init();
 
 	bool KeyIsPressed(int Key) const { return KeyState(Key); }
-	bool KeyPress(int Key, bool CheckCounter) const { return CheckCounter ? (m_aInputCount[Key] == m_InputCounter) : m_aInputCount[Key]; }
+	bool KeyPress(int Key, bool CheckCounter) const { return Key >= 0 && Key < g_MaxKeys && (CheckCounter ? (m_aInputCount[Key] == m_InputCounter) : m_aInputCount[Key]); }
 
 	int NumJoysticks() const { return m_apJoysticks.size(); }
 	int GetJoystickIndex() const { return m_SelectedJoystickIndex; };

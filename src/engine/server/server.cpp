@@ -686,6 +686,7 @@ int CServer::NewClientCallback(int ClientID, void *pUser)
 	pThis->m_aClients[ClientID].m_pMapListEntryToSend = 0;
 	pThis->m_aClients[ClientID].m_NoRconNote = false;
 	pThis->m_aClients[ClientID].m_Quitting = false;
+	pThis->m_aClients[ClientID].m_Latency = 0;
 	pThis->m_aClients[ClientID].Reset();
 
 	return 0;
@@ -1111,7 +1112,7 @@ void CServer::ProcessClientPacket(CNetChunk *pPacket)
 	}
 }
 
-void CServer::GenerateServerInfo(CPacker *pPacker, int Token)
+void CServer::GenerateServerInfo(CPacker *pPacker, bool IncludeClientInfo)
 {
 	// count the players
 	int PlayerCount = 0, ClientCount = 0;
@@ -1124,13 +1125,6 @@ void CServer::GenerateServerInfo(CPacker *pPacker, int Token)
 
 			ClientCount++;
 		}
-	}
-
-	if(Token != -1)
-	{
-		pPacker->Reset();
-		pPacker->AddRaw(SERVERBROWSE_INFO, sizeof(SERVERBROWSE_INFO));
-		pPacker->AddInt(Token);
 	}
 
 	pPacker->AddString(GameServer()->Version(), 32);
@@ -1155,7 +1149,7 @@ void CServer::GenerateServerInfo(CPacker *pPacker, int Token)
 	pPacker->AddInt(ClientCount); // num clients
 	pPacker->AddInt(max(ClientCount, Config()->m_SvMaxClients)); // max clients
 
-	if(Token != -1)
+	if(IncludeClientInfo)
 	{
 		for(int i = 0; i < MAX_CLIENTS; i++)
 		{
@@ -1174,7 +1168,7 @@ void CServer::GenerateServerInfo(CPacker *pPacker, int Token)
 void CServer::SendServerInfo(int ClientID)
 {
 	CMsgPacker Msg(NETMSG_SERVERINFO, true);
-	GenerateServerInfo(&Msg, -1);
+	GenerateServerInfo(&Msg, false);
 	if(ClientID == -1)
 	{
 		for(int i = 0; i < MAX_CLIENTS; i++)
@@ -1212,10 +1206,12 @@ void CServer::PumpNetwork()
 					continue;
 
 				CPacker Packer;
+				Packer.Reset();
+				Packer.AddRaw(SERVERBROWSE_INFO, sizeof(SERVERBROWSE_INFO));
+				Packer.AddInt(SrvBrwsToken);
+				GenerateServerInfo(&Packer, true);
+
 				CNetChunk Response;
-
-				GenerateServerInfo(&Packer, SrvBrwsToken);
-
 				Response.m_ClientID = -1;
 				Response.m_Address = Packet.m_Address;
 				Response.m_Flags = NETSENDFLAG_CONNLESS;
@@ -1242,6 +1238,12 @@ const char *CServer::GetMapName()
 			pMapShortName = &Config()->m_SvMap[i+1];
 	}
 	return pMapShortName;
+}
+
+void CServer::ChangeMap(const char *pMap)
+{
+	str_copy(Config()->m_SvMap, pMap, sizeof(Config()->m_SvMap));
+	m_MapReload = str_comp(Config()->m_SvMap, m_aCurrentMap) != 0;
 }
 
 int CServer::LoadMap(const char *pMapName)

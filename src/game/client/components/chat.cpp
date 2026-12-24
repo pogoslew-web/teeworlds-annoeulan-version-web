@@ -639,7 +639,7 @@ void CChat::AddLine(const char *pLine, int ClientID, int Mode, int TargetID)
 		// check for highlighted name
 		Highlighted = false;
 		// do not highlight our own messages, whispers and system messages
-		if(Mode != CHAT_WHISPER && ClientID >= 0 && ClientID != m_pClient->m_LocalClientID)
+		if(Mode != CHAT_WHISPER && ClientID >= 0 && ClientID != m_pClient->m_LocalClientID && m_pClient->m_LocalClientID != -1)
 		{
 			const char *pHL = str_find_nocase(pLine, m_pClient->m_aClients[m_pClient->m_LocalClientID].m_aName);
 			if(pHL)

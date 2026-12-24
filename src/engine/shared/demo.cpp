@@ -331,6 +331,21 @@ void CDemoPlayer::SetListener(IListener *pListener)
 }
 
 
+// the header comes from a file which can be damaged or malicious
+static void SanitizeHeader(CDemoHeader *pHeader)
+{
+	pHeader->m_aNetversion[sizeof(pHeader->m_aNetversion)-1] = 0;
+	pHeader->m_aMapName[sizeof(pHeader->m_aMapName)-1] = 0;
+	pHeader->m_aType[sizeof(pHeader->m_aType)-1] = 0;
+	pHeader->m_aTimestamp[sizeof(pHeader->m_aTimestamp)-1] = 0;
+
+	// the map name becomes a part of a file name
+	str_sanitize_cc(pHeader->m_aMapName);
+	for(char *p = pHeader->m_aMapName; *p; p++)
+		if(*p == '/' || *p == '\\' || *p == ':')
+			*p = '_';
+}
+
 int CDemoPlayer::ReadChunkHeader(int *pType, int *pSize, int *pTick)
 {
 	unsigned char Chunk = 0;
@@ -453,6 +468,10 @@ void CDemoPlayer::DoTick()
 
 	while(1)
 	{
+		// the listener can stop the playback
+		if(!m_File)
+			break;
+
 		int DataSize = 0;
 		int ChunkType, ChunkSize;
 		if(ReadChunkHeader(&ChunkType, &ChunkSize, &ChunkTick))
@@ -563,10 +582,9 @@ void CDemoPlayer::DoTick()
 				m_Info.m_NextTick = ChunkTick;
 				break;
 			}
-			else if(ChunkType == CHUNKTYPE_MESSAGE)
+			else if(ChunkType == CHUNKTYPE_MESSAGE && m_pListener && m_LastSnapshotDataSize != -1)
 			{
-				if(m_pListener)
-					m_pListener->OnDemoPlayerMessage(aData, DataSize);
+				m_pListener->OnDemoPlayerMessage(aData, DataSize);
 			}
 		}
 	}
@@ -609,8 +627,9 @@ const char *CDemoPlayer::Load(class IStorage *pStorage, class IConsole *pConsole
 	m_LastSnapshotDataSize = -1;
 
 	// read the header
-	io_read(m_File, &m_Info.m_Header, sizeof(m_Info.m_Header));
-	if(mem_comp(m_Info.m_Header.m_aMarker, gs_aHeaderMarker, sizeof(gs_aHeaderMarker)) != 0)
+	const unsigned HeaderSize = io_read(m_File, &m_Info.m_Header, sizeof(m_Info.m_Header));
+	SanitizeHeader(&m_Info.m_Header);
+	if(HeaderSize != sizeof(m_Info.m_Header) || mem_comp(m_Info.m_Header.m_aMarker, gs_aHeaderMarker, sizeof(gs_aHeaderMarker)) != 0)
 	{
 		str_format(m_aErrorMsg, sizeof(m_aErrorMsg), "'%s' is not a demo file", pFilename);
 		m_pConsole->Print(IConsole::OUTPUT_LEVEL_STANDARD, "demo_player", m_aErrorMsg);
@@ -663,13 +682,26 @@ const char *CDemoPlayer::Load(class IStorage *pStorage, class IConsole *pConsole
 	else if(MapSize > 0)
 	{
 		// get map data
+		const long MapStart = io_tell(m_File);
+		if(MapSize > (unsigned long)(io_length(m_File)-MapStart))
+		{
+			str_format(m_aErrorMsg, sizeof(m_aErrorMsg), "'%s' is damaged", pFilename);
+			m_pConsole->Print(IConsole::OUTPUT_LEVEL_STANDARD, "demo_player", m_aErrorMsg);
+			io_close(m_File);
+			m_File = 0;
+			return m_aErrorMsg;
+		}
+		io_seek(m_File, MapStart, IOSEEK_START);
 		unsigned char *pMapData = (unsigned char *)mem_alloc(MapSize, 1);
 		io_read(m_File, pMapData, MapSize);
 
 		// save map
 		MapFile = pStorage->OpenFile(aMapFilename, IOFLAG_WRITE, IStorage::TYPE_SAVE);
-		io_write(MapFile, pMapData, MapSize);
-		io_close(MapFile);
+		if(MapFile)
+		{
+			io_write(MapFile, pMapData, MapSize);
+			io_close(MapFile);
+		}
 
 		// free data
 		mem_free(pMapData);
@@ -709,7 +741,7 @@ int CDemoPlayer::Play()
 
 int CDemoPlayer::SetPos(float Percent)
 {
-	if(!m_File)
+	if(!m_File || !m_Info.m_SeekablePoints)
 		return -1;
 
 	// -5 because we have to have a current tick and previous tick when we do the playback
@@ -733,8 +765,12 @@ int CDemoPlayer::SetPos(float Percent)
 	m_Info.m_PreviousTick = -1;
 
 	// playback everything until we hit our tick
-	while(m_Info.m_PreviousTick < WantedTick)
+	while(m_Info.m_PreviousTick < WantedTick && IsPlaying())
+	{
 		DoTick();
+		if(m_Info.m_Info.m_CurrentTick != -1 && m_Info.m_PreviousTick == m_Info.m_Info.m_CurrentTick && m_Info.m_NextTick == m_Info.m_Info.m_CurrentTick)
+			break; // end of a damaged file
+	}
 
 	Play();
 
@@ -769,7 +805,7 @@ int CDemoPlayer::Update()
 		// do one more tick
 		DoTick();
 
-		if(m_Info.m_Info.m_Paused)
+		if(m_Info.m_Info.m_Paused || !IsPlaying())
 			return 0;
 	}
 
@@ -835,8 +871,9 @@ bool CDemoPlayer::GetDemoInfo(class IStorage *pStorage, const char *pFilename, i
 	if(!File)
 		return false;
 
-	io_read(File, pDemoHeader, sizeof(CDemoHeader));
-	bool Valid = mem_comp(pDemoHeader->m_aMarker, gs_aHeaderMarker, sizeof(gs_aHeaderMarker)) == 0 && pDemoHeader->m_Version == gs_ActVersion;
+	const bool Complete = io_read(File, pDemoHeader, sizeof(CDemoHeader)) == sizeof(CDemoHeader);
+	SanitizeHeader(pDemoHeader);
+	bool Valid = Complete && mem_comp(pDemoHeader->m_aMarker, gs_aHeaderMarker, sizeof(gs_aHeaderMarker)) == 0 && pDemoHeader->m_Version == gs_ActVersion;
 	io_close(File);
 	return Valid;
 }

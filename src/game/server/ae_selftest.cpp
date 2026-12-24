@@ -451,6 +451,13 @@ static void Run()
 	else
 		TestClassic(Arena);
 
+	// spectators can't follow a player who doesn't exist
+	s_pGS->m_pController->DoTeamChange(P(3), TEAM_SPECTATORS, false);
+	Wait(3);
+	Check(P(3)->GetTeam() == TEAM_SPECTATORS && !P(3)->SetSpectatorID(SPEC_PLAYER, -1) && !P(3)->SetSpectatorID(SPEC_PLAYER, MAX_CLIENTS), "invalid spectator requests are refused");
+	Check(P(3)->SetSpectatorID(SPEC_PLAYER, 0) && P(3)->GetSpectatorID() == 0, "spectators can follow players");
+	Wait(5);
+
 	printf("SELFTEST RESULT type=%s classes=%d passed=%d failed=%d\n", pType, s_pGS->Config()->m_SvAeClasses, s_Passed, s_Failed);
 	fflush(stdout);
 	_Exit(s_Failed ? 1 : 0);

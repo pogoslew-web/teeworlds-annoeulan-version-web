@@ -2,6 +2,7 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include <base/tl/base.h>
 #include <base/tl/algorithm.h>
+#include <limits.h>
 #include "snapshot.h"
 #include "compression.h"
 
@@ -172,6 +173,8 @@ CSnapshotDelta::CSnapshotDelta()
 
 void CSnapshotDelta::SetStaticsize(int ItemType, int Size)
 {
+	if(ItemType < 0 || ItemType >= MAX_NETOBJTYPES)
+		return;
 	m_aItemSizes[ItemType] = Size;
 }
 
@@ -314,6 +317,10 @@ int CSnapshotDelta::UnpackDelta(const CSnapshot *pFrom, CSnapshot *pTo, const vo
 
 	// unpack deleted stuff
 	pDeleted = pData;
+	if(pDelta->m_NumDeletedItems < 0)
+	{
+		return -1;
+	}
 	pData += pDelta->m_NumDeletedItems;
 	if(pData > pEnd)
 		return -1;
@@ -337,9 +344,10 @@ int CSnapshotDelta::UnpackDelta(const CSnapshot *pFrom, CSnapshot *pTo, const vo
 		if(Keep)
 		{
 			// keep it
-			mem_copy(
-				Builder.NewItem(pFromItem->Type(), pFromItem->ID(), ItemSize),
-				pFromItem->Data(), ItemSize);
+			void *pKept = Builder.NewItem(pFromItem->Type(), pFromItem->ID(), ItemSize);
+			if(!pKept)
+				return -4;
+			mem_copy(pKept, pFromItem->Data(), ItemSize);
 		}
 	}
 
@@ -350,15 +358,19 @@ int CSnapshotDelta::UnpackDelta(const CSnapshot *pFrom, CSnapshot *pTo, const vo
 			return -1;
 
 		Type = *pData++;
-		if(Type < 0)
+		if(Type < 0 || Type >= MAX_NETOBJTYPES)
 			return -1;
 		ID = *pData++;
+		if(ID < 0 || ID > 0xffff)
+			return -1;
 		if(m_aItemSizes[Type])
 			ItemSize = m_aItemSizes[Type];
 		else
 		{
 			if(pData+1 > pEnd)
 				return -2;
+			if(*pData < 0 || *pData > INT_MAX/4)
+				return -3;
 			ItemSize = (*pData++) * 4;
 		}
 		m_SnapshotCurrent = Type;
@@ -371,10 +383,18 @@ int CSnapshotDelta::UnpackDelta(const CSnapshot *pFrom, CSnapshot *pTo, const vo
 		pNewData = Builder.GetItemData(Key);
 		if(!pNewData)
 			pNewData = (int *)Builder.NewItem(Key>>16, Key&0xffff, ItemSize);
+		if(!pNewData)
+			return -4; // the snapshot is full
+
+		// never write or read past the end of an item which exists with another size
+		if(Builder.GetItemDataSize(Key) < ItemSize)
+			return -5;
 
 		//if(range_check(pEnd, pNewData, ItemSize)) return -4;
 
 		FromIndex = pFrom->GetItemIndex(Key);
+		if(FromIndex != -1 && pFrom->GetItemSize(FromIndex) < ItemSize)
+			return -5;
 		if(FromIndex != -1)
 		{
 			// we got an update so we need to apply the diff
@@ -545,6 +565,8 @@ bool CSnapshotBuilder::UnserializeSnap(const char *pSrcData, int SrcSize)
 
 	int DataSize = pData[0];
 	int NumItems = pData[1];
+	if(DataSize < 0 || DataSize > CSnapshot::MAX_SIZE || NumItems < 0 || NumItems > MAX_ITEMS)
+		return false;
 	int CompleteSize = DataSize + sizeof(int) * (2 + NumItems);
 	int NewSnapSize = DataSize + sizeof(CSnapshot) + NumItems * sizeof(int)*2;
 	if(NewSnapSize > CSnapshot::MAX_SIZE || NumItems > MAX_ITEMS || CompleteSize != SrcSize)
@@ -584,6 +606,16 @@ int *CSnapshotBuilder::GetItemData(int Key)
 	return 0;
 }
 
+int CSnapshotBuilder::GetItemDataSize(int Key)
+{
+	for(int i = 0; i < m_NumItems; i++)
+	{
+		if(GetItem(i)->Key() == Key)
+			return (i+1 < m_NumItems ? m_aOffsets[i+1] : m_DataSize) - m_aOffsets[i] - (int)sizeof(CSnapshotItem);
+	}
+	return 0;
+}
+
 int CSnapshotBuilder::Finish(void *pSnapdata)
 {
 	// flattern and make the snapshot
@@ -602,11 +634,17 @@ int CSnapshotBuilder::Finish(void *pSnapdata)
 	// get full item sizes
 	int aItemSizes[CSnapshotBuilder::MAX_ITEMS];
 
-	for(int i = 0; i < NumItems-1; i++)
+	for(int i = 0; i < NumItems; i++)
 	{
-		aItemSizes[i] = m_aOffsets[i+1] - m_aOffsets[i];
+		if(i < NumItems - 1)
+		{
+			aItemSizes[i] = m_aOffsets[i+1] - m_aOffsets[i];
+		}
+		else
+		{
+			aItemSizes[i] = m_DataSize - m_aOffsets[i];
+		}
 	}
-	aItemSizes[NumItems-1] = m_DataSize - m_aOffsets[NumItems-1];
 
 	// bubble sort by keys
 	bool Sorting = true;

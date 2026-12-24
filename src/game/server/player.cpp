@@ -39,6 +39,7 @@ CPlayer::CPlayer(CGameContext *pGameServer, int ClientID, bool Dummy, bool AsSpe
 	m_AeNextClass = AE_CLASS_ASSAULT;
 	m_AeChosen = false;
 	m_AeJoinTick = -1;
+	mem_zero(&m_Latency, sizeof(m_Latency));
 }
 
 CPlayer::~CPlayer()
@@ -171,15 +172,18 @@ void CPlayer::Snap(int SnappingClient)
 			return;
 
 		CCharacter *pChr = GetCharacter();
+		// enemies don't get to know the next class and the state of the equipment
+		const CPlayer *pViewer = SnappingClient == -1 ? 0 : GameServer()->m_apPlayers[SnappingClient];
+		const bool Full = !pViewer || pViewer == this || (pViewer->GetSpectatorID() == m_ClientID && !GameServer()->GetPlayerChar(SnappingClient));
 		pAePlayer->m_Class = m_AeClass;
-		pAePlayer->m_NextClass = m_AeNextClass;
+		pAePlayer->m_NextClass = Full ? m_AeNextClass : m_AeClass;
 		pAePlayer->m_Flags = 0;
 		if(m_AeChosen)
 			pAePlayer->m_Flags |= AEPLAYERFLAG_CHOSEN;
 		if(pChr && pChr->AeIsPoisoned())
 			pAePlayer->m_Flags |= AEPLAYERFLAG_POISONED;
 		pAePlayer->m_Status = 0;
-		if(pChr && (SnappingClient == -1 || SnappingClient == m_ClientID || GameServer()->m_apPlayers[SnappingClient]->GetSpectatorID() == m_ClientID))
+		if(pChr && Full)
 			pAePlayer->m_Status = pChr->AeStatus();
 	}
 
@@ -373,6 +377,10 @@ void CPlayer::Respawn()
 
 bool CPlayer::SetSpectatorID(int SpecMode, int SpectatorID)
 {
+	// a player has to be named, -1 is only valid for the other modes
+	if(SpecMode == SPEC_PLAYER && (SpectatorID < 0 || SpectatorID >= MAX_CLIENTS))
+		return false;
+
 	if((SpecMode == m_SpecMode && SpecMode != SPEC_PLAYER) ||
 		(m_SpecMode == SPEC_PLAYER && SpecMode == SPEC_PLAYER && (SpectatorID == -1 || m_SpectatorID == SpectatorID || m_ClientID == SpectatorID)))
 	{

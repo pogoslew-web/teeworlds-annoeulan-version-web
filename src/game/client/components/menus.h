@@ -639,7 +639,7 @@ private:
 	CBrowserFilter* GetSelectedBrowserFilter()
 	{
 		const int Tab = ServerBrowser()->GetType();
-		if(m_aSelectedFilters[Tab] == -1)
+		if(m_aSelectedFilters[Tab] < 0 || m_aSelectedFilters[Tab] >= m_lFilters.size())
 			return 0;
 		return &m_lFilters[m_aSelectedFilters[Tab]];
 	}

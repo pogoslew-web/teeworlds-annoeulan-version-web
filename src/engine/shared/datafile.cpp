@@ -57,6 +57,11 @@ struct CDatafileInfo
 	char *m_pDataStart;
 };
 
+enum
+{
+	MAX_DATA_SIZE = 1<<28 // uncompressed size of one block of data
+};
+
 struct CDatafile
 {
 	IOHANDLE m_File;
@@ -69,6 +74,43 @@ struct CDatafile
 	int *m_pDataSizes;
 	char *m_pData;
 };
+
+// maps are downloaded from servers, so nothing in the file can be trusted
+static bool ValidateDatafile(const CDatafile *pFile, int64 FileSize)
+{
+	const CDatafileHeader *pHeader = &pFile->m_Header;
+	const CDatafileInfo *pInfo = &pFile->m_Info;
+
+	for(int i = 0; i < pHeader->m_NumItemTypes; i++)
+	{
+		const CDatafileItemType *pType = &pInfo->m_pItemTypes[i];
+		if(pType->m_Start < 0 || pType->m_Num < 0 || pType->m_Start > pHeader->m_NumItems || pType->m_Num > pHeader->m_NumItems-pType->m_Start)
+			return false;
+	}
+
+	int Last = pHeader->m_ItemSize;
+	for(int i = pHeader->m_NumItems-1; i >= 0; i--)
+	{
+		const int Offset = pInfo->m_pItemOffsets[i];
+		if(Offset < 0 || Offset%4 != 0 || Offset > Last || Last-Offset < (int)sizeof(CDatafileItem))
+			return false;
+		Last = Offset;
+	}
+
+	if(pHeader->m_DataSize < 0 || (int64)pFile->m_DataStartOffset+pHeader->m_DataSize > FileSize)
+		return false;
+	Last = pHeader->m_DataSize;
+	for(int i = pHeader->m_NumRawData-1; i >= 0; i--)
+	{
+		const int Offset = pInfo->m_pDataOffsets[i];
+		if(Offset < 0 || Offset > Last)
+			return false;
+		if(pHeader->m_Version == 4 && (pInfo->m_pDataSizes[i] < 0 || pInfo->m_pDataSizes[i] > MAX_DATA_SIZE))
+			return false;
+		Last = Offset;
+	}
+	return true;
+}
 
 bool CDataFileReader::Open(class IStorage *pStorage, const char *pFilename, int StorageType)
 {
@@ -86,6 +128,7 @@ bool CDataFileReader::Open(class IStorage *pStorage, const char *pFilename, int 
 	SHA256_CTX Sha256Ctx;
 	sha256_init(&Sha256Ctx);
 	unsigned Crc = crc32(0L, 0x0, 0);
+	int64 FileSize = 0;
 	{
 		enum
 		{
@@ -99,6 +142,7 @@ bool CDataFileReader::Open(class IStorage *pStorage, const char *pFilename, int 
 			unsigned Bytes = io_read(File, aBuffer, BUFFER_SIZE);
 			if(Bytes == 0)
 				break;
+			FileSize += Bytes;
 			sha256_update(&Sha256Ctx, aBuffer, Bytes);
 			Crc = crc32(Crc, aBuffer, Bytes); // ignore_convention
 		}
@@ -108,6 +152,7 @@ bool CDataFileReader::Open(class IStorage *pStorage, const char *pFilename, int 
 
 	// TODO: change this header
 	CDatafileHeader Header;
+	mem_zero(&Header, sizeof(Header));
 	io_read(File, &Header, sizeof(Header));
 	if(Header.m_aID[0] != 'A' || Header.m_aID[1] != 'T' || Header.m_aID[2] != 'A' || Header.m_aID[3] != 'D')
 	{
@@ -129,19 +174,26 @@ bool CDataFileReader::Open(class IStorage *pStorage, const char *pFilename, int 
 		return 0;
 	}
 
+	if(Header.m_NumItemTypes < 0 || Header.m_NumItems < 0 || Header.m_NumRawData < 0 || Header.m_ItemSize < 0)
+	{
+		io_close(File);
+		dbg_msg("datafile", "unable to load file, invalid file information");
+		return false;
+	}
+
 	// read in the rest except the data
 	int64 Size = 0;
 	Size += Header.m_NumItemTypes*sizeof(CDatafileItemType);
-	Size += (Header.m_NumItems+Header.m_NumRawData)*sizeof(int);
+	Size += ((int64)Header.m_NumItems+Header.m_NumRawData)*sizeof(int);
 	if(Header.m_Version == 4)
 		Size += Header.m_NumRawData*sizeof(int); // v4 has uncompressed data sizes aswell
 	Size += Header.m_ItemSize;
 
 	int64 AllocSize = Size;
-	AllocSize += sizeof(CDatafile); // add space for info structure
+	AllocSize += sizeof(CDatafile)+16; // add space for info structure and some spare bytes
 	AllocSize += Header.m_NumRawData*sizeof(void*); // add space for data pointers
 	AllocSize += Header.m_NumRawData*sizeof(int); // add space for data sizes
-	if(Size > (int64(1)<<31) || Header.m_NumItemTypes < 0 || Header.m_NumItems < 0 || Header.m_NumRawData < 0 || Header.m_ItemSize < 0)
+	if(Size > FileSize)
 	{
 		io_close(File);
 		dbg_msg("datafile", "unable to load file, invalid file information");
@@ -198,6 +250,13 @@ bool CDataFileReader::Open(class IStorage *pStorage, const char *pFilename, int 
 	else
 		m_pDataFile->m_Info.m_pItemStart = (char *)&m_pDataFile->m_Info.m_pDataOffsets[m_pDataFile->m_Header.m_NumRawData];
 	m_pDataFile->m_Info.m_pDataStart = m_pDataFile->m_Info.m_pItemStart + m_pDataFile->m_Header.m_ItemSize;
+
+	if(!ValidateDatafile(m_pDataFile, FileSize))
+	{
+		dbg_msg("datafile", "unable to load file, damaged file '%s'", pFilename);
+		Close();
+		return false;
+	}
 
 	dbg_msg("datafile", "loading done. datafile='%s'", pFilename);
 
@@ -302,6 +361,8 @@ void *CDataFileReader::GetDataImpl(int Index, int Swap)
 			dbg_msg("datafile", "loading data index=%d size=%d uncompressed=%lu", Index, DataSize, UncompressedSize);
 			m_pDataFile->m_ppDataPtrs[Index] = (char *)mem_alloc(UncompressedSize, 1);
 			m_pDataFile->m_pDataSizes[Index] = UncompressedSize;
+
+			mem_zero(m_pDataFile->m_ppDataPtrs[Index], UncompressedSize);
 
 			// read the compressed data
 			io_seek(m_pDataFile->m_File, m_pDataFile->m_DataStartOffset+m_pDataFile->m_Info.m_pDataOffsets[Index], IOSEEK_START);

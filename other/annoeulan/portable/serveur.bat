@@ -1,6 +1,7 @@
 @echo off
 title Serveur AnnoeuLan
 cd /d "%~dp0"
+setlocal EnableDelayedExpansion
 
 :menu
 cls
@@ -23,13 +24,13 @@ echo        0. Quitter
 echo.
 set "choix="
 set /p "choix=  Ton choix, puis Entree : "
-if "%choix%"=="1" call :lancer serveur_dm 1 "AnnoeuLan - DM avec classes"
-if "%choix%"=="2" call :lancer serveur_tdm 1 "AnnoeuLan - TDM avec classes"
-if "%choix%"=="3" call :lancer serveur_ctf 1 "AnnoeuLan - CTF avec classes"
-if "%choix%"=="4" call :lancer serveur_dm 0 "AnnoeuLan - DM jeu de base"
-if "%choix%"=="5" call :lancer serveur_tdm 0 "AnnoeuLan - TDM jeu de base"
-if "%choix%"=="6" call :lancer serveur_ctf 0 "AnnoeuLan - CTF jeu de base"
-if "%choix%"=="0" exit /b
+if "!choix!"=="1" call :lancer serveur_dm 1 "AnnoeuLan - DM avec classes"
+if "!choix!"=="2" call :lancer serveur_tdm 1 "AnnoeuLan - TDM avec classes"
+if "!choix!"=="3" call :lancer serveur_ctf 1 "AnnoeuLan - CTF avec classes"
+if "!choix!"=="4" call :lancer serveur_dm 0 "AnnoeuLan - DM jeu de base"
+if "!choix!"=="5" call :lancer serveur_tdm 0 "AnnoeuLan - TDM jeu de base"
+if "!choix!"=="6" call :lancer serveur_ctf 0 "AnnoeuLan - CTF jeu de base"
+if "!choix!"=="0" exit /b
 goto menu
 
 :lancer

@@ -27,7 +27,7 @@
 void CMenus::GetSwitchTeamInfo(CSwitchTeamInfo *pInfo)
 {
 	pInfo->m_aNotification[0] = 0;
-	int TeamMod = m_pClient->m_aClients[m_pClient->m_LocalClientID].m_Team != TEAM_SPECTATORS ? -1 : 0;
+	int TeamMod = m_pClient->m_LocalClientID != -1 && m_pClient->m_aClients[m_pClient->m_LocalClientID].m_Team != TEAM_SPECTATORS ? -1 : 0;
 	pInfo->m_AllowSpec = true;
 	pInfo->m_TimeLeft = 0;
 
@@ -89,7 +89,7 @@ void CMenus::RenderGame(CUIRect MainView)
 		ButtonRow.VMargin(Spacing, &ButtonRow);
 
 		// specator button
-		int Team = m_pClient->m_aClients[m_pClient->m_LocalClientID].m_Team;
+		int Team = m_pClient->m_LocalClientID != -1 ? m_pClient->m_aClients[m_pClient->m_LocalClientID].m_Team : (int)TEAM_SPECTATORS;
 		if(!Info.m_AllowSpec && Team != TEAM_SPECTATORS)
 		{
 			if(Info.m_TimeLeft)
@@ -733,7 +733,7 @@ void CMenus::RenderServerControl(CUIRect MainView)
 		return;
 	}
 
-	if(m_pClient->m_aClients[m_pClient->m_LocalClientID].m_Team == TEAM_SPECTATORS)
+	if(m_pClient->m_LocalClientID == -1 || m_pClient->m_aClients[m_pClient->m_LocalClientID].m_Team == TEAM_SPECTATORS)
 		pNotification = Localize("Spectators aren't allowed to start a vote.");
 
 	// render background
@@ -744,7 +744,7 @@ void CMenus::RenderServerControl(CUIRect MainView)
 	// render page
 	if(s_ControlPage == 0)
 		// double click triggers vote if not spectating
-		doCallVote = RenderServerControlServer(MainView) && m_pClient->m_aClients[m_pClient->m_LocalClientID].m_Team != TEAM_SPECTATORS; 
+		doCallVote = RenderServerControlServer(MainView) && m_pClient->m_LocalClientID != -1 && m_pClient->m_aClients[m_pClient->m_LocalClientID].m_Team != TEAM_SPECTATORS; 
 	else if(s_ControlPage == 1)
 		RenderServerControlKick(MainView, false);
 	else if(s_ControlPage == 2)
@@ -755,7 +755,7 @@ void CMenus::RenderServerControl(CUIRect MainView)
 	Extended.HSplitTop(20.0f, &Note, &Extended);
 	Extended.HSplitTop(20.0f, &Bottom, &Extended);
 	{
-		if(Authed || m_pClient->m_aClients[m_pClient->m_LocalClientID].m_Team != TEAM_SPECTATORS)
+		if(Authed || (m_pClient->m_LocalClientID != -1 && m_pClient->m_aClients[m_pClient->m_LocalClientID].m_Team != TEAM_SPECTATORS))
 		{
 			CUIRect Reason, Search, ClearButton, Label;
 			// render search

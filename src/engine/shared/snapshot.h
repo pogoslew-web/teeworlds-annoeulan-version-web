@@ -70,10 +70,13 @@ public:
 	};
 
 private:
-	// TODO: strange arbitrary number
-	short m_aItemSizes[64];
-	int m_aSnapshotDataRate[0xffff];
-	int m_aSnapshotDataUpdates[0xffff];
+	enum
+	{
+		MAX_NETOBJTYPES=64
+	};
+	short m_aItemSizes[MAX_NETOBJTYPES];
+	int m_aSnapshotDataRate[0xffff+1];
+	int m_aSnapshotDataUpdates[0xffff+1];
 	int m_SnapshotCurrent;
 	CData m_Empty;
 
@@ -142,6 +145,7 @@ public:
 
 	CSnapshotItem *GetItem(int Index);
 	int *GetItemData(int Key);
+	int GetItemDataSize(int Key);
 
 	int Finish(void *pSnapdata);
 };
