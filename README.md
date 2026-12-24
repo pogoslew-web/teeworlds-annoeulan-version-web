@@ -9,10 +9,10 @@ reste disponible, et des bots peuvent compléter les équipes.
 
 | Classe | Arme | Munitions | Retour d'une munition | Effet |
 |---|---|---|---|---|
-| Sniper | Fusil de précision | 5 | 4 s | 8 dégâts, très longue portée |
+| Sniper | Fusil de précision | 5 | 4 s | 7 dégâts, très longue portée |
 | Médecin | Pistolet de soin | 10 | 0,7 s | soigne un coéquipier à distance |
 | Ingénieur | Tourelle déployable | 1 | 10 s | tire toute seule, une à la fois |
-| Soutien | Lance-mine | 3 | 5 s | 3 mines de proximité au maximum |
+| Soutien | Lance-mine | 3 | 4 s | 3 mines de proximité au maximum |
 | Chimiste | Lanceur toxique | 6 | 1,8 s | flaque qui ralentit et empoisonne |
 | Assaut | Canon de répulsion | 4 | 1,5 s | repousse les ennemis |
 

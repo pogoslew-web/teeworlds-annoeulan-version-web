@@ -65,7 +65,7 @@ static const CAeClassInfo gs_aAeClasses[NUM_AE_CLASSES] = {
 	{"Sniper", "sniper", "Fusil de précision", "Tir puissant et précis.", "Idéal pour les longues distances.", 4000, {0.96f, 0.45f, 0.45f}},
 	{"Médecin", "medecin", "Pistolet de soin", "Soigne les coéquipiers à distance.", "Un rayon simple et efficace.", 700, {0.60f, 0.92f, 0.62f}},
 	{"Ingénieur", "ingenieur", "Tourelle déployable", "Déploie une tourelle automatique", "pour couvrir une zone.", 10000, {1.00f, 0.61f, 0.30f}},
-	{"Soutien", "soutien", "Lance-mine", "Lance des mines de proximité.", "Idéal pour contrôler des zones clés.", 5000, {0.99f, 0.80f, 0.32f}},
+	{"Soutien", "soutien", "Lance-mine", "Lance des mines de proximité.", "Idéal pour contrôler des zones clés.", 4000, {0.99f, 0.80f, 0.32f}},
 	{"Chimiste", "chimiste", "Lanceur toxique", "Projette des éclaboussures toxiques.", "Ralentit et affaiblit les ennemis.", 1800, {0.47f, 0.85f, 0.40f}},
 	{"Assaut", "assaut", "Canon de répulsion", "Repousse avec une onde de choc.", "Parfait pour le contrôle de terrain.", 1500, {0.49f, 0.75f, 1.00f}},
 };

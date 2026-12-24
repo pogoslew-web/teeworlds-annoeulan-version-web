@@ -204,11 +204,11 @@ static void TestClasses(vec2 A, bool Team)
 	Input(0, vec2(100, 0), WEAPON_LASER, false); Wait(3);
 	Check(C(0)->GetActiveWeapon() == WEAPON_SNIPER, "key of a missing weapon selects the class weapon");
 	Shoot(0, vec2(100, 0), WEAPON_SNIPER);
-	Check(C(Foe) && C(Foe)->GetHealth() == 2, "sniper hits for 8");
+	Check(C(Foe) && C(Foe)->GetHealth() == 10-g_pData->m_Weapons.m_aId[WEAPON_SNIPER].m_Damage, "sniper damage");
 	Check(C(0)->GetAmmo(WEAPON_SNIPER) == 4, "sniper uses ammunition");
 	Shoot(0, vec2(100, 0), WEAPON_SNIPER);
 	Check(C(0)->GetAmmo(WEAPON_SNIPER) == 4, "sniper reload time");
-	Wait(75); Place(Foe, Far); Place(0, A); Wait(1);
+	Wait(g_pData->m_Weapons.m_aId[WEAPON_SNIPER].m_Firedelay*SERVER_TICK_SPEED/1000+5); Place(Foe, Far); Place(0, A); Wait(1);
 	Shoot(0, vec2(100, 0), WEAPON_SNIPER);
 	Check(!C(Foe), "sniper kills with the second shot");
 	Wait(260);
