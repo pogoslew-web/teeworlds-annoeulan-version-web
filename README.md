@@ -19,6 +19,8 @@ Marteau et pistolet sont toujours disponibles. La classe se choisit dans le menu
 (touche `C`) ou dans le chat (`/classe sniper`, `/medecin`...) et change à la
 prochaine réapparition.
 
+Pour les joueurs : [fiche à imprimer (PDF)](other/annoeulan/portable/Fiche-joueur-AnnoeuLan.pdf).
+
 Réglages du serveur
 -------------------
 
