@@ -14,6 +14,9 @@
 #include <game/client/components/flow.h>
 #include <game/client/components/effects.h>
 
+#include <game/ae_zone.h>
+#include <game/client/ae_theme.h>
+
 #include "items.h"
 
 
@@ -430,6 +433,71 @@ void CItems::RenderAeCloud(const CNetObj_AeCloud *pCurrent, int ItemID)
 	m_pClient->m_pEffects->AeToxicDrop(Pos+vec2((frandom()-0.5f)*2*AE_TOXIC_RADIUS, -4.0f), vec2(0, -60.0f), 0.3f*Alpha);
 }
 
+void CItems::RenderAeZone(const CNetObj_AeZone *pCurrent)
+{
+	const float Radius = CAeZoneShape::RADIUS;
+	const float Now = Client()->LocalTime();
+	const vec3 Color = AeZoneColor(pCurrent->m_State);
+	const float Pulse = 0.5f+0.5f*sinf(Now*(pCurrent->m_State == AEZONE_CONTESTED ? 11.0f : 3.0f));
+	CAeZoneShape Shape;
+	Shape.Init(Collision(), vec2(pCurrent->m_X, pCurrent->m_Y));
+
+	// the area, in slices to get a round edge
+	const int Slice = 8;
+	const float Alpha = 0.13f+0.05f*Pulse;
+	Graphics()->BlendNormal();
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor(Color.r*Alpha, Color.g*Alpha, Color.b*Alpha, Alpha);
+	for(int y = 0; y < CAeZoneShape::SIZE; y++)
+		for(int x = 0; x < CAeZoneShape::SIZE; x++)
+		{
+			if(!Shape.m_aaInside[y][x])
+				continue;
+			int End = x;
+			while(End < CAeZoneShape::SIZE && Shape.m_aaInside[y][End])
+				End++;
+			for(int s = 0; s < 32; s += Slice)
+			{
+				const float y0 = (Shape.m_Y+y)*32+s, y1 = y0+Slice;
+				const float w0 = sqrtf(max(0.0f, Radius*Radius-(y0-Shape.m_Pos.y)*(y0-Shape.m_Pos.y)));
+				const float w1 = sqrtf(max(0.0f, Radius*Radius-(y1-Shape.m_Pos.y)*(y1-Shape.m_Pos.y)));
+				const float Left = (Shape.m_X+x)*32, Right = (Shape.m_X+End)*32;
+				const float l0 = clamp(Shape.m_Pos.x-w0, Left, Right), r0 = clamp(Shape.m_Pos.x+w0, Left, Right);
+				const float l1 = clamp(Shape.m_Pos.x-w1, Left, Right), r1 = clamp(Shape.m_Pos.x+w1, Left, Right);
+				if(r0 <= l0 && r1 <= l1)
+					continue;
+				IGraphics::CFreeformItem Item(l0, y0, r0, y0, l1, y1, r1, y1);
+				Graphics()->QuadsDrawFreeform(&Item, 1);
+			}
+			x = End;
+		}
+
+	// the edge, with dashes which go round. Not in the walls
+	const int Segments = 96;
+	for(int i = 0; i < Segments; i++)
+	{
+		const float a = i*2*pi/Segments, b = (i+1)*2*pi/Segments;
+		const vec2 A(cosf(a), sinf(a)), B(cosf(b), sinf(b));
+		const vec2 Middle = Shape.m_Pos+normalize(A+B)*(Radius-2.0f);
+		if(!Shape.Contains(Middle))
+			continue;
+		const float Dash = 0.5f+0.5f*sinf((i/(float)Segments)*2*pi*12-Now*2.5f);
+		for(int k = 0; k < 2; k++)
+		{
+			const float Width = k == 0 ? 14.0f : 3.5f;
+			const float Strength = k == 0 ? 0.10f+0.08f*Pulse : 0.45f+0.45f*Dash;
+			const vec2 a0 = Shape.m_Pos+A*Radius, a1 = Shape.m_Pos+A*(Radius-Width);
+			const vec2 b0 = Shape.m_Pos+B*Radius, b1 = Shape.m_Pos+B*(Radius-Width);
+			Graphics()->SetColor(Color.r*Strength, Color.g*Strength, Color.b*Strength, Strength);
+			IGraphics::CFreeformItem Item(a0.x, a0.y, b0.x, b0.y, a1.x, a1.y, b1.x, b1.y);
+			Graphics()->QuadsDrawFreeform(&Item, 1);
+		}
+	}
+	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+	Graphics()->QuadsEnd();
+}
+
 void CItems::RenderAeEffect(const CNetObj_AeEffect *pCurrent)
 {
 	const float Time = AeSeconds(Client(), pCurrent->m_StartTick);
@@ -542,6 +610,9 @@ void CItems::OnRender()
 {
 	if(Client()->State() < IClient::STATE_ONLINE)
 		return;
+
+	if(m_pClient->m_Snap.m_pAeZone)
+		RenderAeZone(m_pClient->m_Snap.m_pAeZone);
 
 	int Num = Client()->SnapNumItems(IClient::SNAP_CURRENT);
 	for(int i = 0; i < Num; i++)

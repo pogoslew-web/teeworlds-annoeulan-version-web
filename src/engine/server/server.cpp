@@ -331,9 +331,23 @@ void CServer::SetClientCountry(int ClientID, int Country)
 
 void CServer::SetClientScore(int ClientID, int Score)
 {
-	if(ClientID < 0 || ClientID >= MAX_CLIENTS || m_aClients[ClientID].m_State < CClient::STATE_READY)
+	if(ClientID < 0 || ClientID >= MAX_CLIENTS || (m_aClients[ClientID].m_State < CClient::STATE_READY && !m_aClients[ClientID].m_AeBot))
 		return;
 	m_aClients[ClientID].m_Score = Score;
+}
+
+bool CServer::AeSetBot(int ClientID, const char *pName, const char *pClan)
+{
+	if(ClientID < 0 || ClientID >= MAX_CLIENTS || m_aClients[ClientID].m_State != CClient::STATE_EMPTY)
+		return false;
+	CClient *pClient = &m_aClients[ClientID];
+	pClient->m_AeBot = pName != 0;
+	str_copy(pClient->m_aName, pName ? pName : "", sizeof(pClient->m_aName));
+	str_copy(pClient->m_aClan, pName && pClan ? pClan : "", sizeof(pClient->m_aClan));
+	pClient->m_Country = -1;
+	pClient->m_Score = 0;
+	pClient->m_Authed = AUTHED_NO;
+	return true;
 }
 
 void CServer::Kick(int ClientID, const char *pReason)
@@ -380,6 +394,7 @@ int CServer::Init()
 		m_aClients[i].m_aName[0] = 0;
 		m_aClients[i].m_aClan[0] = 0;
 		m_aClients[i].m_Country = -1;
+		m_aClients[i].m_AeBot = false;
 		m_aClients[i].m_Snapshots.Init();
 	}
 
@@ -432,6 +447,8 @@ int CServer::GetClientVersion(int ClientID) const
 
 const char *CServer::ClientName(int ClientID) const
 {
+	if(ClientID >= 0 && ClientID < MAX_CLIENTS && m_aClients[ClientID].m_AeBot)
+		return m_aClients[ClientID].m_aName;
 	if(ClientID < 0 || ClientID >= MAX_CLIENTS || m_aClients[ClientID].m_State == CServer::CClient::STATE_EMPTY)
 		return "(invalid)";
 	if(m_aClients[ClientID].m_State == CServer::CClient::STATE_INGAME)
@@ -443,6 +460,8 @@ const char *CServer::ClientName(int ClientID) const
 
 const char *CServer::ClientClan(int ClientID) const
 {
+	if(ClientID >= 0 && ClientID < MAX_CLIENTS && m_aClients[ClientID].m_AeBot)
+		return m_aClients[ClientID].m_aClan;
 	if(ClientID < 0 || ClientID >= MAX_CLIENTS || m_aClients[ClientID].m_State == CServer::CClient::STATE_EMPTY)
 		return "";
 	if(m_aClients[ClientID].m_State == CServer::CClient::STATE_INGAME)
@@ -681,6 +700,7 @@ int CServer::NewClientCallback(int ClientID, void *pUser)
 	{
 		pThis->GameServer()->OnClientDrop(ClientID, "removing dummy");
 	}
+	pThis->m_aClients[ClientID].m_AeBot = false;
 
 	pThis->m_aClients[ClientID].m_State = CClient::STATE_AUTH;
 	pThis->m_aClients[ClientID].m_aName[0] = 0;
@@ -1124,7 +1144,7 @@ void CServer::GenerateServerInfo(CPacker *pPacker, bool IncludeClientInfo)
 	int PlayerCount = 0, ClientCount = 0;
 	for(int i = 0; i < MAX_CLIENTS; i++)
 	{
-		if(m_aClients[i].m_State != CClient::STATE_EMPTY)
+		if(m_aClients[i].m_State != CClient::STATE_EMPTY || m_aClients[i].m_AeBot)
 		{
 			if(GameServer()->IsClientPlayer(i))
 				PlayerCount++;
@@ -1151,7 +1171,7 @@ void CServer::GenerateServerInfo(CPacker *pPacker, bool IncludeClientInfo)
 
 	pPacker->AddInt(Config()->m_SvSkillLevel);	// server skill level
 	pPacker->AddInt(PlayerCount); // num players
-	pPacker->AddInt(Config()->m_SvPlayerSlots); // max players
+	pPacker->AddInt(max(PlayerCount, Config()->m_SvPlayerSlots)); // max players
 	pPacker->AddInt(ClientCount); // num clients
 	pPacker->AddInt(max(ClientCount, Config()->m_SvMaxClients)); // max clients
 
@@ -1159,13 +1179,13 @@ void CServer::GenerateServerInfo(CPacker *pPacker, bool IncludeClientInfo)
 	{
 		for(int i = 0; i < MAX_CLIENTS; i++)
 		{
-			if(m_aClients[i].m_State != CClient::STATE_EMPTY)
+			if(m_aClients[i].m_State != CClient::STATE_EMPTY || m_aClients[i].m_AeBot)
 			{
 				pPacker->AddString(ClientName(i), MAX_NAME_LENGTH); // client name
 				pPacker->AddString(ClientClan(i), MAX_CLAN_LENGTH); // client clan
 				pPacker->AddInt(m_aClients[i].m_Country); // client country
 				pPacker->AddInt(m_aClients[i].m_Score); // client score
-				pPacker->AddInt(GameServer()->IsClientPlayer(i)?0:1); // flag spectator=1, bot=2 (player=0)
+				pPacker->AddInt((GameServer()->IsClientPlayer(i)?0:1)|(m_aClients[i].m_AeBot?2:0)); // flag spectator=1, bot=2 (player=0)
 			}
 		}
 	}
@@ -1335,13 +1355,13 @@ void CServer::AePipeUpdate()
 	if(time_get() < m_AePipeTime)
 		return;
 	m_AePipeTime = time_get()+time_freq()/2;
-	str_format(aBuf, sizeof(aBuf), "S\t%s\t%s", GameServer()->GameType(), m_aCurrentMap);
+	str_format(aBuf, sizeof(aBuf), "S\t%s\t%s\t%d\t%d", GameServer()->GameType(), m_aCurrentMap, Config()->m_SvAeBots, Config()->m_SvAeBotLevel);
 	m_pAePipe->WriteLine(aBuf);
 	for(int i = 0; i < MAX_CLIENTS; i++)
 	{
-		if(m_aClients[i].m_State < CClient::STATE_CONNECTING)
+		if(m_aClients[i].m_State < CClient::STATE_CONNECTING && !m_aClients[i].m_AeBot)
 			continue;
-		const bool Ingame = m_aClients[i].m_State == CClient::STATE_INGAME;
+		const bool Ingame = m_aClients[i].m_State == CClient::STATE_INGAME || m_aClients[i].m_AeBot;
 		int Team = -1, Class = -1;
 		if(Ingame)
 			GameServer()->AeClientInfo(i, &Team, &Class);

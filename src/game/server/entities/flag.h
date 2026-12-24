@@ -28,6 +28,7 @@ public:
 
 	/* Getters */
 	int GetTeam() const				{ return m_Team; }
+	vec2 GetStandPos() const		{ return m_StandPos; }
 	bool IsAtStand() const			{ return m_AtStand; }
 	CCharacter *GetCarrier() const	{ return m_pCarrier; }
 	int GetGrabTick() const			{ return m_GrabTick; }

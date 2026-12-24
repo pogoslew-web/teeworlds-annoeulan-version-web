@@ -95,6 +95,20 @@ public:
 
 	int m_InactivityTickCounter;
 
+	// what the player did in this match, for the awards at the end
+	struct CAeStats
+	{
+		int m_Kills;
+		int m_Deaths;
+		int m_Damage;
+		int m_Healed;
+		int m_aWeaponKills[NUM_WEAPONS];
+		int m_ZoneTicks;
+		int m_Flags; // captured
+		int m_Streak;
+		int m_BestStreak;
+	} m_AeStats;
+
 	// class mode
 	int m_AeClass;
 	int m_AeNextClass; // applied with the next spawn

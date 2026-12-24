@@ -8,6 +8,7 @@
 #include <generated/client_data.h>
 #include <game/client/ae_theme.h>
 #include <game/layers.h>
+#include <game/ae_zone.h>
 #include <game/annoeulan.h>
 #include <game/client/gameclient.h>
 #include <game/client/animstate.h>
@@ -763,6 +764,86 @@ void CHud::RenderAeEquipment(const CNetObj_Character *pCharacter, int ClientID)
 	TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
 }
 
+// state of the zone below the clock and an arrow which shows the way
+void CHud::RenderAeZone()
+{
+	const CNetObj_AeZone *pZone = m_pClient->m_Snap.m_pAeZone;
+	if(!pZone || m_pClient->m_Snap.m_pGameData->m_GameStateFlags&(GAMESTATEFLAG_ROUNDOVER|GAMESTATEFLAG_GAMEOVER))
+		return;
+
+	const vec3 Color = AeZoneColor(pZone->m_State);
+	const float Half = m_Width/2;
+	if(!m_pClient->m_pScoreboard->IsActive())
+	{
+		static const char *s_apStates[] = {"Zone libre", "Zone tenue par les rouges", "Zone tenue par les bleus", "Zone disputée"};
+		char aBuf[64];
+		str_copy(aBuf, s_apStates[pZone->m_State], sizeof(aBuf));
+		const int Left = pZone->m_MoveTick ? (pZone->m_MoveTick-Client()->GameTick()+Client()->GameTickSpeed()-1)/Client()->GameTickSpeed() : 0;
+		char aLeft[32] = {0};
+		if(Left > 0)
+			str_format(aLeft, sizeof(aLeft), Left <= 10 ? "se déplace dans %d s" : "%d s", Left);
+		const float Size = 7.0f, Space = aLeft[0] ? 6.0f : 0.0f;
+		const float w0 = TextRender()->TextWidth(0, Size, aBuf, -1, -1.0f), w1 = aLeft[0] ? TextRender()->TextWidth(0, Size, aLeft, -1, -1.0f) : 0.0f;
+		const float w = w0+w1+Space+20.0f;
+		CUIRect Rect = {Half-w/2, 16.0f, w, 12.0f};
+		Graphics()->BlendNormal();
+		RenderTools()->DrawUIRect(&Rect, vec4(0.05f, 0.11f, 0.20f, 0.62f), CUI::CORNER_ALL, 6.0f);
+		CUIRect Dot = {Rect.x+5.0f, Rect.y+3.5f, 5.0f, 5.0f};
+		RenderTools()->DrawUIRect(&Dot, vec4(Color.r, Color.g, Color.b, 1.0f), CUI::CORNER_ALL, 2.5f);
+		TextRender()->Text(0, Rect.x+14.0f, Rect.y+1.2f, Size, aBuf, -1.0f);
+		if(aLeft[0])
+		{
+			if(Left <= 10)
+				TextRender()->TextColor(1.0f, 0.78f, 0.13f, 1.0f);
+			else
+				TextRender()->TextColor(1.0f, 1.0f, 1.0f, 0.6f);
+			TextRender()->Text(0, Rect.x+14.0f+w0+Space, Rect.y+1.2f, Size, aLeft, -1.0f);
+			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+		}
+	}
+
+	// from the world to the screen
+	float aPoints[4];
+	const vec2 Center = *m_pClient->m_pCamera->GetCenter();
+	RenderTools()->MapScreenToWorld(Center.x, Center.y, 1.0f, 1.0f, 0.0f, 0.0f, Graphics()->ScreenAspect(), m_pClient->m_pCamera->GetZoom(), aPoints);
+	const vec2 Way = vec2(pZone->m_X, pZone->m_Y)-Center;
+	const float Scale = m_Width/(aPoints[2]-aPoints[0]);
+	const vec2 Pos = Way*Scale;
+	// not on the score and not on the health
+	const float EdgeX = Half-(Pos.x > 0 ? 50.0f : 26.0f), EdgeY = m_Height/2-(Pos.y < 0 ? 50.0f : 36.0f);
+	// a part of the zone can be seen already
+	const float Seen = CAeZoneShape::RADIUS*Scale*0.5f;
+	if(absolute(Pos.x) < Half+Seen && absolute(Pos.y) < m_Height/2+Seen)
+		return;
+	const float Shrink = min(EdgeX/max(absolute(Pos.x), 0.1f), EdgeY/max(absolute(Pos.y), 0.1f));
+	const vec2 Dir = normalize(Pos);
+	const vec2 Side(-Dir.y, Dir.x);
+	const vec2 Tip = vec2(Half, m_Height/2)+Pos*Shrink+Dir*(2.0f*sinf(Client()->LocalTime()*6.0f));
+	Graphics()->BlendNormal();
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	for(int k = 0; k < 2; k++)
+	{
+		// dark edge first
+		const float Grow = k == 0 ? 1.8f : 0.0f;
+		const vec2 Front = Tip+Dir*(7.0f+Grow*1.4f), Back = Tip-Dir*(2.5f+Grow*0.3f);
+		const vec2 Left = Tip-Dir*(6.0f+Grow*0.9f)-Side*(6.5f+Grow), Right = Tip-Dir*(6.0f+Grow*0.9f)+Side*(6.5f+Grow);
+		if(k == 0)
+			Graphics()->SetColor(0.0f, 0.0f, 0.0f, 0.55f);
+		else
+			Graphics()->SetColor(Color.r, Color.g, Color.b, 1.0f);
+		IGraphics::CFreeformItem Item(Left.x, Left.y, Front.x, Front.y, Back.x, Back.y, Right.x, Right.y);
+		Graphics()->QuadsDrawFreeform(&Item, 1);
+	}
+	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+	Graphics()->QuadsEnd();
+	char aBuf[16];
+	str_format(aBuf, sizeof(aBuf), "%d m", (int)(length(Way)/64.0f));
+	const float w = TextRender()->TextWidth(0, 6.0f, aBuf, -1, -1.0f);
+	const vec2 Text = Tip-Dir*15.0f;
+	TextRender()->Text(0, Text.x-w/2, Text.y-4.0f, 6.0f, aBuf, -1.0f);
+}
+
 void CHud::RenderSpectatorHud()
 {
 	// draw the box
@@ -962,6 +1043,7 @@ void CHud::OnRender()
 		RenderStartCountdown();
 		RenderDeadNotification();
 		RenderSuddenDeath();
+		RenderAeZone();
 		RenderScoreHud();
 		RenderWarmupTimer();
 		RenderFps();

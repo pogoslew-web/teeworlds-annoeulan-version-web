@@ -26,6 +26,7 @@ public:
 	// general
 	virtual void Snap(int SnappingClient);
 	virtual void Tick();
+	virtual class CFlag *AeFlag(int Team) const { return m_apFlags[Team]; }
 };
 
 #endif

@@ -89,6 +89,10 @@ public:
 	class CPlayer *m_apPlayers[MAX_CLIENTS];
 
 	class IGameController *m_pController;
+	class CAeBots *m_pAeBots;
+	class CAeNav *m_pAeNav;
+	class CAeNav *AeNav(); // created when it is needed for the first time
+	int AeNumBots() const;
 	CGameWorld m_World;
 	CCommandManager m_CommandManager;
 
@@ -105,6 +109,7 @@ public:
 	void AeUpdateMode(bool Restart);
 	bool AeIsAeClient(int ClientID); // false for clients that only know the original game
 	int AeWeaponFor(int ClientID, int Weapon);
+	int AeSoundFor(int ClientID, int Sound);
 	float AeViewScale(int ClientID);
 	bool AeIsEnemy(int Owner, int OwnerTeam, int ClientID);
 	void AeSetClass(int ClientID, int Class);
@@ -112,6 +117,8 @@ public:
 	void AeRemoveDeployables(int ClientID);
 	void AeLoseOwner(int ClientID);
 	int AeNumMines(int ClientID);
+	void AeCountDamage(int From, class CPlayer *pVictim, int Amount);
+	void AeCountKill(int Killer, class CPlayer *pVictim, int Weapon);
 	class CAeTurret *AeFindTurret(int ClientID);
 	class CAeDeployable *AeIntersectDeployable(vec2 Pos0, vec2 Pos1, float Radius, int From, int FromTeam, vec2 *pHitPos);
 	bool AeDamageDeployables(vec2 Pos, float Radius, int Damage, int From, int FromTeam);

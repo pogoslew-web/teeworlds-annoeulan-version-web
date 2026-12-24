@@ -6,6 +6,7 @@
 
 #include "entities/character.h"
 #include "entities/pickup.h"
+#include "ae_bots.h"
 #include "gamecontext.h"
 #include "gamecontroller.h"
 #include "player.h"
@@ -43,6 +44,9 @@ IGameController::IGameController(CGameContext *pGameServer)
 	m_GameInfo.m_MatchNum = (str_length(Config()->m_SvMaprotation) && Config()->m_SvMatchesPerMap) ? Config()->m_SvMatchesPerMap : 0;
 	m_GameInfo.m_ScoreLimit = Config()->m_SvScorelimit;
 	m_GameInfo.m_TimeLimit = Config()->m_SvTimelimit;
+
+	for(int i = 0; i < NUM_AEAWARDS; i++)
+		m_aAeAwardIDs[i] = -1;
 
 	// map
 	m_aMapWish[0] = 0;
@@ -331,6 +335,9 @@ void IGameController::OnPlayerDisconnect(CPlayer *pPlayer)
 	pPlayer->OnDisconnect();
 
 	int ClientID = pPlayer->GetCID();
+	for(int i = 0; i < NUM_AEAWARDS; i++)
+		if(m_aAeAwardIDs[i] == ClientID)
+			m_aAeAwardIDs[i] = -1;
 	if(Server()->ClientIngame(ClientID))
 	{
 		char aBuf[128];
@@ -408,6 +415,7 @@ void IGameController::OnReset()
 			if(m_RoundCount == 0)
 			{
 				GameServer()->m_apPlayers[i]->m_Score = 0;
+				mem_zero(&GameServer()->m_apPlayers[i]->m_AeStats, sizeof(GameServer()->m_apPlayers[i]->m_AeStats));
 				GameServer()->m_apPlayers[i]->m_ScoreStartTick = Server()->Tick();
 			}
 			GameServer()->m_apPlayers[i]->m_IsReadyToPlay = true;
@@ -630,6 +638,50 @@ void IGameController::SetGameState(EGameState GameState, int Timer)
 	}
 }
 
+void IGameController::AeFindAwards()
+{
+	for(int a = 0; a < NUM_AEAWARDS; a++)
+	{
+		m_aAeAwardIDs[a] = -1;
+		m_aAeAwardValues[a] = 0;
+		for(int i = 0; i < MAX_CLIENTS; i++)
+		{
+			const CPlayer *pPlayer = GameServer()->m_apPlayers[i];
+			if(!pPlayer || pPlayer->GetTeam() == TEAM_SPECTATORS)
+				continue;
+			const CPlayer::CAeStats *pStats = &pPlayer->m_AeStats;
+			int Value = 0;
+			switch(a)
+			{
+			case AEAWARD_BEST: Value = pPlayer->m_Score; break;
+			case AEAWARD_HEALER: Value = pStats->m_Healed; break;
+			case AEAWARD_MINES: Value = pStats->m_aWeaponKills[WEAPON_SUPPORT]; break;
+			case AEAWARD_TURRET: Value = pStats->m_aWeaponKills[WEAPON_ENGINEER]; break;
+			case AEAWARD_SNIPER: Value = pStats->m_aWeaponKills[WEAPON_SNIPER]; break;
+			case AEAWARD_ZONE: Value = pStats->m_ZoneTicks/Server()->TickSpeed(); break;
+			case AEAWARD_FLAGS: Value = pStats->m_Flags; break;
+			case AEAWARD_STREAK: Value = pStats->m_BestStreak >= 3 ? pStats->m_BestStreak : 0; break;
+			case AEAWARD_DAMAGE: Value = pStats->m_Damage; break;
+			}
+			if(Value > m_aAeAwardValues[a])
+			{
+				m_aAeAwardIDs[a] = i;
+				m_aAeAwardValues[a] = Value;
+			}
+		}
+	}
+
+	// the original clients only get a line of text
+	if(m_aAeAwardIDs[AEAWARD_BEST] >= 0)
+	{
+		char aBuf[128];
+		str_format(aBuf, sizeof(aBuf), "Meilleur joueur : %s (%d points)", Server()->ClientName(m_aAeAwardIDs[AEAWARD_BEST]), m_aAeAwardValues[AEAWARD_BEST]);
+		for(int i = 0; i < MAX_CLIENTS; i++)
+			if(Server()->ClientIngame(i) && !GameServer()->AeIsAeClient(i))
+				GameServer()->AeSendTo(i, aBuf);
+	}
+}
+
 void IGameController::StartMatch()
 {
 	ResetGame();
@@ -724,6 +776,20 @@ void IGameController::Snap(int SnappingClient)
 
 		pGameDataTeam->m_TeamscoreRed = m_aTeamscore[TEAM_RED];
 		pGameDataTeam->m_TeamscoreBlue = m_aTeamscore[TEAM_BLUE];
+	}
+
+	if(m_GameState == IGS_END_MATCH && GameServer()->AeIsAeClient(SnappingClient))
+	{
+		for(int i = 0; i < NUM_AEAWARDS; i++)
+		{
+			if(m_aAeAwardIDs[i] < 0)
+				continue;
+			CNetObj_AeAward *pAward = static_cast<CNetObj_AeAward *>(Server()->SnapNewItem(NETOBJTYPE_AEAWARD, i, sizeof(CNetObj_AeAward)));
+			if(!pAward)
+				break;
+			pAward->m_ClientID = m_aAeAwardIDs[i];
+			pAward->m_Value = m_aAeAwardValues[i];
+		}
 	}
 
 	// demo recording
@@ -1111,6 +1177,12 @@ bool IGameController::CanChangeTeam(CPlayer *pPlayer, int JoinTeam) const
 	aPlayerCount[JoinTeam]++;
 	if(pPlayer->GetTeam() != TEAM_SPECTATORS)
 		aPlayerCount[JoinTeam^1]--;
+	// a bot changes to the other side in exchange
+	if(!GameServer()->m_pAeBots->IsBot(pPlayer->GetCID()) && GameServer()->m_pAeBots->NumInTeam(JoinTeam))
+	{
+		aPlayerCount[JoinTeam]--;
+		aPlayerCount[JoinTeam^1]++;
+	}
 
 	// check if the player-difference decreases or is smaller than 2
 	return aPlayerCount[JoinTeam]-aPlayerCount[JoinTeam^1] < NUM_TEAMS;
@@ -1123,6 +1195,9 @@ bool IGameController::CanJoinTeam(int Team, int NotThisID) const
 
 	// check if there're enough player slots left
 	int TeamMod = GameServer()->m_apPlayers[NotThisID] && GameServer()->m_apPlayers[NotThisID]->GetTeam() != TEAM_SPECTATORS ? -1 : 0;
+	// bots make room
+	if(!GameServer()->m_pAeBots->IsBot(NotThisID))
+		TeamMod -= GameServer()->m_pAeBots->Num();
 	return TeamMod+m_aTeamSize[TEAM_RED]+m_aTeamSize[TEAM_BLUE] < Config()->m_SvPlayerSlots;
 }
 

@@ -7,6 +7,8 @@
 #include "entities/ae_deployables.h"
 #include "entities/character.h"
 #include "entities/projectile.h"
+#include "ae_bots.h"
+#include "ae_nav.h"
 #include "gamecontext.h"
 #include "gamecontroller.h"
 #include "player.h"
@@ -17,7 +19,7 @@
 void CGameContext::AeUpdateMode(bool Restart)
 {
 	const char *pType = m_pController->GetGameType();
-	bool Active = Config()->m_SvAeClasses && (str_comp(pType, "DM") == 0 || str_comp(pType, "TDM") == 0 || str_comp(pType, "CTF") == 0);
+	bool Active = Config()->m_SvAeClasses && (str_comp(pType, "DM") == 0 || str_comp(pType, "TDM") == 0 || str_comp(pType, "CTF") == 0 || str_comp(pType, "ZONE") == 0);
 	if(Active == m_AeActive)
 		return;
 
@@ -62,6 +64,29 @@ int CGameContext::AeWeaponFor(int ClientID, int Weapon)
 	return s_aReplacement[Weapon-WEAPON_SNIPER];
 }
 
+int CGameContext::AeSoundFor(int ClientID, int Sound)
+{
+	if(Sound < SOUND_AE_SNIPER_FIRE || AeIsAeClient(ClientID))
+		return Sound;
+	switch(Sound)
+	{
+	case SOUND_AE_SNIPER_FIRE: return SOUND_LASER_FIRE;
+	case SOUND_AE_HEAL: return SOUND_PICKUP_HEALTH;
+	case SOUND_AE_HEAL_EMPTY: return SOUND_HOOK_LOOP;
+	case SOUND_AE_TURRET_BUILD: return SOUND_PICKUP_GRENADE;
+	case SOUND_AE_TURRET_FIRE: return SOUND_GUN_FIRE;
+	case SOUND_AE_TURRET_BREAK: return SOUND_GRENADE_EXPLODE;
+	case SOUND_AE_MINE_THROW: return SOUND_GRENADE_FIRE;
+	case SOUND_AE_MINE_LAND: return SOUND_HOOK_ATTACH_GROUND;
+	case SOUND_AE_MINE_ARM: return SOUND_WEAPON_SWITCH;
+	case SOUND_AE_MINE_EXPLODE: return SOUND_GRENADE_EXPLODE;
+	case SOUND_AE_TOXIC_FIRE: return SOUND_HOOK_ATTACH_PLAYER;
+	case SOUND_AE_TOXIC_SPLASH: return SOUND_PLAYER_SPAWN;
+	case SOUND_AE_WAVE: return SOUND_SHOTGUN_FIRE;
+	}
+	return SOUND_WEAPON_SPAWN;
+}
+
 float CGameContext::AeViewScale(int ClientID)
 {
 	if(!m_AeActive || !m_apPlayers[ClientID])
@@ -79,6 +104,54 @@ bool CGameContext::AeIsEnemy(int Owner, int OwnerTeam, int ClientID)
 		return false;
 	return !m_pController->IsTeamplay() || m_apPlayers[ClientID]->GetTeam() != OwnerTeam;
 }
+
+CAeNav *CGameContext::AeNav()
+{
+	if(!m_pAeNav)
+		m_pAeNav = new CAeNav(&m_Collision);
+	return m_pAeNav;
+}
+
+#if defined(CONF_AE_SELFTEST)
+int g_aaAeBench[NUM_AE_CLASSES][5]; // kills, deaths, damage, healed, ticks alive
+int g_aAeBenchWeapons[NUM_WEAPONS];
+#endif
+
+void CGameContext::AeCountDamage(int From, CPlayer *pVictim, int Amount)
+{
+	if(From < 0 || !m_apPlayers[From] || m_apPlayers[From] == pVictim || Amount <= 0)
+		return;
+	m_apPlayers[From]->m_AeStats.m_Damage += Amount;
+#if defined(CONF_AE_SELFTEST)
+	g_aaAeBench[m_apPlayers[From]->m_AeClass][2] += Amount;
+#endif
+}
+
+void CGameContext::AeCountKill(int Killer, CPlayer *pVictim, int Weapon)
+{
+	if(Weapon == WEAPON_GAME)
+		return; // changed the team or left
+	pVictim->m_AeStats.m_Deaths++;
+	pVictim->m_AeStats.m_Streak = 0;
+#if defined(CONF_AE_SELFTEST)
+	g_aaAeBench[pVictim->m_AeClass][1]++;
+#endif
+	if(Killer < 0 || !m_apPlayers[Killer] || m_apPlayers[Killer] == pVictim || (m_pController->IsTeamplay() && m_apPlayers[Killer]->GetTeam() == pVictim->GetTeam()))
+		return;
+	CPlayer::CAeStats *pStats = &m_apPlayers[Killer]->m_AeStats;
+	pStats->m_Kills++;
+	pStats->m_Streak++;
+	pStats->m_BestStreak = max(pStats->m_BestStreak, pStats->m_Streak);
+	if(Weapon >= 0 && Weapon < NUM_WEAPONS)
+		pStats->m_aWeaponKills[Weapon]++;
+#if defined(CONF_AE_SELFTEST)
+	g_aaAeBench[m_apPlayers[Killer]->m_AeClass][0]++;
+	if(Weapon >= 0 && Weapon < NUM_WEAPONS)
+		g_aAeBenchWeapons[Weapon]++;
+#endif
+}
+
+int CGameContext::AeNumBots() const { return m_pAeBots ? m_pAeBots->Num() : 0; }
 
 //////////////////////////////////////////////////
 // class selection
@@ -242,7 +315,7 @@ bool CGameContext::AeDamageDeployables(vec2 Pos, float Radius, int Damage, int F
 
 void CGameContext::AeToxicSplash(vec2 Pos, int Owner, int OwnerTeam, int Damage)
 {
-	CreateSound(Pos, SOUND_PLAYER_SPAWN);
+	CreateSound(Pos, SOUND_AE_TOXIC_SPLASH);
 
 	// direct splash
 	CCharacter *apEnts[MAX_CLIENTS];
@@ -416,7 +489,7 @@ void CCharacter::AeFire(vec2 Direction)
 			CCharacter *pTarget = GameWorld()->IntersectCharacter(m_Pos, To, 0.0f, To, this);
 			CAeDeployable *pDeployable = GameServer()->AeIntersectDeployable(m_Pos, To, 0.0f, CID, Team, &To);
 			new CAeEffect(GameWorld(), AEEFFECT_SNIPER, m_Pos+Direction*min(90.0f, distance(m_Pos, To)*0.5f), To);
-			GameServer()->CreateSound(m_Pos, SOUND_LASER_FIRE);
+			GameServer()->CreateSound(m_Pos, SOUND_AE_SNIPER_FIRE);
 			if(pDeployable)
 				pDeployable->TakeDamage(Damage, CID);
 			else if(pTarget)
@@ -450,15 +523,20 @@ void CCharacter::AeFire(vec2 Direction)
 			if(pTarget)
 			{
 				pTarget->IncreaseHealth(1);
+				m_pPlayer->m_AeStats.m_Healed++;
+#if defined(CONF_AE_SELFTEST)
+				extern int g_aaAeBench[NUM_AE_CLASSES][5];
+				g_aaAeBench[AE_CLASS_MEDIC][3]++;
+#endif
 				pTarget->SetEmote(EMOTE_HAPPY, Server()->Tick()+Server()->TickSpeed()/2);
 				To = pTarget->GetPos();
-				GameServer()->CreateSound(To, SOUND_PICKUP_HEALTH);
+				GameServer()->CreateSound(To, SOUND_AE_HEAL);
 			}
 			else
 			{
 				// nobody to heal: doesn't use up any charge
 				GameServer()->Collision()->IntersectLine(m_Pos, To, 0, &To);
-				GameServer()->CreateSound(m_Pos, SOUND_HOOK_LOOP);
+				GameServer()->CreateSound(m_Pos, SOUND_AE_HEAL_EMPTY);
 				m_aWeapons[WEAPON_MEDIC].m_Ammo++;
 			}
 			new CAeEffect(GameWorld(), AEEFFECT_HEAL, m_Pos, To);
@@ -472,7 +550,7 @@ void CCharacter::AeFire(vec2 Direction)
 			if(GameServer()->Collision()->TestBox(Pos, vec2(CAeTurret::SIZE, CAeTurret::SIZE)) || GameServer()->Collision()->IntersectLine(m_Pos, Pos, 0, 0))
 				Pos = m_Pos;
 			new CAeTurret(GameWorld(), CID, Pos, Direction);
-			GameServer()->CreateSound(m_Pos, SOUND_PICKUP_GRENADE);
+			GameServer()->CreateSound(m_Pos, SOUND_AE_TURRET_BUILD);
 		} break;
 
 		case WEAPON_SUPPORT:
@@ -491,20 +569,20 @@ void CCharacter::AeFire(vec2 Direction)
 				}
 			}
 			new CAeMine(GameWorld(), CID, m_Pos, Direction*15.0f);
-			GameServer()->CreateSound(m_Pos, SOUND_GRENADE_FIRE);
+			GameServer()->CreateSound(m_Pos, SOUND_AE_MINE_THROW);
 		} break;
 
 		case WEAPON_CHEMIST:
 		{
 			new CProjectile(GameWorld(), WEAPON_CHEMIST, CID, m_Pos+Direction*GetProximityRadius()*0.75f, Direction,
 				(int)(Server()->TickSpeed()*GameServer()->Tuning()->m_GrenadeLifetime), Damage, false, 0, -1, WEAPON_CHEMIST);
-			GameServer()->CreateSound(m_Pos, SOUND_HOOK_ATTACH_PLAYER);
+			GameServer()->CreateSound(m_Pos, SOUND_AE_TOXIC_FIRE);
 		} break;
 
 		case WEAPON_ASSAULT:
 		{
 			new CAeEffect(GameWorld(), AEEFFECT_WAVE, m_Pos, m_Pos+Direction*(float)AE_WAVE_REACH);
-			GameServer()->CreateSound(m_Pos, SOUND_SHOTGUN_FIRE);
+			GameServer()->CreateSound(m_Pos, SOUND_AE_WAVE);
 
 			CCharacter *apEnts[MAX_CLIENTS];
 			int Num = GameWorld()->FindEntities(m_Pos, AE_WAVE_REACH, (CEntity**)apEnts, MAX_CLIENTS, CGameWorld::ENTTYPE_CHARACTER);

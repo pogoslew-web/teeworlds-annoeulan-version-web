@@ -59,7 +59,7 @@ void CAeTurret::TakeDamage(int Dmg, int From)
 	{
 		// the wreck explodes, but doesn't hurt anyone
 		GameServer()->CreateExplosion(m_Pos, m_Owner, WEAPON_ENGINEER, 0);
-		GameServer()->CreateSound(m_Pos, SOUND_GRENADE_EXPLODE);
+		GameServer()->CreateSound(m_Pos, SOUND_AE_TURRET_BREAK);
 		GameWorld()->DestroyEntity(this);
 	}
 }
@@ -118,7 +118,7 @@ void CAeTurret::Tick()
 	new CProjectile(GameWorld(), WEAPON_GUN, m_Owner, m_Pos, m_Aim,
 		(int)(Server()->TickSpeed()*GameServer()->Tuning()->m_GunLifetime),
 		g_pData->m_Weapons.m_aId[WEAPON_ENGINEER].m_Damage, false, 0, -1, WEAPON_ENGINEER);
-	GameServer()->CreateSound(m_Pos, SOUND_GUN_FIRE);
+	GameServer()->CreateSound(m_Pos, SOUND_AE_TURRET_FIRE);
 	m_AttackTick = Server()->Tick();
 	m_Reload = AE_TURRET_DELAY*Server()->TickSpeed()/1000;
 }
@@ -177,7 +177,7 @@ void CAeMine::Explode()
 		return;
 
 	GameWorld()->DestroyEntity(this);
-	GameServer()->CreateSound(m_Pos, SOUND_GRENADE_EXPLODE);
+	GameServer()->CreateSound(m_Pos, SOUND_AE_MINE_EXPLODE);
 	GameServer()->CreateExplosion(m_Pos, m_Owner, WEAPON_SUPPORT, g_pData->m_Weapons.m_aId[WEAPON_SUPPORT].m_Damage);
 }
 
@@ -218,7 +218,7 @@ void CAeMine::Tick()
 				m_Side = AE_SIDE_RIGHT;
 			else if(pCollision->CheckPoint(m_Pos.x, m_Pos.y-3))
 				m_Side = AE_SIDE_CEILING;
-			GameServer()->CreateSound(m_Pos, SOUND_HOOK_ATTACH_GROUND);
+			GameServer()->CreateSound(m_Pos, SOUND_AE_MINE_LAND);
 		}
 		else
 			m_Pos = To;
@@ -231,7 +231,7 @@ void CAeMine::Tick()
 	if(m_ArmTicks > 0)
 	{
 		if(--m_ArmTicks == 0)
-			GameServer()->CreateSound(m_Pos, SOUND_WEAPON_SWITCH);
+			GameServer()->CreateSound(m_Pos, SOUND_AE_MINE_ARM);
 		return;
 	}
 

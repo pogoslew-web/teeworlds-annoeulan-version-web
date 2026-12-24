@@ -16,6 +16,7 @@
 #include <game/client/ui.h>
 #include <game/client/components/countryflags.h>
 #include <game/client/components/motd.h>
+#include <game/client/components/sounds.h>
 #include <game/client/components/stats.h>
 
 #include "menus.h"
@@ -699,6 +700,111 @@ void CScoreboard::RenderRecordingNotification(float x)
 	TextRender()->Text(0, x+50.0f, 10.0f, 20.0f, aBuf, -1.0f);
 }
 
+// the best players of the match, below the score board
+void CScoreboard::RenderAeAwards()
+{
+	static const char *s_apTitles[NUM_AEAWARDS] = {"Meilleur joueur", "Meilleur soigneur", "Mines réussies", "Roi des tourelles", "Tireur d'élite", "Gardien de la zone", "Drapeaux capturés", "Plus belle série", "Plus de dégâts"};
+	static const char *s_apValues[NUM_AEAWARDS] = {" points", " PV rendus", " éliminations", " éliminations", " éliminations", " s dans la zone", "", " d'affilée", " dégâts"};
+	static const char *s_apSingle[NUM_AEAWARDS] = {" point", " PV rendu", " élimination", " élimination", " élimination", " s dans la zone", "", "", " dégât"};
+	static float s_Start = -1.0f;
+	static int s_StartTick = -1;
+
+	const CGameClient::CSnapState &Snap = m_pClient->m_Snap;
+	int aTypes[NUM_AEAWARDS];
+	int Num = 0;
+	if(Snap.m_pGameData && Snap.m_pGameData->m_GameStateFlags&GAMESTATEFLAG_GAMEOVER)
+		for(int a = 0; a < NUM_AEAWARDS; a++)
+			if(Snap.m_apAeAwards[a] && m_pClient->m_aClients[Snap.m_apAeAwards[a]->m_ClientID].m_Active)
+				aTypes[Num++] = a;
+	if(!Num)
+	{
+		s_StartTick = -1;
+		return;
+	}
+	if(s_StartTick != Snap.m_pGameData->m_GameStartTick)
+	{
+		// they come in one after the other
+		s_StartTick = Snap.m_pGameData->m_GameStartTick;
+		s_Start = Client()->LocalTime()+0.4f;
+		m_pClient->m_pSounds->Enqueue(CSounds::CHN_GLOBAL, SOUND_AE_AWARD);
+	}
+
+	const CUIRect Screen = *UI()->Screen();
+	const float Space = 6.0f, Height = 52.0f;
+	const float Top = m_TotalRect.y+m_TotalRect.h+10.0f;
+	const float FullWidth = min(Screen.w-20.0f, 731.0f);
+	const int Rows = Num > 5 && Top+2*Height+Space < Screen.h-6.0f ? 2 : 1;
+	const int Columns = Rows == 2 ? (Num+1)/2 : min(Num, 6);
+	const float Width = min(180.0f, (FullWidth-(Columns-1)*Space)/Columns);
+	const float y0 = min(Top, Screen.h-Height-4.0f);
+	for(int i = 0; i < min(Num, Rows*Columns); i++)
+	{
+		const float t = clamp((Client()->LocalTime()-s_Start-i*0.18f)/0.25f, 0.0f, 1.0f);
+		if(t <= 0.0f)
+			break;
+		const int InRow = min(Columns, min(Num, Rows*Columns)-i/Columns*Columns);
+		const float Left = Screen.w/2-(InRow*Width+(InRow-1)*Space)/2;
+		const CNetObj_AeAward *pAward = Snap.m_apAeAwards[aTypes[i]];
+		const int ID = pAward->m_ClientID;
+		const bool Local = ID == m_pClient->m_LocalClientID;
+		CUIRect Card = {Left+(i%Columns)*(Width+Space), y0+(i/Columns)*(Height+Space)+(1.0f-AeSmooth(t))*16.0f, Width, Height};
+		CUIRect Title, Row, Tee;
+		Graphics()->BlendNormal();
+		RenderTools()->DrawUIRect(&Card, vec4(0.05f, 0.11f, 0.20f, 0.92f), CUI::CORNER_ALL, 6.0f);
+		Card.HSplitTop(15.0f, &Title, &Row);
+		const vec4 Color = Local || aTypes[i] == AEAWARD_BEST ? AE_COLOR_ACCENT : AE_COLOR_BUTTON;
+		RenderTools()->DrawUIRect(&Title, Color, CUI::CORNER_T, 6.0f);
+		if(AeIsBright(Color))
+		{
+			TextRender()->TextColor(AE_COLOR_DARKTEXT.r, AE_COLOR_DARKTEXT.g, AE_COLOR_DARKTEXT.b, 1.0f);
+			TextRender()->TextOutlineColor(1.0f, 1.0f, 1.0f, 0.2f);
+		}
+		AeFitText(Title, s_apTitles[aTypes[i]], 10.0f, true);
+		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+		TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
+
+		Row.VSplitLeft(36.0f, &Tee, &Row);
+		CTeeRenderInfo TeeInfo = m_pClient->m_aClients[ID].m_RenderInfo;
+		TeeInfo.m_Size = 27.0f;
+		RenderTools()->RenderTee(CAnimState::GetIdle(), &TeeInfo, EMOTE_HAPPY, vec2(1.0f, 0.0f), vec2(Tee.x+19.0f, Tee.y+Tee.h/2+2.0f));
+		const int Class = m_pClient->AeClass(ID);
+		if(Class >= 0)
+		{
+			Graphics()->BlendNormal();
+			Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
+			Graphics()->QuadsBegin();
+			RenderTools()->SelectSprite(SPRITE_AE_BADGE_SNIPER+Class);
+			IGraphics::CQuadItem Badge(Tee.x+25.0f, Tee.y+21.0f, 13.0f, 13.0f);
+			Graphics()->QuadsDrawTL(&Badge, 1);
+			Graphics()->QuadsEnd();
+		}
+		Row.VSplitLeft(5.0f, 0, &Row);
+		Row.VSplitRight(4.0f, &Row, 0);
+		CUIRect Name, Value;
+		Row.HMargin(4.0f, &Row);
+		Row.HSplitMid(&Name, &Value);
+		char aBuf[64];
+		AeFitText(Name, Config()->m_ClShowsocial ? m_pClient->m_aClients[ID].m_aName : "", 11.0f, false);
+		str_format(aBuf, sizeof(aBuf), "%d%s", pAward->m_Value, (pAward->m_Value == 1 ? s_apSingle : s_apValues)[aTypes[i]]);
+		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 0.7f);
+		AeFitText(Value, aBuf, 9.5f, false);
+		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+	}
+}
+
+// one line which gets smaller until it fits
+void CScoreboard::AeFitText(CUIRect Rect, const char *pText, float Size, bool Centered)
+{
+	const float Room = Rect.w-(Centered ? 8.0f : 0.0f);
+	float Width = TextRender()->TextWidth(0, Size, pText, -1, -1.0f);
+	if(Width > Room)
+	{
+		Size *= Room/Width;
+		Width = Room;
+	}
+	TextRender()->Text(0, Centered ? Rect.x+(Rect.w-Width)/2 : Rect.x, Rect.y+(Rect.h-Size*1.35f)/2, Size, pText, -1.0f);
+}
+
 void CScoreboard::OnRender()
 {
 	// don't cover the class selection
@@ -767,6 +873,8 @@ void CScoreboard::OnRender()
 		}
 	}
 
+	RenderAeAwards();
+
 	Width = 400*3.0f*Graphics()->ScreenAspect();
 	Graphics()->MapScreen(0, 0, Width, 400*3.0f);
 	if(m_pClient->m_Snap.m_pGameData && (m_pClient->m_GameInfo.m_GameFlags&GAMEFLAG_TEAMS) && m_pClient->m_Snap.m_pGameDataTeam)
@@ -827,6 +935,9 @@ const char *CScoreboard::GetClanName(int Team)
 	{
 		if(!m_pClient->m_aClients[i].m_Active || m_pClient->m_aClients[i].m_Team != Team)
 			continue;
+		// the clan of the bots isn't the name of a team
+		if(m_pClient->m_Snap.m_paPlayerInfos[i] && m_pClient->m_Snap.m_paPlayerInfos[i]->m_PlayerFlags&PLAYERFLAG_BOT)
+			return 0;
 
 		if(!pClanName)
 		{

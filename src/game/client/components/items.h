@@ -10,6 +10,7 @@ class CItems : public CComponent
 	void RenderAeTurret(const CNetObj_AeTurret *pPrev, const CNetObj_AeTurret *pCurrent);
 	void RenderAeMine(const CNetObj_AeMine *pPrev, const CNetObj_AeMine *pCurrent, int ItemID);
 	void RenderAeCloud(const CNetObj_AeCloud *pCurrent, int ItemID);
+	void RenderAeZone(const CNetObj_AeZone *pCurrent);
 	void RenderAeEffect(const CNetObj_AeEffect *pCurrent);
 	void RenderPickup(const CNetObj_Pickup *pPrev, const CNetObj_Pickup *pCurrent);
 	void RenderFlag(const CNetObj_Flag *pPrev, const CNetObj_Flag *pCurrent, const CNetObj_GameDataFlag *pPrevGameDataFlag, const CNetObj_GameDataFlag *pCurGameDataFlag);

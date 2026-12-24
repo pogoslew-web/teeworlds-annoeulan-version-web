@@ -19,6 +19,9 @@
 #include "gamemodes/lts.h"
 #include "gamemodes/mod.h"
 #include "gamemodes/tdm.h"
+#include "gamemodes/zone.h"
+#include "ae_bots.h"
+#include "ae_nav.h"
 #include "gamecontext.h"
 #include "player.h"
 
@@ -37,6 +40,8 @@ void CGameContext::Construct(int Resetting)
 		m_apPlayers[i] = 0;
 
 	m_pController = 0;
+	m_pAeBots = 0;
+	m_pAeNav = 0;
 	m_VoteCloseTime = 0;
 	m_VoteCancelTime = 0;
 	m_pVoteOptionFirst = 0;
@@ -466,7 +471,8 @@ void CGameContext::CheckPureTuning()
 		str_comp(m_pController->GetGameType(), "TDM")==0 ||
 		str_comp(m_pController->GetGameType(), "CTF")==0 ||
 		str_comp(m_pController->GetGameType(), "LMS")==0 ||
-		str_comp(m_pController->GetGameType(), "LTS")==0)
+		str_comp(m_pController->GetGameType(), "LTS")==0 ||
+		str_comp(m_pController->GetGameType(), "ZONE")==0)
 	{
 		CTuningParams p;
 		if(mem_comp(&p, &m_Tuning, sizeof(p)) != 0)
@@ -519,6 +525,7 @@ void CGameContext::OnTick()
 	AeSelftestTick(this);
 #endif
 
+	m_pAeBots->Tick();
 	m_World.Tick();
 
 	//if(world.paused) // make sure that the game object always updates
@@ -552,7 +559,7 @@ void CGameContext::OnTick()
 				bool aVoteChecked[MAX_CLIENTS] = {0};
 				for(int i = 0; i < MAX_CLIENTS; i++)
 				{
-					if(!m_apPlayers[i] || m_apPlayers[i]->GetTeam() == TEAM_SPECTATORS || aVoteChecked[i])	// don't count in votes by spectators
+					if(!m_apPlayers[i] || m_apPlayers[i]->IsDummy() || m_apPlayers[i]->GetTeam() == TEAM_SPECTATORS || aVoteChecked[i])	// don't count in votes by spectators
 						continue;
 
 					int ActVote = m_apPlayers[i]->m_Vote;
@@ -604,7 +611,7 @@ void CGameContext::OnTick()
 #ifdef CONF_DEBUG
 	for(int i = 0; i < MAX_CLIENTS; i++)
 	{
-		if(m_apPlayers[i] && m_apPlayers[i]->IsDummy())
+		if(m_apPlayers[i] && m_apPlayers[i]->IsDummy() && !m_pAeBots->IsBot(i))
 		{
 			CNetObj_PlayerInput Input = {0};
 			Input.m_Direction = (i&1)?-1:1;
@@ -669,7 +676,8 @@ void CGameContext::OnClientEnter(int ClientID)
 	NewClientInfoMsg.m_Country = Server()->ClientCountry(ClientID);
 	NewClientInfoMsg.m_Silent = false;
 
-	if(Config()->m_SvSilentSpectatorMode && m_apPlayers[ClientID]->GetTeam() == TEAM_SPECTATORS)
+	// the bots come and go without a word
+	if((Config()->m_SvSilentSpectatorMode && m_apPlayers[ClientID]->GetTeam() == TEAM_SPECTATORS) || m_pAeBots->IsBot(ClientID))
 		NewClientInfoMsg.m_Silent = true;
 
 	for(int p = 0; p < NUM_SKINPARTS; p++)
@@ -725,6 +733,9 @@ void CGameContext::OnClientConnected(int ClientID, bool Dummy, bool AsSpec)
 {
 	dbg_assert(!m_apPlayers[ClientID], "non-free player slot");
 
+	if(!m_pAeBots->IsBot(ClientID))
+		m_pAeBots->MakeRoom();
+
 	m_apPlayers[ClientID] = new(ClientID) CPlayer(this, ClientID, Dummy, AsSpec);
 
 	if(Dummy)
@@ -776,7 +787,7 @@ void CGameContext::OnClientDrop(int ClientID, const char *pReason)
 		CNetMsg_Sv_ClientDrop Msg;
 		Msg.m_ClientID = ClientID;
 		Msg.m_pReason = pReason;
-		Msg.m_Silent = false;
+		Msg.m_Silent = m_pAeBots->IsBot(ClientID);
 		if(Config()->m_SvSilentSpectatorMode && m_apPlayers[ClientID]->GetTeam() == TEAM_SPECTATORS)
 			Msg.m_Silent = true;
 		Server()->SendPackMsg(&Msg, MSGFLAG_VITAL|MSGFLAG_NORECORD, -1);
@@ -793,6 +804,7 @@ void CGameContext::OnClientDrop(int ClientID, const char *pReason)
 
 	delete m_apPlayers[ClientID];
 	m_apPlayers[ClientID] = 0;
+	m_pAeBots->OnDrop(ClientID);
 
 	m_VoteUpdate = true;
 }
@@ -937,6 +949,11 @@ void CGameContext::OnMessage(int MsgID, CUnpacker *pUnpacker, int ClientID)
 				int KickID = str_toint(pMsg->m_Value);
 				if(KickID < 0 || KickID >= MAX_CLIENTS || !m_apPlayers[KickID] || KickID == ClientID || Server()->IsAuthed(KickID))
 					return;
+				if(m_apPlayers[KickID]->IsDummy())
+				{
+					AeSendTo(ClientID, "Les bots se règlent dans les votes ou sur le serveur");
+					return;
+				}
 
 				str_format(aDesc, sizeof(aDesc), "%2d: %s", KickID, Server()->ClientName(KickID));
 				if (!Config()->m_SvVoteKickBantime)
@@ -972,6 +989,11 @@ void CGameContext::OnMessage(int MsgID, CUnpacker *pUnpacker, int ClientID)
 				int SpectateID = str_toint(pMsg->m_Value);
 				if(SpectateID < 0 || SpectateID >= MAX_CLIENTS || !m_apPlayers[SpectateID] || m_apPlayers[SpectateID]->GetTeam() == TEAM_SPECTATORS || SpectateID == ClientID)
 					return;
+				if(m_apPlayers[SpectateID]->IsDummy())
+				{
+					AeSendTo(ClientID, "Les bots se règlent dans les votes ou sur le serveur");
+					return;
+				}
 
 				str_format(aDesc, sizeof(aDesc), "%2d: %s", SpectateID, Server()->ClientName(SpectateID));
 				str_format(aCmd, sizeof(aCmd), "set_team %d -1 %d", SpectateID, Config()->m_SvVoteSpectateRejoindelay);
@@ -1044,7 +1066,10 @@ void CGameContext::OnMessage(int MsgID, CUnpacker *pUnpacker, int ClientID)
 				if(pPlayer->GetTeam() == TEAM_SPECTATORS || pMsg->m_Team == TEAM_SPECTATORS)
 					m_VoteUpdate = true;
 				pPlayer->m_TeamChangeTick = Server()->Tick()+Server()->TickSpeed()*3;
+				if(pPlayer->GetTeam() == TEAM_SPECTATORS)
+					m_pAeBots->MakeRoom();
 				m_pController->DoTeamChange(pPlayer, pMsg->m_Team);
+				m_pAeBots->Balance();
 			}
 		}
 		else if (MsgID == NETMSGTYPE_CL_SETSPECTATORMODE && !m_World.m_Paused)
@@ -1594,8 +1619,11 @@ void CGameContext::OnInit()
 		m_pController = new CGameControllerLTS(this);
 	else if(str_comp_nocase(Config()->m_SvGametype, "tdm") == 0)
 		m_pController = new CGameControllerTDM(this);
+	else if(str_comp_nocase(Config()->m_SvGametype, "zone") == 0)
+		m_pController = new CGameControllerZone(this);
 	else
 		m_pController = new CGameControllerDM(this);
+	m_pAeBots = new CAeBots(this);
 
 	m_pController->RegisterChatCommands(CommandManager());
 	m_AeActive = false;
@@ -1649,6 +1677,10 @@ void CGameContext::OnInit()
 
 void CGameContext::OnShutdown()
 {
+	delete m_pAeBots;
+	m_pAeBots = 0;
+	delete m_pAeNav;
+	m_pAeNav = 0;
 	delete m_pController;
 	m_pController = 0;
 	Clear();

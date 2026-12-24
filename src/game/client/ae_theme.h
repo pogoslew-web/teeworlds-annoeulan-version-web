@@ -22,4 +22,10 @@ inline bool AeIsBright(vec4 Color) { return (Color.r*0.30f+Color.g*0.59f+Color.b
 // smooth start and end for animations, t from 0 to 1
 inline float AeSmooth(float t) { t = clamp(t, 0.0f, 1.0f); return t*t*(3.0f-2.0f*t); }
 
+// free, red, blue, contested (AEZONE_*)
+inline vec3 AeZoneColor(int State)
+{
+	return State == 1 ? vec3(1.0f, 0.30f, 0.28f) : State == 2 ? vec3(0.33f, 0.58f, 1.0f) : State == 3 ? vec3(1.0f, 0.78f, 0.13f) : vec3(0.92f, 0.95f, 1.0f);
+}
+
 #endif

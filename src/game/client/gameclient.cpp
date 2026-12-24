@@ -495,6 +495,7 @@ void CGameClient::OnReset()
 	m_Tuning = CTuningParams();
 	m_MuteServerBroadcast = false;
 	m_LastGameStartTick = -1;
+	m_AeZoneHolder = -1;
 	m_LastFlagCarrierRed = FLAG_MISSING;
 	m_LastFlagCarrierBlue = FLAG_MISSING;
 }
@@ -1226,6 +1227,10 @@ void CGameClient::OnNewSnapshot()
 				m_Snap.m_apAePlayers[Item.m_ID] = (const CNetObj_AePlayer *)pData;
 				m_Snap.m_AeActive = true;
 			}
+			else if(Item.m_Type == NETOBJTYPE_AEZONE)
+				m_Snap.m_pAeZone = (const CNetObj_AeZone *)pData;
+			else if(Item.m_Type == NETOBJTYPE_AEAWARD && Item.m_ID < NUM_AEAWARDS)
+				m_Snap.m_apAeAwards[Item.m_ID] = (const CNetObj_AeAward *)pData;
 		}
 
 		for(int i = 0; i < Num; i++)
@@ -1490,15 +1495,45 @@ void CGameClient::OnNewSnapshot()
 		}
 	}
 
+	AeZoneSounds();
+
 	CServerInfo CurrentServerInfo;
 	Client()->GetServerInfo(&CurrentServerInfo);
 	if(str_comp(CurrentServerInfo.m_aGameType, "DM") != 0 && str_comp(CurrentServerInfo.m_aGameType, "TDM") != 0 && str_comp(CurrentServerInfo.m_aGameType, "CTF") != 0 &&
-		str_comp(CurrentServerInfo.m_aGameType, "LMS") != 0 && str_comp(CurrentServerInfo.m_aGameType, "LTS") != 0)
+		str_comp(CurrentServerInfo.m_aGameType, "LMS") != 0 && str_comp(CurrentServerInfo.m_aGameType, "LTS") != 0 && str_comp(CurrentServerInfo.m_aGameType, "ZONE") != 0)
 		m_ServerMode = SERVERMODE_MOD;
 	else if(mem_comp(&StandardTuning, &m_Tuning, sizeof(CTuningParams)) == 0)
 		m_ServerMode = SERVERMODE_PURE;
 	else
 		m_ServerMode = SERVERMODE_PUREMOD;
+}
+
+void CGameClient::AeZoneSounds()
+{
+	const CNetObj_AeZone *pZone = m_Snap.m_pAeZone;
+	if(!pZone)
+	{
+		m_AeZoneHolder = -1;
+		return;
+	}
+	const bool Quiet = m_SuppressEvents || !m_Snap.m_pGameData || m_Snap.m_pGameData->m_GameStateFlags&(GAMESTATEFLAG_WARMUP|GAMESTATEFLAG_ROUNDOVER|GAMESTATEFLAG_GAMEOVER);
+	if(m_AeZoneHolder < 0 || pZone->m_X != m_AeZoneX || pZone->m_Y != m_AeZoneY)
+	{
+		if(m_AeZoneHolder >= 0 && !Quiet)
+			m_pSounds->Enqueue(CSounds::CHN_GLOBAL, SOUND_AE_ZONE_MOVE);
+		m_AeZoneX = pZone->m_X;
+		m_AeZoneY = pZone->m_Y;
+		m_AeZoneHolder = AEZONE_FREE;
+	}
+	// only when it goes to another team, players step in and out all the time
+	if((pZone->m_State == AEZONE_RED || pZone->m_State == AEZONE_BLUE) && pZone->m_State != m_AeZoneHolder)
+	{
+		const int Team = pZone->m_State == AEZONE_RED ? TEAM_RED : TEAM_BLUE;
+		const bool Theirs = m_LocalClientID >= 0 && m_aClients[m_LocalClientID].m_Team == (Team^1);
+		if(!Quiet)
+			m_pSounds->Enqueue(CSounds::CHN_GLOBAL, Theirs ? SOUND_AE_ZONE_THEIRS : SOUND_AE_ZONE_OURS);
+		m_AeZoneHolder = pZone->m_State;
+	}
 }
 
 void CGameClient::OnDemoRecSnap()

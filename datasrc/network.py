@@ -15,6 +15,8 @@ RaceFlags = Flags("RACEFLAG", ["HIDE_KILLMSG", "FINISHMSG_AS_CHAT", "KEEP_WANTED
 # AnnoeuLan Edition
 AePlayerFlags = Flags("AEPLAYERFLAG", ["POISONED", "CHOSEN", "INSTANT"])
 AeEffects = Enum("AEEFFECT", ["SNIPER", "HEAL", "WAVE"])
+AeZoneStates = Enum("AEZONE", ["FREE", "RED", "BLUE", "CONTESTED"])
+AeAwards = Enum("AEAWARD", ["BEST", "HEALER", "MINES", "TURRET", "SNIPER", "ZONE", "FLAGS", "STREAK", "DAMAGE"])
 
 GameMsgIDs = Enum("GAMEMSG", ["TEAM_SWAP", "SPEC_INVALIDID", "TEAM_SHUFFLE", "TEAM_BALANCE", "CTF_DROP", "CTF_RETURN",
 
@@ -74,6 +76,8 @@ Enums = [
 	ChatModes,
 	GameMsgIDs,
 	AeEffects,
+	AeZoneStates,
+	AeAwards,
 ]
 
 Flags = [
@@ -308,6 +312,19 @@ Objects = [
 		NetIntAny("m_FromY"),
 		NetEnum("m_Type", AeEffects),
 		NetTick("m_StartTick"),
+	]),
+
+	NetObject("AeZone", [
+		NetIntAny("m_X"),
+		NetIntAny("m_Y"),
+		NetEnum("m_State", AeZoneStates),
+		NetTick("m_MoveTick"),
+	]),
+
+	# the snapshot id is the type of the award
+	NetObject("AeAward", [
+		NetIntRange("m_ClientID", 0, 'MAX_CLIENTS-1'),
+		NetIntAny("m_Value"),
 	]),
 ]
 

@@ -30,7 +30,7 @@
 
 enum
 {
-	NUM_MODES=5,
+	NUM_MODES=6,
 	MAX_MAPS=128,
 	MAX_ROTATION=700, // sv_maprotation has 768 characters
 
@@ -43,6 +43,7 @@ enum
 };
 
 static const char *s_pServerConfig = "serveur.cfg";
+static const char *s_apBotLevels[3] = {"facile", "normal", "difficile"};
 static const char *s_pChoiceMark = "#@ "; // lines for this window, comments for the server
 
 static const struct
@@ -62,7 +63,17 @@ static const struct
 	{"ctf", "CTF", "Capture du drapeau", true, true, "ctf1", "ctf1 ctf2 ctf3 ctf4 ctf5 ctf6 ctf7 ctf8 Lianapolis", 600, 100},
 	{"lms", "LMS", "Dernier survivant", false, false, "lms1", "lms1", 20, 1},
 	{"lts", "LTS", "Dernière équipe", true, false, "lms1", "lms1", 20, 1},
+	{"zone", "ZONE", "Garder la zone", true, true, "Lianapolis", "Cactorama ctf2 ctf8 dm1 dm2 dm3 dm6 dm7 dm8 dm9 Givrefolie Lianapolis", 100, 10},
 };
+
+// the order of the buttons, the numbers are saved
+static const int s_aModeOrder[NUM_MODES] = {0, 1, 2, 5, 3, 4};
+
+static bool FitsMode(int Mode, bool Flags)
+{
+	// the zone finds its places on every map
+	return str_comp(s_aModes[Mode].m_pType, "zone") == 0 || Flags == (str_comp(s_aModes[Mode].m_pType, "ctf") == 0);
+}
 
 struct CAeServerMap
 {
@@ -106,6 +117,9 @@ struct CAeServerWindow
 	int m_InstantClass;
 	int m_Selfheal;
 	int m_Destructible;
+	int m_Bots;
+	int m_BotLevel;
+	int m_ZoneTime;
 	int m_Port;
 	char m_aName[64];
 	char m_aPassword[32];
@@ -125,6 +139,9 @@ struct CAeServerWindow
 	int64 m_StopTime;
 	int64 m_StartTime;
 	int m_StartedMode;
+	int m_StartedBots; // of the running server
+	int m_StartedBotLevel;
+	int64 m_BotsTime; // last change in this window
 	int m_StartedPort;
 	bool m_StartedClasses;
 	bool m_HasPassword;
@@ -231,6 +248,7 @@ static int AeChoices(CAeServerWindow *p, CAeChoice *pChoices)
 	CHOICE("score2", m_aScore[2], 0, 1000)
 	CHOICE("score3", m_aScore[3], 0, 1000)
 	CHOICE("score4", m_aScore[4], 0, 1000)
+	CHOICE("score5", m_aScore[5], 0, 1000)
 	CHOICE("time", m_TimeLimit, 0, 120)
 	CHOICE("warmup", m_Warmup, 0, 120)
 	CHOICE("players", m_MaxPlayers, 2, MAX_PLAYERS)
@@ -241,6 +259,9 @@ static int AeChoices(CAeServerWindow *p, CAeChoice *pChoices)
 	CHOICE("instantclass", m_InstantClass, 0, 1)
 	CHOICE("selfheal", m_Selfheal, 0, 1)
 	CHOICE("destructible", m_Destructible, 0, 1)
+	CHOICE("bots", m_Bots, 0, MAX_PLAYERS)
+	CHOICE("botlevel", m_BotLevel, 1, 3)
+	CHOICE("zonetime", m_ZoneTime, 0, 300)
 	CHOICE("port", m_Port, 1024, 65535)
 	#undef CHOICE
 	return Num;
@@ -261,6 +282,8 @@ static void AeLoadChoices(CAeServerWindow *p, IStorage *pStorage)
 	p->m_Powerups = 1;
 	p->m_Votes = 1;
 	p->m_Destructible = 1;
+	p->m_BotLevel = 2;
+	p->m_ZoneTime = 60;
 	p->m_Port = 8303;
 	str_copy(p->m_aName, "AnnoeuLan", sizeof(p->m_aName));
 
@@ -337,6 +360,9 @@ static bool AeSaveChoices(CAeServerWindow *p, IStorage *pStorage)
 	WriteInt(File, "sv_ae_instant_class", p->m_InstantClass);
 	WriteInt(File, "sv_ae_medic_selfheal", p->m_Selfheal);
 	WriteInt(File, "sv_ae_destructible", p->m_Destructible);
+	WriteInt(File, "sv_ae_bots", p->m_Bots);
+	WriteInt(File, "sv_ae_bot_level", p->m_BotLevel);
+	WriteInt(File, "sv_ae_zone_time", p->m_ZoneTime);
 	WriteStr(File, "password", p->m_aPassword);
 	if(p->m_aAdminPassword[0])
 		WriteStr(File, "sv_rcon_password", p->m_aAdminPassword);
@@ -352,6 +378,17 @@ static bool AeSaveChoices(CAeServerWindow *p, IStorage *pStorage)
 		{
 			WriteLine(File, "add_vote \"Avec les classes\" \"sv_ae_classes 1\"");
 			WriteLine(File, "add_vote \"Jeu de base, sans classes\" \"sv_ae_classes 0\"");
+		}
+		WriteLine(File, "add_vote \"Sans bots\" \"sv_ae_bots 0\"");
+		for(int i = 4; i <= p->m_MaxPlayers; i += 4)
+		{
+			str_format(aBuf, sizeof(aBuf), "add_vote \"Bots : compléter à %d joueurs\" \"sv_ae_bots %d\"", i, i);
+			WriteLine(File, aBuf);
+		}
+		for(int i = 0; i < 3; i++)
+		{
+			str_format(aBuf, sizeof(aBuf), "add_vote \"Bots : niveau %s\" \"sv_ae_bot_level %d\"", s_apBotLevels[i], i+1);
+			WriteLine(File, aBuf);
 		}
 		for(int i = 0; i < p->m_NumMaps; i++)
 			if(InRotation(p->m_aaRotation[Mode], p->m_aMaps[i].m_aName))
@@ -582,14 +619,13 @@ static void AeCheckMaps(CAeServerWindow *p)
 {
 	for(int m = 0; m < NUM_MODES; m++)
 	{
-		const bool Flags = str_comp(s_aModes[m].m_pType, "ctf") == 0;
 		char aRotation[MAX_ROTATION] = {0};
 		const CAeServerMap *pFirst = 0;
 		bool Found = false;
 		for(int i = 0; i < p->m_NumMaps; i++)
 		{
 			const CAeServerMap *pMap = &p->m_aMaps[i];
-			if(!pMap->m_Valid || pMap->m_Flags != Flags)
+			if(!pMap->m_Valid || !FitsMode(m, pMap->m_Flags))
 				continue;
 			if(!pFirst)
 				pFirst = pMap;
@@ -655,6 +691,8 @@ static void AeStart(CAeServerWindow *p, IStorage *pStorage)
 	p->m_StartTime = time_get();
 	p->m_StartedMode = p->m_Mode;
 	p->m_StartedPort = p->m_Port;
+	p->m_StartedBots = p->m_Bots;
+	p->m_StartedBotLevel = p->m_BotLevel;
 	p->m_StartedClasses = p->m_Classes && s_aModes[p->m_Mode].m_Classes;
 	p->m_HasPassword = p->m_aPassword[0] != 0;
 	p->m_aFailure[0] = 0;
@@ -695,6 +733,12 @@ static void AeParseLine(CAeServerWindow *p, char *pLine)
 	else if(str_comp(apFields[0], "S") == 0 && Num >= 3)
 	{
 		str_copy(p->m_aNewMap, apFields[2], sizeof(p->m_aNewMap));
+		// the players can vote about the bots
+		if(Num >= 5 && time_get() > p->m_BotsTime+2*time_freq())
+		{
+			p->m_StartedBots = clamp(str_toint(apFields[3]), 0, (int)MAX_PLAYERS);
+			p->m_StartedBotLevel = clamp(str_toint(apFields[4]), 1, 3);
+		}
 		p->m_NumNewPlayers = 0;
 	}
 	else if(str_comp(apFields[0], "P") == 0 && Num == 7 && p->m_NumNewPlayers < MAX_CLIENTS)
@@ -719,6 +763,17 @@ static void AeParseLine(CAeServerWindow *p, char *pLine)
 		p->m_NumPlayers = p->m_NumNewPlayers;
 		p->m_Online = true;
 	}
+}
+
+// real players have the first places on the server, bots the last ones
+static bool AeIsBot(const CAeServerPlayer *pPlayer) { return pPlayer->m_ID >= MAX_PLAYERS; }
+
+static int AeNumHumans(const CAeServerWindow *p)
+{
+	int Num = 0;
+	for(int i = 0; i < p->m_NumPlayers; i++)
+		Num += !AeIsBot(&p->m_aPlayers[i]);
+	return Num;
 }
 
 static void AeUpdate(CAeServerWindow *p)
@@ -780,7 +835,7 @@ void CMenus::AeServerShutdown()
 
 bool CMenus::AeServerCloseWindow()
 {
-	if(!m_pAeServer || m_pAeServer->m_Page != PAGE_RUNNING || !m_pAeServer->m_NumPlayers || m_pAeServer->m_Confirm == CONFIRM_CLOSE)
+	if(!m_pAeServer || m_pAeServer->m_Page != PAGE_RUNNING || !AeNumHumans(m_pAeServer) || m_pAeServer->m_Confirm == CONFIRM_CLOSE)
 		return true;
 	m_pAeServer->m_Confirm = CONFIRM_CLOSE;
 	return false;
@@ -867,7 +922,7 @@ int CMenus::AeButton(CButtonContainer *pBC, const char *pText, const CUIRect *pR
 }
 
 // [-] label: value [+]
-void CMenus::AeNumber(CButtonContainer *pButtons, const CUIRect *pRect, const char *pLabel, int *pValue, int Min, int Max, int Step, const char *pUnit, bool Infinite)
+void CMenus::AeNumber(CButtonContainer *pButtons, const CUIRect *pRect, const char *pLabel, int *pValue, int Min, int Max, int Step, const char *pUnit, bool Infinite, const char *pZero)
 {
 	RenderTools()->DrawUIRect(pRect, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 	CUIRect Less, More, Label;
@@ -879,7 +934,9 @@ void CMenus::AeNumber(CButtonContainer *pButtons, const CUIRect *pRect, const ch
 	if(DoButton_Menu(&pButtons[1], "+", 0, &More, 0, CUI::CORNER_R))
 		*pValue = min(Max, (*pValue/Step+1)*Step);
 	char aBuf[128];
-	if(Infinite && *pValue == 0)
+	if(pZero && *pValue == 0)
+		str_copy(aBuf, pZero, sizeof(aBuf));
+	else if(Infinite && *pValue == 0)
 		str_format(aBuf, sizeof(aBuf), "%s : sans limite", pLabel);
 	else
 		str_format(aBuf, sizeof(aBuf), "%s : %d%s", pLabel, *pValue, pUnit);
@@ -902,11 +959,35 @@ void CMenus::AeChoice(CButtonContainer *pButtons, const CUIRect *pRect, const ch
 		*pValue = 1;
 }
 
+// number and level of the bots
+bool CMenus::AeBots(const CUIRect *pRect, int *pBots, int *pLevel, int Max)
+{
+	const int Bots = *pBots, Level = *pLevel;
+	CUIRect Number, Levels, Button;
+	pRect->VSplitMid(&Number, &Levels, 3.0f);
+	static CButtonContainer s_aNumber[2], s_aLevels[3];
+	*pBots = min(*pBots, Max);
+	// a single player is always there
+	if(*pBots == 1)
+		*pBots = 0;
+	AeNumber(s_aNumber, &Number, "Compléter à", pBots, 0, Max, 1, " joueurs", false, "Aucun bot");
+	if(*pBots == 1)
+		*pBots = Bots > 1 ? 0 : 2;
+	const float w = Levels.w/3;
+	for(int i = 0; i < 3; i++)
+	{
+		static const char *s_apNames[3] = {"Facile", "Normal", "Difficile"};
+		Levels.VSplitLeft(w, &Button, &Levels);
+		if(DoButton_Menu(&s_aLevels[i], s_apNames[i], *pLevel == i+1, &Button, 0, i == 0 ? CUI::CORNER_L : i == 2 ? CUI::CORNER_R : 0, 5.0f, 0.2f))
+			*pLevel = i+1;
+	}
+	return Bots != *pBots || Level != *pLevel;
+}
+
 void CMenus::AeMapList(CUIRect View, bool Setup)
 {
 	CAeServerWindow *p = m_pAeServer;
 	const int Mode = Setup ? p->m_Mode : p->m_StartedMode;
-	const bool Flags = str_comp(s_aModes[Mode].m_pType, "ctf") == 0;
 	char *pSelected = Setup ? p->m_aaMap[Mode] : p->m_aWantedMap;
 	const int Columns = 3;
 	const float Space = 6.0f;
@@ -927,7 +1008,7 @@ void CMenus::AeMapList(CUIRect View, bool Setup)
 	for(int i = 0; i < p->m_NumMaps; i++)
 	{
 		CAeServerMap *pMap = &p->m_aMaps[i];
-		if(!pMap->m_Valid || pMap->m_Flags != Flags)
+		if(!pMap->m_Valid || !FitsMode(Mode, pMap->m_Flags))
 			continue;
 		CUIRect Card = {View.x+(Num%Columns)*(w+Space), View.y+(Num/Columns)*(h+Space), w, h};
 		Num++;
@@ -989,9 +1070,10 @@ void CMenus::AeSetupPage(CUIRect View)
 	// game mode
 	View.HSplitTop(46.0f, &Row, &View);
 	static CButtonContainer s_aModeButtons[NUM_MODES];
-	const float ModeWidth = (Row.w-4*6.0f)/NUM_MODES;
-	for(int i = 0; i < NUM_MODES; i++)
+	const float ModeWidth = (Row.w-(NUM_MODES-1)*6.0f)/NUM_MODES;
+	for(int k = 0; k < NUM_MODES; k++)
 	{
+		const int i = s_aModeOrder[k];
 		CUIRect Icon, Name, Description;
 		Row.VSplitLeft(ModeWidth, &Button, &Row);
 		Row.VSplitLeft(6.0f, 0, &Row);
@@ -1068,6 +1150,18 @@ void CMenus::AeSetupPage(CUIRect View)
 		if(DoButton_CheckBox(&p->m_TeamBalance, "Équilibrer les équipes", p->m_TeamBalance, &B))
 			p->m_TeamBalance ^= 1;
 	}
+
+	if(str_comp(s_aModes[p->m_Mode].m_pType, "zone") == 0)
+	{
+		static CButtonContainer s_aZoneButtons[2];
+		ROW();
+		AeNumber(s_aZoneButtons, &Row, "La zone change de place après", &p->m_ZoneTime, 0, 300, 15, " s", true);
+	}
+
+	Right.HSplitTop(4.0f, 0, &Right);
+	AeTitle(&Right, "Les bots");
+	ROW();
+	AeBots(&Row, &p->m_Bots, &p->m_BotLevel, p->m_MaxPlayers);
 
 	Right.HSplitTop(4.0f, 0, &Right);
 	AeTitle(&Right, "Les classes");
@@ -1216,12 +1310,29 @@ void CMenus::AeRunningPage(CUIRect View)
 	// players
 	AePanel(&Right);
 	Right.Margin(8.0f, &Right);
-	str_format(aBuf, sizeof(aBuf), "Joueurs connectés : %d / %d", p->m_NumPlayers, p->m_MaxPlayers);
+	const int Humans = AeNumHumans(p);
+	if(p->m_NumPlayers > Humans)
+		str_format(aBuf, sizeof(aBuf), p->m_NumPlayers == Humans+1 ? "Joueurs connectés : %d / %d, et %d bot" : "Joueurs connectés : %d / %d, et %d bots", Humans, p->m_MaxPlayers, p->m_NumPlayers-Humans);
+	else
+		str_format(aBuf, sizeof(aBuf), "Joueurs connectés : %d / %d", Humans, p->m_MaxPlayers);
 	AeTitle(&Right, aBuf);
+	Right.HSplitBottom(24.0f, &Right, &Row);
+	Right.HSplitBottom(6.0f, &Right, 0);
+	if(AeBots(&Row, &p->m_StartedBots, &p->m_StartedBotLevel, p->m_MaxPlayers) && Ready)
+	{
+		str_format(aBuf, sizeof(aBuf), "sv_ae_bots %d", p->m_StartedBots);
+		p->m_Process.WriteLine(aBuf);
+		str_format(aBuf, sizeof(aBuf), "sv_ae_bot_level %d", p->m_StartedBotLevel);
+		p->m_Process.WriteLine(aBuf);
+		// the same with the next start
+		p->m_BotsTime = time_get();
+		p->m_Bots = p->m_StartedBots;
+		p->m_BotLevel = p->m_StartedBotLevel;
+	}
 	if(!p->m_NumPlayers)
 	{
 		Right.HSplitTop(30.0f, &Row, 0);
-		AeLabel(&Row, "Personne pour l'instant.", 13.0f, CUI::ALIGN_LEFT);
+		AeLabel(&Row, p->m_StartedBots ? "Personne pour l'instant. Les bots arrivent avec le premier joueur." : "Personne pour l'instant.", 13.0f, CUI::ALIGN_LEFT);
 	}
 	static CButtonContainer s_aKickButtons[MAX_CLIENTS];
 	const float RowHeight = min(24.0f, Right.h/max(1, p->m_NumPlayers)-2.0f);
@@ -1237,7 +1348,13 @@ void CMenus::AeRunningPage(CUIRect View)
 			Color = vec4(0.15f, 0.3f, 0.9f, 0.45f);
 		RenderTools()->DrawUIRect(&Row, Color, CUI::CORNER_ALL, 5.0f);
 		Row.VSplitRight(70.0f, &Row, &Button);
-		if(AeButton(&s_aKickButtons[pPlayer->m_ID], "Exclure", &Button, AE_COLOR_BUTTON, 12.0f, CUI::CORNER_R) && Ready)
+		if(AeIsBot(pPlayer))
+		{
+			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 0.55f);
+			AeLabel(&Button, "bot", 12.0f, CUI::ALIGN_CENTER);
+			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+		}
+		else if(AeButton(&s_aKickButtons[pPlayer->m_ID], "Exclure", &Button, AE_COLOR_BUTTON, 12.0f, CUI::CORNER_R) && Ready)
 		{
 			str_format(aBuf, sizeof(aBuf), "kick %d", pPlayer->m_ID);
 			p->m_Process.WriteLine(aBuf);
@@ -1270,7 +1387,7 @@ void CMenus::AeRunningPage(CUIRect View)
 	Button.HMargin(4.0f, &Button);
 	if(AeButton(&s_StopButton, "Arrêter le serveur", &Button, AE_COLOR_RED, 16.0f))
 	{
-		if(p->m_NumPlayers && !p->m_Stopping)
+		if(AeNumHumans(p) && !p->m_Stopping)
 			p->m_Confirm = CONFIRM_STOP;
 		else
 			AeStop(p);
@@ -1336,7 +1453,8 @@ void CMenus::RenderAeServer(CUIRect Screen)
 		AeLabel(&Row, "Arrêter le serveur ?", 20.0f, CUI::ALIGN_CENTER);
 		Box.HSplitTop(30.0f, &Row, &Box);
 		char aBuf[128];
-		str_format(aBuf, sizeof(aBuf), p->m_NumPlayers == 1 ? "%d joueur sera déconnecté." : "%d joueurs seront déconnectés.", p->m_NumPlayers);
+		const int Humans = AeNumHumans(p);
+		str_format(aBuf, sizeof(aBuf), Humans == 1 ? "%d joueur sera déconnecté." : "%d joueurs seront déconnectés.", Humans);
 		AeLabel(&Row, aBuf, 14.0f, CUI::ALIGN_CENTER);
 		Box.HSplitBottom(32.0f, 0, &Row);
 		Row.VSplitMid(&No, &Yes, 10.0f);

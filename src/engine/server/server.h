@@ -134,6 +134,7 @@ public:
 		int m_MapChunk;
 		bool m_NoRconNote;
 		bool m_Quitting;
+		bool m_AeBot; // m_State stays empty, so nothing is ever sent
 		const IConsole::CCommandInfo *m_pRconCmdToSend;
 		const CMapListEntry *m_pMapListEntryToSend;
 
@@ -206,6 +207,7 @@ public:
 	virtual void SetClientClan(int ClientID, char const *pClan);
 	virtual void SetClientCountry(int ClientID, int Country);
 	virtual void SetClientScore(int ClientID, int Score);
+	virtual bool AeSetBot(int ClientID, const char *pName, const char *pClan);
 
 	void Kick(int ClientID, const char *pReason);
 

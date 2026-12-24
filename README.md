@@ -4,7 +4,8 @@ Teeworlds AnnoeuLan Edition
 ===========================
 
 Mod de Teeworlds 0.7.5 (client et serveur) pour les LAN AnnoeuLan : six classes,
-chacune avec son arme, en DM, TDM et CTF. Le jeu classique reste disponible.
+chacune avec son arme, en DM, TDM, CTF et dans le nouveau mode ZONE. Le jeu classique
+reste disponible, et des bots peuvent compléter les équipes.
 
 | Classe | Arme | Munitions | Retour d'une munition | Effet |
 |---|---|---|---|---|
@@ -32,8 +33,19 @@ Sous Linux, la fenêtre s'ouvre avec `./teeworlds "cl_ae_server_ui 1"`.
 
 Le bouton « Héberger une partie » du menu du jeu ouvre la même fenêtre.
 
-Trois cartes sont faites pour le mod : **Givrefolie** (neige, DM et TDM), **Cactorama**
-(désert, DM et TDM) et **Lianapolis** (jungle, CTF). Elles s'ouvrent dans l'éditeur du jeu.
+Trois cartes sont faites pour le mod : **Givrefolie** (neige, DM, TDM, ZONE), **Cactorama**
+(désert, DM, TDM, ZONE) et **Lianapolis** (jungle, CTF, ZONE). Elles s'ouvrent dans l'éditeur du jeu.
+
+**Garder la zone** (`sv_gametype zone`) : une équipe seule dans la zone gagne un point par
+seconde, personne ne marque si les deux y sont. Le serveur trouve lui-même des places
+équitables sur n'importe quelle carte.
+
+**Bots** : ils occupent les places vides et laissent leur place aux joueurs. Ils jouent
+tous les modes et toutes les classes. Un serveur vide n'en a aucun ; 16 bots utilisent
+environ 1 à 2 % d'un cœur de processeur.
+
+À la fin d'une partie, un écran récompense les meilleurs joueurs. Chaque arme de classe a
+ses propres sons, fabriqués par un script (aucun enregistrement extérieur).
 
 Réglages du serveur
 -------------------
@@ -42,6 +54,9 @@ Réglages du serveur
 |---|---|---|
 | `sv_ae_classes` | 1 | 1 = classes, 0 = Teeworlds classique |
 | `sv_ae_instant_class` | 0 | 0 = nouvelle classe à la réapparition, 1 = tout de suite (3 s entre deux changements) |
+| `sv_ae_bots` | 0 | les bots complètent la partie jusqu'à ce nombre de joueurs, 0 = aucun |
+| `sv_ae_bot_level` | 2 | 1 = facile, 2 = normal, 3 = difficile |
+| `sv_ae_zone_time` | 60 | mode ZONE : secondes avant que la zone change de place, 0 = jamais |
 | `sv_ae_lan_only` | 1 | seuls les joueurs du réseau local sont acceptés |
 | `sv_ae_medic_selfheal` | 0 | le médecin se soigne s'il n'a pas de coéquipier à portée |
 | `sv_ae_destructible` | 1 | tourelles et mines destructibles par les ennemis |
@@ -55,14 +70,17 @@ Où est quoi
   munitions dans `datasrc/content.py`.
 - `src/game/server/annoeulan.cpp`, `src/game/server/entities/ae_deployables.cpp` :
   règles du jeu, tourelle, mines, flaques.
+- `src/game/server/ae_bots.cpp`, `ae_nav.cpp` : les bots et leurs chemins ;
+  `gamemodes/zone.cpp` : le mode ZONE ; `src/game/ae_zone.h` : forme de la zone.
 - `src/game/client/components/ae_classmenu.cpp` : menu des classes.
 - `src/game/client/components/menus_aeserver.cpp` : fenêtre du serveur ; elle pilote
   `teeworlds_srv` par un tube privé (`src/engine/shared/ae_process.cpp`).
 - `src/game/client/ae_theme.h` : couleurs de tous les menus ;
   `menus_start.cpp` : accueil ; `menus_aelan.cpp` : parties de la LAN.
 - `scripts/annoeulan_maps.py` : fabrique les trois cartes du mod.
+- `scripts/annoeulan_sounds.py` : fabrique les sons.
 - `scripts/annoeulan_assets.py` : découpe les dessins depuis `other/annoeulan/`.
-- `scripts/annoeulan_test.sh` : tests automatiques du mode classes.
+- `scripts/annoeulan_test.sh` : tests automatiques (classes, bots, zone, récompenses).
 - `scripts/annoeulan_package.sh` : zip portable Windows.
 
 Police des menus : [Nunito](datasrc/fonts/Nunito-LICENSE) (licence SIL OFL).

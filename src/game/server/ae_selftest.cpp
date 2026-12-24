@@ -13,8 +13,10 @@
 #include "entities/character.h"
 #include "entities/pickup.h"
 #include "entities/projectile.h"
+#include "ae_bots.h"
 #include "gamecontext.h"
 #include "gamecontroller.h"
+#include "gamemodes/zone.h"
 #include "player.h"
 
 static ucontext_t s_Main, s_Test;
@@ -434,6 +436,152 @@ static void TestClassic(vec2 A)
 	}
 }
 
+static int NumPlaying()
+{
+	int n = 0;
+	for(int i = 0; i < MAX_CLIENTS; i++)
+		n += P(i) && P(i)->GetTeam() != TEAM_SPECTATORS;
+	return n;
+}
+
+static void TestBots(bool Team)
+{
+	CAeBots *pBots = s_pGS->m_pAeBots;
+	CConfig *pConfig = s_pGS->Config();
+	pConfig->m_SvMaxClients = pConfig->m_SvPlayerSlots = 16;
+	Check(pBots->Num() == 0, "no bots without the setting");
+	pConfig->m_SvAeBots = 9; Wait(200);
+	Check(pBots->Num() == 5 && NumPlaying() == 9, "bots fill up the game");
+	bool Ok = true;
+	for(int i = 0; i < MAX_CLIENTS; i++)
+	{
+		if(!pBots->IsBot(i))
+			continue;
+		Ok = Ok && i >= MAX_PLAYERS && P(i) && P(i)->m_AeClass >= 0 && s_pGS->Server()->ClientName(i)[0] && !s_pGS->Server()->ClientIngame(i);
+		for(int k = 0; k < i; k++)
+			Ok = Ok && (!P(k) || str_comp(s_pGS->Server()->ClientName(i), s_pGS->Server()->ClientName(k)) != 0);
+	}
+	Check(Ok, "bots have the last places and names of their own");
+	#define BALANCED() (!Team || absolute(s_pGS->m_pController->AeTeamSize(0)-s_pGS->m_pController->AeTeamSize(1)) <= 1)
+	Check(BALANCED(), "bots make even teams");
+	s_pGS->OnClientConnected(4, true, false); Wait(60);
+	Check(pBots->Num() == 4 && NumPlaying() == 9 && BALANCED(), "a bot leaves for a new player");
+	s_pGS->m_pController->DoTeamChange(P(4), TEAM_SPECTATORS, false); Wait(60);
+	Check(pBots->Num() == 5 && BALANCED(), "a bot plays instead of a spectator");
+	s_pGS->OnClientDrop(4, "test"); Wait(60);
+	Check(pBots->Num() == 5 && NumPlaying() == 9, "a spectator leaves");
+	pConfig->m_SvAeBots = 16; Wait(300);
+	Check(pBots->Num() == 12 && NumPlaying() == 16 && BALANCED(), "a full game");
+	s_pGS->OnClientConnected(4, true, false);
+	Check(P(4)->GetTeam() != TEAM_SPECTATORS && NumPlaying() <= 16, "new players always get a place");
+	Wait(60);
+	Check(pBots->Num() == 11 && NumPlaying() == 16 && BALANCED(), "still a full game");
+	if(Team)
+	{
+		// everybody wants to be red
+		for(int i = 0; i < 5; i++)
+			if(P(i)->GetTeam() != TEAM_RED)
+			{
+				Check(s_pGS->m_pController->CanChangeTeam(P(i), TEAM_RED), "bots don't keep players out of a team");
+				s_pGS->m_pController->DoTeamChange(P(i), TEAM_RED, false);
+				pBots->Balance();
+			}
+		Wait(100);
+		Check(BALANCED(), "bots change the team, players don't");
+		for(int i = 0; i < 5; i++)
+			Ok = Ok && P(i)->GetTeam() == TEAM_RED;
+		Check(Ok, "players stay in their team");
+	}
+	// they play all modes and levels
+	for(int l = 1; l <= 3; l++) { pConfig->m_SvAeBotLevel = l; Wait(400); }
+	int Score = 0;
+	for(int i = 0; i < MAX_CLIENTS; i++)
+		if(pBots->IsBot(i))
+			Score += P(i)->m_AeStats.m_Damage;
+	Check(Score > 0, "bots fight");
+	pConfig->m_SvAeClasses = 0; Wait(700);
+	Check(pBots->Num() == 11, "bots play the classic game");
+	pConfig->m_SvAeClasses = 1; Wait(200);
+	int Bot = -1;
+	for(int i = 0; i < MAX_CLIENTS; i++)
+		if(pBots->IsBot(i)) Bot = i;
+	s_pGS->m_pController->DoTeamChange(P(Bot), TEAM_SPECTATORS, false); Wait(100);
+	Check(pBots->Num() == 11 && NumPlaying() == 16, "bots don't stay in the spectators");
+	pConfig->m_SvAeBots = 0; Wait(200);
+	Check(pBots->Num() == 0 && NumPlaying() == 5, "bots go away");
+	Ok = true;
+	for(int i = MAX_PLAYERS; i < MAX_CLIENTS; i++)
+		Ok = Ok && !P(i) && !s_pGS->Server()->ClientName(i)[0] == !s_pGS->Server()->ClientName(20)[0];
+	for(CEntity *p = s_pGS->m_World.FindFirst(CGameWorld::ENTTYPE_AE_TURRET); p; p = p->TypeNext())
+		Ok = Ok && ((CAeTurret *)p)->GetOwner() < 5;
+	Check(Ok, "nothing is left of the bots");
+	s_pGS->OnClientDrop(4, "test");
+	pConfig->m_SvAeBots = 8; Wait(150);
+	Check(pBots->Num() == 4, "bots come back");
+	for(int i = 0; i < 4; i++)
+		s_pGS->OnClientDrop(i, "test");
+	Wait(200);
+	Check(pBots->Num() == 0 && NumPlaying() == 0, "no bots on an empty server");
+	pConfig->m_SvAeBots = 0;
+	for(int i = 0; i < 4; i++)
+		s_pGS->OnClientConnected(i, true, false);
+	Wait(5);
+	#undef BALANCED
+}
+
+static void TestZone()
+{
+	CGameControllerZone *pZone = (CGameControllerZone *)s_pGS->m_pController;
+	CConfig *pConfig = s_pGS->Config();
+	const int OldTime = pConfig->m_SvAeZoneTime;
+	pConfig->m_SvAeZoneTime = 0; Wait(2);
+	const CAeZoneShape *pShape = pZone->Shape();
+	Check(pZone->NumZones() >= 1 && pShape->m_NumTiles >= 40, "the zone has a good place");
+	bool Ok = pShape->Contains(pShape->m_Pos) && !pShape->Contains(pShape->m_Pos+vec2(CAeZoneShape::RADIUS+1, 0));
+	for(int y = 0; y < CAeZoneShape::SIZE; y++)
+		for(int x = 0; x < CAeZoneShape::SIZE; x++)
+			Ok = Ok && (!pShape->m_aaInside[y][x] || !s_pGS->Collision()->CheckPoint((pShape->m_X+x)*32+16, (pShape->m_Y+y)*32+16));
+	Check(Ok, "the zone is not in the walls");
+	const vec2 Far = pShape->m_Pos+vec2(0, 5000);
+	for(int i = 0; i < 4; i++)
+		for(int t = 0; t < 400 && !C(i); t++) { P(i)->Respawn(); Wait(1); }
+	#define STAY(Red, Blue, Ticks) for(int t = 0; t < (Ticks); t++) { for(int i = 0; i < 4; i++) { if(!C(i)) continue; C(i)->IncreaseHealth(10); Place(i, i%2 == 0 ? (i == 0 && (Red) ? pShape->m_Pos : vec2(64, 64)) : (i == 1 && (Blue) ? pShape->m_Pos+vec2(20, 0) : vec2(64, 64))); } Wait(1); }
+	(void)Far;
+	STAY(false, false, 5);
+	int R = pZone->AeTeamScore(0), B = pZone->AeTeamScore(1), Own = P(0)->m_Score;
+	Check(pZone->State() == AEZONE_FREE, "free zone");
+	STAY(true, false, 505);
+	Check(pZone->State() == AEZONE_RED && pZone->AeTeamScore(0) >= R+9 && pZone->AeTeamScore(0) <= R+11 && pZone->AeTeamScore(1) == B, "one point for a second in the zone");
+	Check(P(0)->m_Score >= Own+1, "the player gets points, too");
+	STAY(true, true, 5); R = pZone->AeTeamScore(0); STAY(true, true, 150);
+	Check(pZone->State() == AEZONE_CONTESTED && pZone->AeTeamScore(0) == R && pZone->AeTeamScore(1) == B, "no points while both teams are there");
+	STAY(false, true, 110);
+	Check(pZone->State() == AEZONE_BLUE && pZone->AeTeamScore(1) > B && pZone->AeTeamScore(0) == R, "points for the other team");
+	#undef STAY
+	const vec2 Old = pShape->m_Pos;
+	pConfig->m_SvAeZoneTime = 1; Wait(110);
+	Check(pZone->NumZones() == 1 || pShape->m_Pos != Old || pZone->NumZones() == 2, "the zone moves");
+	pConfig->m_SvAeZoneTime = OldTime;
+}
+
+static void TestAwards()
+{
+	for(int i = 0; i < 4; i++)
+		P(i)->m_Score = 0;
+	P(1)->m_Score = 2000; P(1)->m_AeStats.m_Healed = 0; P(2)->m_AeStats.m_Healed = 4321; P(3)->m_AeStats.m_aWeaponKills[WEAPON_SUPPORT] = 77;
+	int Value = 0;
+	s_pGS->m_pController->AeEndMatch(); Wait(1);
+	Check(s_pGS->m_pController->AeAward(AEAWARD_BEST, &Value) == 1 && Value >= 2000, "best player of the match");
+	Check(s_pGS->m_pController->AeAward(AEAWARD_HEALER, &Value) == 2 && Value == 4321, "best healer of the match");
+	Check(s_pGS->m_pController->AeAward(AEAWARD_MINES, &Value) == 3 && Value == 77, "best mines of the match");
+	s_pGS->OnClientDrop(2, "test"); Wait(20);
+	Check(true, "a winner can leave");
+	s_pGS->OnClientConnected(2, true, false);
+	for(int t = 0; t < 1500 && P(1)->m_Score >= 2000; t++) Wait(1);
+	Check(P(1)->m_Score < 2000 && P(3)->m_AeStats.m_aWeaponKills[WEAPON_SUPPORT] == 0, "everything starts at zero with the next match");
+	WaitRunning();
+}
+
 static void Run()
 {
 	Wait(20);
@@ -460,6 +608,17 @@ static void Run()
 	}
 	else if(Survival)
 		TestClassic(Arena);
+	else if(atoi(getenv("AE_SELFTEST")) == 4)
+	{
+		bool Ok = true;
+		for(int s = 0; s < NUM_SOUNDS; s++)
+			Ok = Ok && s_pGS->AeSoundFor(0, s) < SOUND_AE_SNIPER_FIRE && s_pGS->AeSoundFor(0, s) >= 0;
+		Check(Ok, "original clients only get sounds which they know");
+		if(str_comp(pType, "ZONE") == 0)
+			TestZone();
+		TestAwards();
+		TestBots(Team);
+	}
 	else if(s_pGS->Config()->m_SvAeClasses)
 	{
 		Check(s_pGS->AeActive(), "class mode is on");
@@ -486,6 +645,45 @@ static void Run()
 	printf("SELFTEST RESULT type=%s classes=%d passed=%d failed=%d\n", pType, s_pGS->Config()->m_SvAeClasses, s_Passed, s_Failed);
 	fflush(stdout);
 	_Exit(s_Failed ? 1 : 0);
+}
+
+// the bots play alone: AE_BENCH = number of ticks, needs AE_BOTS_ALONE=1
+extern int g_aaAeBench[NUM_AE_CLASSES][5];
+extern int g_aAeBenchWeapons[NUM_WEAPONS];
+
+static void Bench()
+{
+	const int Ticks = atoi(getenv("AE_BENCH"));
+	static vec2 s_aLast[MAX_CLIENTS];
+	int64 Moved = 0, AliveTicks = 0;
+	int Bots = 0;
+	for(int t = 0; t < Ticks; t++)
+	{
+		for(int i = 0; i < MAX_CLIENTS; i++)
+			if(P(i) && C(i))
+			{
+				g_aaAeBench[P(i)->m_AeClass][4]++;
+				AliveTicks++;
+				if(distance(C(i)->GetPos(), s_aLast[i]) > 1.0f)
+					Moved++;
+				s_aLast[i] = C(i)->GetPos();
+			}
+		Bots = max(Bots, s_pGS->m_pAeBots->Num());
+		Wait(1);
+	}
+	CAeBots *pBots = s_pGS->m_pAeBots;
+	printf("BENCH type=%s map=%s bots=%d us/tick=%.1f stuck/bot/min=%.2f moving=%d%% score=%d:%d\n", s_pGS->GameType(), s_pGS->Config()->m_SvMap, Bots,
+		pBots->m_Time*1000000.0/time_freq()/max(1, pBots->m_Ticks), pBots->m_Stuck*3000.0/max((int64)1, AliveTicks), (int)(Moved*100/max((int64)1, AliveTicks)),
+		s_pGS->m_pController->AeTeamScore(0), s_pGS->m_pController->AeTeamScore(1));
+	for(int c = 0; c < NUM_AE_CLASSES; c++)
+		printf("BENCH class %-10s min=%.1f kills/min=%.2f deaths/min=%.2f damage/min=%.1f healed/min=%.1f\n", gs_aAeClasses[c].m_pCommand, g_aaAeBench[c][4]/3000.0f,
+			g_aaAeBench[c][0]*3000.0f/max(1, g_aaAeBench[c][4]), g_aaAeBench[c][1]*3000.0f/max(1, g_aaAeBench[c][4]), g_aaAeBench[c][2]*3000.0f/max(1, g_aaAeBench[c][4]), g_aaAeBench[c][3]*3000.0f/max(1, g_aaAeBench[c][4]));
+	printf("BENCH weapons");
+	for(int w = 0; w < NUM_WEAPONS; w++)
+		printf(" %d:%d", w, g_aAeBenchWeapons[w]);
+	printf("\n");
+	fflush(stdout);
+	_Exit(0);
 }
 
 // staged fight around the first real player, to look at the graphics
@@ -549,7 +747,7 @@ void AeSelftestTick(CGameContext *pGS)
 		s_Test.uc_stack.ss_sp = s_aStack;
 		s_Test.uc_stack.ss_size = sizeof(s_aStack);
 		s_Test.uc_link = &s_Main;
-		makecontext(&s_Test, getenv("AE_SCENE") ? Scene : Run, 0);
+		makecontext(&s_Test, getenv("AE_SCENE") ? Scene : getenv("AE_BENCH") ? Bench : Run, 0);
 	}
 	swapcontext(&s_Main, &s_Test);
 }

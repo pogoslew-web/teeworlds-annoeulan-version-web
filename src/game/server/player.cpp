@@ -42,6 +42,7 @@ CPlayer::CPlayer(CGameContext *pGameServer, int ClientID, bool Dummy, bool AsSpe
 	m_AeChosen = false;
 	m_AeJoinTick = -1;
 	mem_zero(&m_Latency, sizeof(m_Latency));
+	mem_zero(&m_AeStats, sizeof(m_AeStats));
 }
 
 CPlayer::~CPlayer()
@@ -58,6 +59,7 @@ void CPlayer::Tick()
 	Server()->SetClientScore(m_ClientID, m_Score);
 
 	// do latency stuff
+	if(!IsDummy())
 	{
 		IServer::CClientInfo Info;
 		if(Server()->GetClientInfo(m_ClientID, &Info))
@@ -155,6 +157,8 @@ void CPlayer::Snap(int SnappingClient)
 		return;
 
 	pPlayerInfo->m_PlayerFlags = m_PlayerFlags&PLAYERFLAG_CHATTING;
+	if(IsDummy())
+		pPlayerInfo->m_PlayerFlags |= PLAYERFLAG_BOT;
 	if(Server()->IsAuthed(m_ClientID))
 		pPlayerInfo->m_PlayerFlags |= PLAYERFLAG_ADMIN;
 	if(!GameServer()->m_pController->IsPlayerReadyMode() || m_IsReadyToPlay)

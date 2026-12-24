@@ -59,6 +59,10 @@ class CGameClient : public IGameClient
 	int m_LastNewPredictedTick;
 
 	int m_LastGameStartTick;
+	int m_AeZoneX; // last zone, for the sounds
+	int m_AeZoneY;
+	int m_AeZoneHolder;
+	void AeZoneSounds();
 	int m_LastFlagCarrierRed;
 	int m_LastFlagCarrierBlue;
 
@@ -149,6 +153,8 @@ public:
 
 		// class mode, only available if it's active on the server
 		const CNetObj_AePlayer *m_apAePlayers[MAX_CLIENTS];
+		const CNetObj_AeZone *m_pAeZone;
+		const CNetObj_AeAward *m_apAeAwards[NUM_AEAWARDS];
 		bool m_AeActive;
 		CPlayerInfoItem m_aInfoByScore[MAX_CLIENTS];
 

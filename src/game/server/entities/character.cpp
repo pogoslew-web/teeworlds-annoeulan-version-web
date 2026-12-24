@@ -688,6 +688,8 @@ void CCharacter::Die(int Killer, int Weapon)
 	m_Alive = false;
 	m_pPlayer->m_RespawnTick = Server()->Tick()+Server()->TickSpeed()/2;
 
+	GameServer()->AeCountKill(Killer, m_pPlayer, Weapon);
+
 	// mines and turrets disappear with their owner
 	GameServer()->AeRemoveDeployables(m_pPlayer->GetCID());
 
@@ -786,6 +788,8 @@ bool CCharacter::TakeDamage(vec2 Force, vec2 Source, int Dmg, int From, int Weap
 
 		m_Health -= Dmg;
 	}
+
+	GameServer()->AeCountDamage(From, m_pPlayer, (OldHealth-max(m_Health, 0))+(OldArmor-m_Armor));
 
 	// create healthmod indicator
 	GameServer()->CreateDamage(m_Pos, m_pPlayer->GetCID(), Source, OldHealth-m_Health, OldArmor-m_Armor, From == m_pPlayer->GetCID());

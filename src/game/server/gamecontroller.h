@@ -87,16 +87,21 @@ class IGameController
 		int m_FriendlyTeam;
 		float m_Score;
 	};
-	vec2 m_aaSpawnPoints[3][64];
-	int m_aNumSpawnPoints[3];
-
 	float EvaluateSpawnPos(CSpawnEval *pEval, vec2 Pos) const;
 	void EvaluateSpawnType(CSpawnEval *pEval, int Type) const;
 
 	// team
 	int ClampTeam(int Team) const;
 
+	// awards at the end of the match
+	int m_aAeAwardIDs[NUM_AEAWARDS]; // -1 = nobody
+	int m_aAeAwardValues[NUM_AEAWARDS];
+	void AeFindAwards();
+
 protected:
+	vec2 m_aaSpawnPoints[3][64];
+	int m_aNumSpawnPoints[3];
+
 	CGameContext *GameServer() const { return m_pGameServer; }
 	CConfig *Config() const { return m_pConfig; }
 	IServer *Server() const { return m_pServer; }
@@ -108,7 +113,7 @@ protected:
 	int m_SuddenDeath;
 	int m_aTeamscore[NUM_TEAMS];
 
-	void EndMatch() { SetGameState(IGS_END_MATCH, TIMER_END); }
+	void EndMatch() { SetGameState(IGS_END_MATCH, TIMER_END); if(m_GameState == IGS_END_MATCH) AeFindAwards(); }
 	void EndRound() { SetGameState(IGS_END_ROUND, TIMER_END/2); }
 
 	// info
@@ -171,7 +176,7 @@ public:
 	void OnPlayerReadyChange(class CPlayer *pPlayer);
 	void OnPlayerCommand(class CPlayer *pPlayer, const char *pCommandName, const char *pCommandArgs);
 
-	void OnReset();
+	virtual void OnReset();
 
 	// game
 	enum
@@ -218,6 +223,14 @@ public:
 	void DoTeamChange(class CPlayer *pPlayer, int Team, bool DoChatMsg=true);
 	void ForceTeamBalance() { if(!(m_GameFlags&GAMEFLAG_SURVIVAL)) DoTeamBalance(); }
 
+	int AeTeamScore(int Team) const { return m_aTeamscore[Team]; }
+	int AeTeamSize(int Team) const { return m_aTeamSize[Team]; }
+	virtual class CFlag *AeFlag(int Team) const { return 0; }
+#if defined(CONF_AE_SELFTEST)
+	void AeEndMatch() { EndMatch(); }
+#endif
+	int AeAward(int Type, int *pValue) const { *pValue = m_aAeAwardValues[Type]; return m_aAeAwardIDs[Type]; }
+	virtual bool AeZone(vec2 *pPos, float *pRadius) const { return false; } // place to hold in the zone mode
 	int GetRealPlayerNum() const { return m_aTeamSize[TEAM_RED]+m_aTeamSize[TEAM_BLUE]; }
 	int GetStartTeam();
 

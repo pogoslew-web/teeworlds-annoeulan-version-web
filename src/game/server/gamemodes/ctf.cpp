@@ -179,6 +179,7 @@ void CGameControllerCTF::Tick()
 					// CAPTURE! \o/
 					m_aTeamscore[fi^1] += 100;
 					F->GetCarrier()->GetPlayer()->m_Score += 5;
+					F->GetCarrier()->GetPlayer()->m_AeStats.m_Flags++;
 					float Diff = Server()->Tick() - F->GetGrabTick();
 
 					char aBuf[64];

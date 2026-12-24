@@ -719,7 +719,8 @@ private:
 	void AeLabel(const CUIRect *pRect, const char *pText, float Size, CUI::EAlignment Align);
 	int AeButton(CButtonContainer *pBC, const char *pText, const CUIRect *pRect, vec4 Color, float Size, int Corners=CUI::CORNER_ALL);
 	void AeTitle(CUIRect *pView, const char *pText);
-	void AeNumber(CButtonContainer *pButtons, const CUIRect *pRect, const char *pLabel, int *pValue, int Min, int Max, int Step, const char *pUnit, bool Infinite);
+	void AeNumber(CButtonContainer *pButtons, const CUIRect *pRect, const char *pLabel, int *pValue, int Min, int Max, int Step, const char *pUnit, bool Infinite, const char *pZero = 0);
+	bool AeBots(const CUIRect *pRect, int *pBots, int *pLevel, int Max);
 	void AeChoice(CButtonContainer *pButtons, const CUIRect *pRect, const char *pLabel, const char *pOff, const char *pOn, int *pValue);
 	void RenderLogo(CUIRect MainView);
 

@@ -24,6 +24,7 @@ class CHud : public CComponent
 	void RenderVoting();
 	void RenderNinjaBar(float x, float y, float Progress);
 	void RenderHealthAndAmmo(const CNetObj_Character *pCharacter);
+	void RenderAeZone();
 	void RenderAeEquipment(const CNetObj_Character *pCharacter, int ClientID);
 	void RenderGameTimer();
 	void RenderPauseTimer();

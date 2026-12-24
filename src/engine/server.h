@@ -48,6 +48,8 @@ public:
 	virtual void SetClientClan(int ClientID, char const *pClan) = 0;
 	virtual void SetClientCountry(int ClientID, int Country) = 0;
 	virtual void SetClientScore(int ClientID, int Score) = 0;
+	// computer player in a slot without a connection, no name = remove it
+	virtual bool AeSetBot(int ClientID, const char *pName, const char *pClan) = 0;
 
 	virtual int SnapNewID() = 0;
 	virtual void SnapFreeID(int ID) = 0;

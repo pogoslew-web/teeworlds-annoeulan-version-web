@@ -9,6 +9,8 @@ class CScoreboard : public CComponent
 	void RenderGoals(float x, float y, float w);
 	float RenderSpectators(float x, float y, float w);
 	float RenderScoreboard(float x, float y, float w, int Team, const char *pTitle, int Align);
+	void RenderAeAwards();
+	void AeFitText(CUIRect Rect, const char *pText, float Size, bool Centered);
 	void RenderRecordingNotification(float x);
 
 	static void ConKeyScoreboard(IConsole::IResult *pResult, void *pUserData);

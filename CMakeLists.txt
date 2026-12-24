@@ -502,6 +502,32 @@ endif()
 
 set(EXPECTED_DATA
   annoeulan.png
+  audio/ae_award.wv
+  audio/ae_heal-01.wv
+  audio/ae_heal-02.wv
+  audio/ae_heal-03.wv
+  audio/ae_heal_empty.wv
+  audio/ae_mine_arm.wv
+  audio/ae_mine_explode-01.wv
+  audio/ae_mine_explode-02.wv
+  audio/ae_mine_land.wv
+  audio/ae_mine_throw.wv
+  audio/ae_sniper_fire-01.wv
+  audio/ae_sniper_fire-02.wv
+  audio/ae_toxic_fire-01.wv
+  audio/ae_toxic_fire-02.wv
+  audio/ae_toxic_splash-01.wv
+  audio/ae_toxic_splash-02.wv
+  audio/ae_turret_break.wv
+  audio/ae_turret_build.wv
+  audio/ae_turret_fire-01.wv
+  audio/ae_turret_fire-02.wv
+  audio/ae_turret_fire-03.wv
+  audio/ae_wave-01.wv
+  audio/ae_wave-02.wv
+  audio/ae_zone_move.wv
+  audio/ae_zone_ours.wv
+  audio/ae_zone_theirs.wv
   audio/foley_body_impact-01.wv
   audio/foley_body_impact-02.wv
   audio/foley_body_impact-03.wv
@@ -1132,6 +1158,7 @@ set(EXPECTED_DATA
   ui/gametypes/mod.png
   ui/gametypes/race.png
   ui/gametypes/tdm.png
+  ui/gametypes/zone.png
   ui/gui_buttons.png
   ui/gui_cursor.png
   ui/gui_icons.png
@@ -1369,6 +1396,7 @@ set_src(ENGINE_SHARED GLOB src/engine/shared
 )
 set(ENGINE_GENERATED_SHARED src/generated/nethash.cpp src/generated/protocol.cpp src/generated/protocol.h)
 set_src(GAME_SHARED GLOB src/game
+  ae_zone.h
   annoeulan.h
   collision.cpp
   collision.h
@@ -1616,6 +1644,10 @@ set_src(ENGINE_SERVER GLOB src/engine/server
   server.h
 )
 set_src(GAME_SERVER GLOB_RECURSE src/game/server
+  ae_bots.cpp
+  ae_bots.h
+  ae_nav.cpp
+  ae_nav.h
   ae_selftest.cpp
   alloc.h
   annoeulan.cpp
@@ -1651,6 +1683,8 @@ set_src(GAME_SERVER GLOB_RECURSE src/game/server
   gamemodes/mod.h
   gamemodes/tdm.cpp
   gamemodes/tdm.h
+  gamemodes/zone.cpp
+  gamemodes/zone.h
   gameworld.cpp
   gameworld.h
   player.cpp

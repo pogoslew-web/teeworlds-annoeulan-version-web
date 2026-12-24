@@ -53,7 +53,11 @@ void CEventHandler::Snap(int SnappingClient)
 			{
 				void *d = GameServer()->Server()->SnapNewItem(m_aTypes[i], i, m_aSizes[i]);
 				if(d)
+				{
 					mem_copy(d, &m_aData[m_aOffsets[i]], m_aSizes[i]);
+					if(m_aTypes[i] == NETEVENTTYPE_SOUNDWORLD)
+						((CNetEvent_SoundWorld *)d)->m_SoundID = GameServer()->AeSoundFor(SnappingClient, ((CNetEvent_SoundWorld *)d)->m_SoundID);
+				}
 			}
 		}
 	}
