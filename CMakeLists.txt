@@ -1871,7 +1871,7 @@ set(CPACK_SOURCE_FILES
   datasrc/
   license.txt
   other/
-  readme.md
+  README.md
   scripts/
   src/
   storage.cfg
