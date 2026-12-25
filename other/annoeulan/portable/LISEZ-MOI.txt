@@ -154,6 +154,8 @@ LA FENÊTRE DU SERVEUR
   D'autres cartes Teeworlds 0.7 peuvent être ajoutées dans "data\maps".
   Elles apparaissent avec la marque "custom".
   Les joueurs peuvent aussi voter pour changer de carte ou de mode (Échap, Voter).
+  Sur le PC serveur seulement : Échap > Players, bouton "Tuer" à côté d'un joueur.
+  Il réapparaît aussitôt, sans perdre de point.
 
 BON À SAVOIR
   Tes réglages restent dans le dossier "utilisateur".

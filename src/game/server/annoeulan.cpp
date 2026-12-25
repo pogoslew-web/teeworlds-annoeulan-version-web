@@ -1,4 +1,5 @@
 /* AnnoeuLan Edition - server side rules of the class mode */
+#include <engine/shared/ae_process.h>
 #include <generated/server_data.h>
 #include <engine/shared/config.h>
 #include <game/annoeulan.h>
@@ -54,6 +55,52 @@ bool CGameContext::AeIsAeClient(int ClientID)
 {
 	// demos are always recorded with all objects
 	return ClientID < 0 || (Server()->GetClientVersion(ClientID)&AE_CLIENT_FLAG) != 0;
+}
+
+bool CGameContext::AeFromServerPc(int ClientID)
+{
+	char aAddr[NETADDR_MAXSTRSIZE] = {0};
+	Server()->GetClientAddr(ClientID, aAddr, sizeof(aAddr));
+	if(!aAddr[0])
+		return false;
+	if(str_comp_num(aAddr, "127.", 4) == 0 || str_comp(aAddr, "[::1]") == 0 || str_comp(aAddr, "::1") == 0)
+		return true;
+	char aaLocal[8][32];
+	int Num = AeLocalAddresses(aaLocal, 8);
+	for(int i = 0; i < Num; i++)
+		if(str_comp(aAddr, aaLocal[i]) == 0)
+			return true;
+	return false;
+}
+
+static bool AeKillPlayer(CGameContext *pGame, int Target)
+{
+	if(Target < 0 || Target >= MAX_CLIENTS || !pGame->m_apPlayers[Target] || !pGame->m_apPlayers[Target]->GetCharacter())
+		return false;
+	// as a world death: no point lost, no kill counted, back in the game at once
+	pGame->m_apPlayers[Target]->KillCharacter(WEAPON_GAME);
+	char aBuf[128];
+	str_format(aBuf, sizeof(aBuf), "%s a été tué par l'organisateur", pGame->Server()->ClientName(Target));
+	pGame->SendChat(-1, CHAT_ALL, -1, aBuf);
+	return true;
+}
+
+void CGameContext::AeKill(int From, const char *pArgs)
+{
+	if(!AeFromServerPc(From))
+	{
+		AeSendTo(From, "Seul le PC serveur peut faire ça.");
+		return;
+	}
+	if(!AeKillPlayer(this, str_toint(pArgs)))
+		AeSendTo(From, "Ce joueur n'est pas en vie en ce moment (il réapparaît).");
+}
+
+void CGameContext::ConAeKill(IConsole::IResult *pResult, void *pUserData)
+{
+	CGameContext *pSelf = (CGameContext *)pUserData;
+	if(!AeKillPlayer(pSelf, pResult->GetInteger(0)))
+		pSelf->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "server", "no living player with this id");
 }
 
 int CGameContext::AeWeaponFor(int ClientID, int Weapon)

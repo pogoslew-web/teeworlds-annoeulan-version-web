@@ -715,6 +715,7 @@ private:
 	void AeHostUpdate() { m_AeHost.Init(); m_AeHost.Update(); }
 	void AeHostGame();
 	bool AeOutdated() const;
+	bool AeOnServerPc(); // this game is connected to a server that runs on this computer
 	void AeRenderOutdated(CUIRect Rect);
 	void AeOwnTee(class CTeeRenderInfo *pInfo);
 	int AeImageButton(CButtonContainer *pBC, const char *pText, const CUIRect *pRect, const char *pImageName, vec4 Color, float Size);

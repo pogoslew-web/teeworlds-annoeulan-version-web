@@ -45,6 +45,11 @@ télécharge la nouvelle sur le site de la LAN ». Incrémente `AE_BUILD` à cha
 À chaque fin de partie, le serveur écrit le score dans sa sortie (`ae_result begin teams=… red=… blue=…`,
 une ligne `ae_result player team=… score=… name=…` par joueur, puis `ae_result end`) : le Panneau LAN
 s'en sert pour proposer le résultat des matchs de tournoi.
+**Tuer un joueur** : sur le PC qui fait tourner le serveur, le menu du jeu (Échap > Players) a un bouton
+« Tuer » à côté de chaque joueur. Le joueur réapparaît aussitôt, sans perdre de point, et le chat affiche
+« X a été tué par l'organisateur ». Le serveur vérifie que la demande vient bien de son PC (adresse locale) :
+les autres PC n'ont pas le bouton et la commande leur est refusée. En console : `ae_kill <numéro>`
+(aussi le bouton « Tuer » de la page des serveurs de jeux du Panneau LAN).
 
 Trois cartes sont faites pour le mod : **Givrefolie** (neige, DM, TDM, ZONE), **Cactorama**
 (désert, DM, TDM, ZONE) et **Lianapolis** (jungle, CTF, ZONE). Elles s'ouvrent dans l'éditeur du jeu.

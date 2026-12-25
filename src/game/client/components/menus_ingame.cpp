@@ -1,5 +1,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
+#include <engine/shared/ae_process.h>
 #include <base/math.h>
 
 #include <engine/config.h>
@@ -223,6 +224,32 @@ void CMenus::RenderGame(CUIRect MainView)
 	}
 }
 
+bool CMenus::AeOnServerPc()
+{
+	static char s_aChecked[64] = {0};
+	static int64 s_Time = 0;
+	static bool s_On = false;
+	const char *pAddr = Client()->ServerAddress();
+	if(str_comp(s_aChecked, pAddr) == 0 && time_get() < s_Time + 5*time_freq())
+		return s_On;
+	str_copy(s_aChecked, pAddr, sizeof(s_aChecked));
+	s_Time = time_get();
+	char aHost[64];
+	str_copy(aHost, pAddr, sizeof(aHost));
+	for(int i = str_length(aHost)-1; i >= 0; i--)
+		if(aHost[i] == ':')
+		{
+			aHost[i] = 0;
+			break;
+		}
+	s_On = !str_comp_nocase(aHost, "localhost") || !str_comp_num(aHost, "127.", 4);
+	char aaLocal[8][32];
+	int Num = s_On ? 0 : AeLocalAddresses(aaLocal, 8);
+	for(int i = 0; i < Num && !s_On; i++)
+		s_On = !str_comp(aHost, aaLocal[i]);
+	return s_On;
+}
+
 void CMenus::RenderPlayers(CUIRect MainView)
 {
 	const float ButtonHeight = 20.0f;
@@ -263,6 +290,9 @@ void CMenus::RenderPlayers(CUIRect MainView)
 	Label.y += 2.0f;
 	UI()->DoLabel(&Label, Localize("Player"), ButtonHeight*ms_FontmodHeight*0.8f, CUI::ALIGN_LEFT);
 
+	const bool AeHost = AeOnServerPc(); // the organizer may kill a player from this list
+	if(AeHost)
+		Row.VSplitRight(ButtonHeight/2+60.0f, &Row, 0);
 	Row.VSplitRight(2*ButtonHeight, &Row, &Label);
 	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_GUIICONS].m_Id);
 	Graphics()->QuadsBegin();
@@ -288,6 +318,7 @@ void CMenus::RenderPlayers(CUIRect MainView)
 
 	// options
 	static int s_aPlayerIDs[MAX_CLIENTS][2] = {{0}};
+	static CButtonContainer s_aAeKill[MAX_CLIENTS];
 	int Teams[3] = { TEAM_RED, TEAM_BLUE, TEAM_SPECTATORS };
 	for(int Team = 0, Count = 0; Team < 3; ++Team)
 	{
@@ -327,6 +358,23 @@ void CMenus::RenderPlayers(CUIRect MainView)
 			Label.y += 2.0f;
 			str_format(aBuf, sizeof(aBuf), "%s", Config()->m_ClShowsocial ? m_pClient->m_aClients[i].m_aClan : "");
 			UI()->DoLabel(&Label, aBuf, ButtonHeight*ms_FontmodHeight*0.8f, CUI::ALIGN_LEFT);
+
+			// kill button, only in the game of the server PC (the server checks it too)
+			if(AeHost)
+			{
+				CUIRect Kill;
+				Row.VSplitRight(ButtonHeight/2, &Row, 0);
+				Row.VSplitRight(60.0f, &Row, &Kill);
+				if(m_pClient->m_aClients[i].m_Team != TEAM_SPECTATORS && DoButton_Menu(&s_aAeKill[i], "Tuer", 0, &Kill))
+				{
+					char aId[8];
+					str_format(aId, sizeof(aId), "%d", i);
+					CNetMsg_Cl_Command Msg;
+					Msg.m_Name = "ae_kill";
+					Msg.m_Arguments = aId;
+					Client()->SendPackMsg(&Msg, MSGFLAG_VITAL);
+				}
+			}
 
 			// ignore button
 			Row.VSplitRight(ButtonHeight/2, &Row, 0);
