@@ -50,6 +50,10 @@ s'en sert pour proposer le résultat des matchs de tournoi.
 « X a été tué par l'organisateur ». Le serveur vérifie que la demande vient bien de son PC (adresse locale) :
 les autres PC n'ont pas le bouton et la commande leur est refusée. En console : `ae_kill <numéro>`
 (aussi le bouton « Tuer » de la page des serveurs de jeux du Panneau LAN).
+**Se suicider** : chaque joueur a un bouton « Se suicider » dans le menu du jeu (Échap > Game), sous
+les boutons d'équipe, quand il est dans la partie. C'est la commande `kill` du jeu : réapparition
+3 secondes plus tard et 1 point en moins, comme d'habitude (une touche peut aussi servir :
+Settings > Controls > Respawn).
 
 Trois cartes sont faites pour le mod : **Givrefolie** (neige, DM, TDM, ZONE), **Cactorama**
 (désert, DM, TDM, ZONE) et **Lianapolis** (jungle, CTF, ZONE). Elles s'ouvrent dans l'éditeur du jeu.

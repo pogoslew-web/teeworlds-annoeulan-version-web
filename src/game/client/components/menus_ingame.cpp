@@ -67,7 +67,10 @@ void CMenus::RenderGame(CUIRect MainView)
 	// cut view
 	MainView.HSplitTop(20.0f, 0, &MainView);
 	float NoteHeight = !Info.m_aNotification[0] ? 0.0f : 45.0f;
-	MainView.HSplitTop(20.0f+20.0f+2*Spacing+ NoteHeight, &MainView, 0);
+	// second row while playing: suicide (the same as the "kill" command)
+	const bool AeInGame = m_pClient->m_aClients[m_pClient->m_LocalClientID].m_Team != TEAM_SPECTATORS;
+	const float AeKillRow = AeInGame ? 20.0f+Spacing : 0.0f;
+	MainView.HSplitTop(20.0f+20.0f+2*Spacing+ NoteHeight + AeKillRow, &MainView, 0);
 	RenderTools()->DrawUIRect(&MainView, AePanelColor(Config()->m_ClMenuAlpha), CUI::CORNER_ALL, 5.0f);
 
 	// game options
@@ -220,6 +223,26 @@ void CMenus::RenderGame(CUIRect MainView)
 				Client()->DemoRecorder_Start("demo", true);
 			else
 				Client()->DemoRecorder_Stop();
+		}
+
+		if(AeInGame)
+		{
+			CUIRect KillRow = MainView;
+			KillRow.HSplitTop(20.0f+Spacing, 0, &KillRow);
+			KillRow.HSplitTop(20.0f, &KillRow, 0);
+			KillRow.VMargin(Spacing, &KillRow);
+			KillRow.VSplitLeft(ButtonWidth, &Button, &KillRow);
+			static CButtonContainer s_AeKillButton;
+			if(DoButton_Menu(&s_AeKillButton, "Se suicider", 0, &Button))
+			{
+				m_pClient->SendKill();
+				SetActive(false); // back to the game to see the new start
+			}
+			KillRow.VSplitLeft(2*Spacing+5.0f, 0, &Label);
+			Label.y += 3.0f;
+			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 0.6f);
+			UI()->DoLabel(&Label, "Tu réapparais 3 s plus tard (-1 point). Touche possible : Settings > Controls > Respawn.", 12.0f, CUI::ALIGN_LEFT);
+			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 		}
 	}
 }

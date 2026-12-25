@@ -156,6 +156,8 @@ LA FENÊTRE DU SERVEUR
   Les joueurs peuvent aussi voter pour changer de carte ou de mode (Échap, Voter).
   Sur le PC serveur seulement : Échap > Players, bouton "Tuer" à côté d'un joueur.
   Il réapparaît aussitôt, sans perdre de point.
+  Tout joueur : Échap > Game, bouton "Se suicider" pour mourir et réapparaître
+  (3 secondes plus tard, 1 point en moins).
 
 BON À SAVOIR
   Tes réglages restent dans le dossier "utilisateur".
