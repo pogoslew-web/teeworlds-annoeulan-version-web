@@ -54,6 +54,10 @@ les autres PC n'ont pas le bouton et la commande leur est refusée. En console :
 les boutons d'équipe, quand il est dans la partie. C'est la commande `kill` du jeu : réapparition
 3 secondes plus tard et 1 point en moins, comme d'habitude (une touche peut aussi servir :
 Settings > Controls > Respawn).
+**Tir allié** : la case « Tir allié » de la fenêtre « Héberger une partie » (et de la page des serveurs du
+Panneau LAN) règle `sv_teamdamage`. Les armes de classe tirées à la main la respectent aussi (onde de
+l'Assaut, flaque du Chimiste) ; tourelles et mines visent toujours les seuls ennemis, le Médecin soigne
+toujours son équipe. La fiche du joueur (PDF) a une page « Nouveautés ».
 
 Trois cartes sont faites pour le mod : **Givrefolie** (neige, DM, TDM, ZONE), **Cactorama**
 (désert, DM, TDM, ZONE) et **Lianapolis** (jungle, CTF, ZONE). Elles s'ouvrent dans l'éditeur du jeu.

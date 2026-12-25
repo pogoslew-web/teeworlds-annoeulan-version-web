@@ -57,6 +57,13 @@ bool CGameContext::AeIsAeClient(int ClientID)
 	return ClientID < 0 || (Server()->GetClientVersion(ClientID)&AE_CLIENT_FLAG) != 0;
 }
 
+bool CGameContext::AeCanHit(int Owner, int OwnerTeam, int ClientID)
+{
+	if(Owner == ClientID || !m_apPlayers[ClientID])
+		return false;
+	return Config()->m_SvTeamdamage || AeIsEnemy(Owner, OwnerTeam, ClientID);
+}
+
 bool CGameContext::AeFromServerPc(int ClientID)
 {
 	char aAddr[NETADDR_MAXSTRSIZE] = {0};
@@ -418,7 +425,7 @@ void CGameContext::AeToxicSplash(vec2 Pos, int Owner, int OwnerTeam, int Damage)
 	int Num = m_World.FindEntities(Pos, 45.0f, (CEntity**)apEnts, MAX_CLIENTS, CGameWorld::ENTTYPE_CHARACTER);
 	for(int i = 0; i < Num; i++)
 	{
-		if(!AeIsEnemy(Owner, OwnerTeam, apEnts[i]->GetPlayer()->GetCID()) || Collision()->IntersectLine(Pos, apEnts[i]->GetPos(), 0, 0))
+		if(!AeCanHit(Owner, OwnerTeam, apEnts[i]->GetPlayer()->GetCID()) || Collision()->IntersectLine(Pos, apEnts[i]->GetPos(), 0, 0))
 			continue;
 		apEnts[i]->AePoison(Owner);
 		apEnts[i]->TakeDamage(vec2(0, 0), Pos-apEnts[i]->GetPos(), Damage, Owner, WEAPON_CHEMIST);
@@ -700,7 +707,7 @@ void CCharacter::AeFire(vec2 Direction)
 				CCharacter *p = apEnts[i];
 				vec2 Diff = p->GetPos()-m_Pos;
 				float Distance = length(Diff);
-				if(p == this || !GameServer()->AeIsEnemy(CID, Team, p->GetPlayer()->GetCID()) || GameServer()->Collision()->IntersectLine(m_Pos, p->GetPos(), 0, 0))
+				if(p == this || !GameServer()->AeCanHit(CID, Team, p->GetPlayer()->GetCID()) || GameServer()->Collision()->IntersectLine(m_Pos, p->GetPos(), 0, 0))
 					continue;
 				// a cone of 45 degrees to both sides, everybody very close is hit too
 				if(Distance > 40.0f && dot(Diff/Distance, Direction) < 0.7f)

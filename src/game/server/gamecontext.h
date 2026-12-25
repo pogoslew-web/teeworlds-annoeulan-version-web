@@ -109,6 +109,7 @@ public:
 	bool AeActive() const { return m_AeActive; }
 	void AeUpdateMode(bool Restart);
 	bool AeIsAeClient(int ClientID); // false for clients that only know the original game
+	bool AeCanHit(int Owner, int OwnerTeam, int ClientID); // enemy, or team mate when sv_teamdamage is on
 	bool AeFromServerPc(int ClientID); // the player plays on the computer that runs this server
 	void AeKill(int From, const char *pArgs); // "ae_kill <id>" from the in-game menu of the server PC
 	static void ConAeKill(IConsole::IResult *pResult, void *pUserData);
