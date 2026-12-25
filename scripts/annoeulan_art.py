@@ -568,6 +568,142 @@ def pistol():
 	return d
 
 
+def shotgun():
+	d = Drawing(1024, 256, 22)
+	# stock
+	d.part("M30 70Q60 34 150 46L250 74L196 118Q168 140 172 158Q178 178 230 170L420 128L430 164L250 212Q206 232 150 222Q92 208 50 158Q20 112 30 70Z", "wood", 10)
+	d.line("M64 84q60 -26 130 4M70 122q40 14 60 44", "#5b3015", 6, .55)
+	d.line("M64 66q50 -14 104 0", "#ffe0b8", 9, .6)
+	d.part("M30 70Q42 52 58 48Q46 112 78 158Q104 196 150 222Q92 208 50 158Q20 112 30 70Z", "rubber", 7)
+	# barrels
+	d.part(rr(560, 104, 262, 54, 16), "darktube", 9)
+	d.part(rr(520, 42, 372, 72, 12), "tube", 10)
+	d.line("M540 60h330", "#fff", 9, .65)
+	d.part(poly(((224, 30), (560, 38), (560, 142), (300, 150), (196, 112)), 14), "steel", 10)
+	d.line("M250 50l290 8", "#fff", 10, .6)
+	d.part(rr(330, 74, 132, 40, 10), "night", 7, .4, False)
+	d.part(rr(344, 82, 58, 24, 8), "red", 5, .8, False); d.part(rr(400, 82, 34, 24, 5), "yellow", 5, .8, False)
+	d.screw(252, 104, 9); d.screw(508, 118, 9)
+	# rail and sight
+	d.part(rr(292, 14, 252, 28, 9), "dark", 7)
+	for x in range(318, 530, 34):
+		d.line("M%g 20v14" % x, OUT, 6, .7)
+	d.part(poly(((800, 14), (842, 14), (850, 46), (792, 46)), 7), "yellow", 7)
+	# pump
+	d.part(rr(568, 116, 214, 78, 26), "wood", 10)
+	for x in range(606, 764, 34):
+		d.line("M%g 136v40" % x, "#5b3015", 9, .8); d.line("M%g 136v40" % (x+6), "#ffe0b8", 3, .45)
+	d.line("M596 128h158", "#ffe0b8", 7, .55)
+	# mouth
+	d.part(poly(((872, 30), (960, 22), (1000, 128), (872, 138)), 14), "dark", 10)
+	d.line("M890 48l58 -5", "#fff", 8, .45)
+	d.part(rr(846, 28, 36, 128, 9), "steel", 8)
+	d.tubeline("M262 146q-14 10 -8 26", "#f2352f", 9)
+	d.line("M970 52l16 54", "#ffb42a", 9, .85)
+	return d
+
+
+def grenade_launcher():
+	d = Drawing(896, 256, 22)
+	# stock
+	d.part("M34 86Q40 34 104 36L236 40Q280 46 306 92L226 126Q170 146 138 182Q104 214 58 204Q26 190 34 86Z", "red", 10)
+	d.line("M66 74q60 -26 150 -8", "#ffe0d8", 11, .75)
+	d.line("M84 178q34 -10 74 -48", "#5a0713", 7, .45)
+	d.part("M34 86Q36 58 54 46Q50 128 62 176Q72 200 104 200Q80 222 50 208Q18 190 34 86Z", "rubber", 7)
+	# grip and trigger
+	d.part(poly(((300, 168), (404, 172), (380, 238), (322, 236)), 12), "rubber", 8)
+	for k in range(3):
+		d.line("M%g %gl52 2" % (326+k*3, 190+k*15), "#666c7b", 5, .8)
+	# barrel
+	d.part(rr(520, 38, 280, 158, 16), "tube", 10)
+	d.line("M540 66h230", "#fff", 11, .6)
+	d.part(poly(((286, 32), (560, 32), (560, 196), (300, 196), (232, 142)), 20), "steel", 10)
+	d.line("M308 54h230", "#fff", 11, .6)
+	# drum with grenades
+	d.part(ell(438, 122, 78, 78), "dark", 10)
+	for k in range(6):
+		a = math.radians(60*k+30)
+		x, y = 438+47*math.cos(a), 122+47*math.sin(a)
+		d.part(ell(x, y, 18, 18), "red" if k % 2 else "orange", 5, .7, False)
+		d.raw('<circle cx="%g" cy="%g" r="4.5" fill="#fff" opacity=".85"/>' % (x-6, y-6))
+	d.screw(438, 122, 14)
+	d.part(rr(586, 38, 54, 158, 8), "night", 7, .4, False)
+	d.halo(613, 117, 26, 70, "#ff9f24", .9)
+	d.line("M613 66v102", "#ffcb2b", 9, .9)
+	d.screw(676, 64, 9); d.screw(676, 170, 9)
+	# rail and sight
+	d.part(rr(300, 12, 252, 26, 9), "dark", 7)
+	for x in range(326, 536, 34):
+		d.line("M%g 18v13" % x, OUT, 6, .7)
+	d.part(poly(((694, 6), (744, 6), (756, 42), (684, 42)), 8), "red", 7)
+	# mouth
+	d.part(poly(((754, 26), (816, 18), (872, 206), (754, 210)), 14), "red", 10)
+	d.line("M776 46l30 -4", "#ffe0d8", 11, .85)
+	d.line("M772 58v130", "#5a0713", 7, .4)
+	d.tubeline("M416 206q14 10 4 28", "#f2352f", 9)
+	d.part(rr(726, 22, 40, 192, 10), "white", 9)
+	d.line("M838 98l22 82", "#5a0713", 9, .5)
+	return d
+
+
+def laser():
+	d = Drawing(896, 384, 22)
+	# butt
+	d.tubeline("M140 292h100l60 -90", "#5a606e", 34)
+	d.part(rr(104, 64, 58, 126, 18), "rubber", 8)
+	d.part(rr(24, 62, 104, 224, 34), "blue", 10)
+	d.line("M52 94v136", "#e8f7ff", 12, .75)
+	d.line("M94 102v148", "#0a2f70", 6, .45)
+	# grip and trigger
+	d.part("M282 120Q330 100 366 136L374 158L318 196L290 270Q276 296 232 290Q196 282 208 246Q230 164 282 120Z", "blue", 10)
+	d.line("M286 146q-34 40 -48 100", "#e8f7ff", 10, .7)
+	d.screw(308, 146, 13)
+	# battery below
+	d.part(poly(((520, 246), (690, 250), (664, 318), (534, 350)), 14), "dark", 9)
+	d.line("M556 284l90 -10M556 310l76 -14", "#4fb2ff", 8, .9)
+	# body
+	d.part(poly(((282, 40), (714, 40), (714, 270), (430, 270), (402, 212), (366, 212), (352, 150), (282, 142)), 16), "steel", 10)
+	d.line("M306 64h380", "#fff", 11, .6)
+	# the light behind glass
+	d.part(rr(404, 92, 226, 92, 30), "night", 9, .4, False)
+	d.halo(517, 138, 118, 50, "#2f8dff", .95)
+	d.line("M432 138q22 -34 44 0t44 0t44 0t38 -4", "#9fdcff", 15, .95); d.line("M432 138q22 -34 44 0t44 0t44 0t38 -4", "#fff", 6)
+	d.shine(428, 104, 130, 9, .55)
+	d.line("M470 232h206", OUT, 21); d.line("M470 232h206", "#ffcb2b", 11)
+	d.screw(676, 78, 10); d.screw(676, 194, 10); d.screw(330, 104, 10)
+	# rail
+	d.part(poly(((330, 40), (352, 10), (550, 10), (590, 40)), 9), "dark", 8)
+	d.line("M372 26h160", "#4fb2ff", 7, .9)
+	# rings and mouth
+	d.part(rr(640, 20, 26, 60, 8), "blue", 7)
+	d.part(poly(((752, 50), (812, 58), (858, 158), (838, 176), (838, 214), (752, 250)), 12), "dark", 10)
+	d.line("M776 78l32 4", "#fff", 8, .45)
+	d.part(rr(708, 32, 58, 236, 16), "white", 10)
+	d.line("M728 58v180", "#fff", 10, .95); d.line("M752 60v180", "#8f9ab4", 5, .8)
+	d.tubeline("M386 220q8 16 -12 34", "#f2352f", 10)
+	d.light(822, 158, 27, 45, "#dff4ff", "#2f8dff", "#0c3d9c")
+	return d
+
+
+def katana():
+	d = Drawing(1024, 256, 20)
+	blade = "M412 92Q690 104 1000 58Q960 118 884 150Q650 168 412 160Z"
+	d.part(blade, ("#ffffff", "#e6ecf6", "#aeb8cc", "#6d7890"), 9, inside='<path d="M412 134Q470 118 520 134T630 132T740 130T850 118T1000 58L1010 180H412Z" fill="#ffffff" opacity=".62"/>')
+	d.line("M432 108Q700 118 950 78", "#69758d", 5, .6)
+	d.line("M432 150Q650 156 872 140", "#8fd8ff", 6, .85)
+	d.part(rr(400, 84, 48, 84, 9), "yellow", 7)
+	# grip
+	d.part(rr(208, 88, 186, 74, 24), "rubber", 9)
+	for x in range(246, 380, 40):
+		d.part(poly(((x, 98), (x+17, 125), (x, 152), (x-17, 125)), 4), "red", 4, .7, False)
+	d.line("M232 100h142", "#fff", 5, .35)
+	d.part(rr(194, 82, 34, 86, 13), "yellow", 8)
+	# guard
+	d.part(rr(376, 26, 40, 198, 16), "yellow", 9)
+	d.line("M390 48v150", "#fffbe0", 7, .85)
+	return d
+
+
 def blob(liquid=("#f4ff9a", "#9cf52a", "#4fc814", "#1f7e12")):
 	d = Drawing(360, 240, 16)
 	d.part("M344 128C344 178 292 214 236 214C206 236 150 234 128 212C84 226 30 200 34 158C8 132 20 88 58 82C74 40 138 20 180 42C220 10 296 26 306 70C334 84 344 104 344 128Z", liquid, 8)

@@ -16,6 +16,9 @@ class CHud : public CComponent
 	int m_CheckpointDiff;
 	int64 m_CheckpointTime;
 
+	int m_AeOwned; // base game: weapons the local player has, one bit for each
+	int m_AeRoundStart;
+
 	void RenderCursor();
 
 	void RenderFps();
@@ -26,6 +29,7 @@ class CHud : public CComponent
 	void RenderHealthAndAmmo(const CNetObj_Character *pCharacter);
 	void RenderAeZone();
 	void RenderAeEquipment(const CNetObj_Character *pCharacter, int ClientID);
+	void RenderAeWeapons(const CNetObj_Character *pCharacter);
 	void RenderGameTimer();
 	void RenderPauseTimer();
 	void RenderStartCountdown();

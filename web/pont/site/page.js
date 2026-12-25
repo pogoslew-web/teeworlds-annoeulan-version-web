@@ -4,6 +4,24 @@
 const $ = id => document.getElementById(id);
 let jeu = null, enJeu = false, partie = 0;
 
+// Le pseudo vient du site (http://<PC serveur>/teeworlds ajoute #pseudo=…). Ensuite il reste dans le nom de cet
+// onglet, oublié à sa fermeture : ni F5 ni la fin d'une partie ne le redemandent.
+let garde = {nom: "", site: false, auto: false};
+try {
+	const g = JSON.parse(window.name);
+	if (g && typeof g.nom === "string")
+		garde = {nom: g.nom, site: !!g.site, auto: !!g.auto};
+} catch {}
+const venu = new URLSearchParams(location.hash.slice(1)).get("pseudo");
+if (venu) {
+	garde = {nom: venu, site: true, auto: true};
+	history.replaceState(null, "", location.pathname+location.search);
+}
+function garder(plus) {
+	Object.assign(garde, plus);
+	window.name = JSON.stringify(garde);
+}
+
 function erreur(texte) {
 	$("message").textContent = texte;
 	$("message").className = "erreur";
@@ -28,6 +46,7 @@ async function chercherPartie() {
 // le joueur quitte : la page repart de zéro, si le PC serveur est toujours là
 function quitter() {
 	enJeu = false;
+	garder({auto: false});
 	fetch("partie.json", {cache: "no-store"}).then(() => location.reload(), () => {
 		document.exitFullscreen?.().catch(() => {});
 		$("accueil").hidden = false;
@@ -56,9 +75,11 @@ async function charger() {
 		console.error(e);
 		return erreur("Le jeu n'a pas pu se charger. Vérifie le câble réseau, puis recharge la page (F5).");
 	}
-	$("avance").style.width = "100%";
+	$("barre").hidden = true;
 	$("jouer").textContent = "Jouer";
 	$("jouer").disabled = false;
+	if (garde.auto && pseudo())
+		lancer();
 }
 
 // au plus 15 octets, comme dans le jeu
@@ -71,13 +92,22 @@ function pseudo() {
 
 $("carte").addEventListener("submit", e => {
 	e.preventDefault();
-	const nom = pseudo();
+	if (!pseudo())
+		return $("pseudo").focus();
 	if (!jeu || enJeu)
 		return;
-	if (!nom) {
-		$("pseudo").focus();
+	// pseudo changé ici : le site le retient aussi, pour les prochaines fois
+	if (garde.site && pseudo() !== garde.nom) {
+		garder({nom: pseudo()});
+		location.href = "http://"+location.hostname+"/teeworlds/?partie="+(partie || location.port)+"#pseudo="+encodeURIComponent(pseudo());
 		return;
 	}
+	lancer();
+});
+
+function lancer() {
+	const nom = pseudo();
+	garder({nom, auto: true});
 	if ($("plein").checked)
 		document.documentElement.requestFullscreen?.().catch(() => {});
 	enJeu = true;
@@ -99,7 +129,7 @@ $("carte").addEventListener("submit", e => {
 				throw e;
 		}
 	}, 50);
-});
+}
 
 // Ctrl+W, F5 ou retour en pleine partie : le navigateur demande d'abord
 addEventListener("beforeunload", e => { if (enJeu) e.preventDefault(); });
@@ -115,4 +145,9 @@ $("canvas").addEventListener("contextmenu", e => e.preventDefault());
 const horloge = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 100)"])));
 horloge.onmessage = () => { if (enJeu && document.hidden) jeu._ae_web_hidden_tick(); };
 
+$("pseudo").value = garde.nom;
+$("pseudo").value = pseudo();
+garde.nom = $("pseudo").value;
+if (garde.nom)
+	$("jouer").focus();
 charger();

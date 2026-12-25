@@ -123,6 +123,12 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	//
 	char m_aCmdConnect[256];
 
+	// browser version: back into the game after a restart of the server, without asking the player
+	char m_aAeRetryAddress[256];
+	int64 m_AeRetryAt;
+	int64 m_AeRetryEnd;
+	void AeRetryUpdate(const char *pReason);
+
 	// map download
 	char m_aMapdownloadFilename[IO_MAX_PATH_LENGTH];
 	char m_aMapdownloadFilenameTemp[IO_MAX_PATH_LENGTH];
@@ -259,6 +265,7 @@ public:
 	virtual void Quit();
 
 	virtual const char *ErrorString() const;
+	virtual bool AeRetrying() const { return m_AeRetryEnd != 0; }
 
 	const char *LoadMap(const char *pName, const char *pFilename, const SHA256_DIGEST *pWantedSha256, unsigned WantedCrc);
 	const char *LoadMapSearch(const char *pMapName, const SHA256_DIGEST *pWantedSha256, int WantedCrc);

@@ -163,25 +163,26 @@ void CItems::RenderProjectile(const CNetObj_Projectile *pCurrent, int ItemID)
 
 void CItems::RenderPickup(const CNetObj_Pickup *pPrev, const CNetObj_Pickup *pCurrent)
 {
-	Graphics()->TextureSet(g_pData->m_aImages[pCurrent->m_Type == PICKUP_AMMO ? IMAGE_ANNOEULAN : IMAGE_GAME].m_Id);
-	Graphics()->QuadsBegin();
 	vec2 Pos = mix(vec2(pPrev->m_X, pPrev->m_Y), vec2(pCurrent->m_X, pCurrent->m_Y), Client()->IntraGameTick());
 	float Angle = 0.0f;
 	float Size = 64.0f;
 	const int c[] = {
 		SPRITE_PICKUP_HEALTH,
 		SPRITE_PICKUP_ARMOR,
-		SPRITE_PICKUP_GRENADE,
-		SPRITE_PICKUP_SHOTGUN,
-		SPRITE_PICKUP_LASER,
-		SPRITE_PICKUP_NINJA,
-		SPRITE_PICKUP_GUN,
-		SPRITE_PICKUP_HAMMER,
+		SPRITE_AE_GRENADE,
+		SPRITE_AE_SHOTGUN,
+		SPRITE_AE_LASER,
+		SPRITE_AE_NINJA,
+		SPRITE_AE_GUN,
+		SPRITE_AE_HAMMER,
 		SPRITE_AE_CRATE
 		};
 	if(pCurrent->m_Type == PICKUP_AMMO)
 		AeGlow(Pos, 118.0f, vec3(1.0f, 0.72f, 0.20f), 0.34f+0.12f*sinf(Client()->LocalTime()*3.0f+Pos.x));
-	RenderTools()->SelectSprite(c[pCurrent->m_Type]);
+	CDataSprite Sprite = g_pData->m_aSprites[c[pCurrent->m_Type]];
+	Graphics()->TextureSet(Sprite.m_pSet->m_pImage->m_Id);
+	Graphics()->QuadsBegin();
+	RenderTools()->SelectSprite(&Sprite);
 
 	switch(pCurrent->m_Type)
 	{

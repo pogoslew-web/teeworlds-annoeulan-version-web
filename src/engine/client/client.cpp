@@ -284,6 +284,9 @@ CClient::CClient() : m_DemoPlayer(&m_SnapshotDelta), m_DemoRecorder(&m_SnapshotD
 
 	//
 	m_aCmdConnect[0] = 0;
+	m_aAeRetryAddress[0] = 0;
+	m_AeRetryAt = 0;
+	m_AeRetryEnd = 0;
 
 	// map download
 	m_aMapdownloadFilename[0] = 0;
@@ -528,7 +531,7 @@ void CClient::Connect(const char *pAddress)
 	char aBuf[512];
 	int Port = 8303;
 
-	Disconnect();
+	DisconnectWithReason(0);
 
 	str_copy(m_aServerAddressStr, pAddress, sizeof(m_aServerAddressStr));
 
@@ -611,8 +614,30 @@ void CClient::DisconnectWithReason(const char *pReason)
 	m_ReceivedSnapshots = 0;
 }
 
+void CClient::AeRetryUpdate(const char *pReason)
+{
+#if defined(CONF_PLATFORM_WEB)
+	const int64 Now = time_get();
+	const bool Lost = pReason && (str_find_nocase(pReason, "shutdown") || str_find_nocase(pReason, "timeout") || str_find_nocase(pReason, "weak connection"));
+	const bool Full = pReason && str_find_nocase(pReason, "full"); // the old places are not free yet
+	if(!Lost && !(Full && m_AeRetryEnd))
+		m_AeRetryEnd = 0;
+	else if(!m_AeRetryEnd)
+	{
+		str_copy(m_aAeRetryAddress, m_aServerAddressStr, sizeof(m_aAeRetryAddress));
+		m_AeRetryEnd = Now+120*time_freq();
+	}
+	else if(Now > m_AeRetryEnd)
+		m_AeRetryEnd = 0;
+	if(!m_aAeRetryAddress[0])
+		m_AeRetryEnd = 0;
+	m_AeRetryAt = Now+time_freq();
+#endif
+}
+
 void CClient::Disconnect()
 {
+	m_AeRetryEnd = 0;
 	DisconnectWithReason(0);
 }
 
@@ -1530,6 +1555,7 @@ void CClient::ProcessServerPacket(CNetChunk *pPacket)
 						m_GameTime.Init((GameTick-1)*time_freq()/50);
 						m_aSnapshots[SNAP_PREV] = m_SnapshotStorage.m_pFirst;
 						m_aSnapshots[SNAP_CURRENT] = m_SnapshotStorage.m_pLast;
+						m_AeRetryEnd = 0;
 						SetState(IClient::STATE_ONLINE);
 					}
 
@@ -1570,6 +1596,7 @@ void CClient::PumpNetwork()
 		// check for errors
 		if(State() != IClient::STATE_OFFLINE && State() != IClient::STATE_QUITING && m_NetClient.State() == NETSTATE_OFFLINE)
 		{
+			AeRetryUpdate(m_NetClient.ErrorString());
 			SetState(IClient::STATE_OFFLINE);
 			DisconnectWithReason(m_NetClient.ErrorString());
 			char aBuf[256];
@@ -1960,6 +1987,8 @@ bool CClient::RunOnce()
 		Connect(m_aCmdConnect);
 		m_aCmdConnect[0] = 0;
 	}
+	else if(m_AeRetryEnd && State() == IClient::STATE_OFFLINE && time_get() >= m_AeRetryAt)
+		Connect(m_aAeRetryAddress);
 
 	// update input
 	if(Input()->Update() && GameClient()->OnCloseWindow())

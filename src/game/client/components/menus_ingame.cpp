@@ -243,7 +243,7 @@ void CMenus::RenderGame(CUIRect MainView)
 			KillRow.VSplitLeft(2*Spacing+5.0f, 0, &Label);
 			Label.y += 3.0f;
 			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 0.6f);
-			UI()->DoLabel(&Label, "Tu réapparais 3 s plus tard (-1 point). Touche possible : Settings > Controls > Respawn.", 12.0f, CUI::ALIGN_LEFT);
+			UI()->DoLabel(&Label, "Tu réapparais 3 s plus tard (-1 point). Touche possible : Options > Contrôles > Revivre.", 12.0f, CUI::ALIGN_LEFT);
 			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 		}
 	}

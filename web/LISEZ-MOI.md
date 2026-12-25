@@ -13,7 +13,7 @@ Le panneau (dépôt `annoeulan-mods`, Serveurs 2.10.0 et plus) ouvre lui-même l
 d'autre programme à lancer. `telechargement/Teeworlds-Web-PanneauLAN.zip` contient le dossier
 `teeworlds-web` (serveur de jeu, cartes et page) : décompresse-le dans `annoeulan-mods/serveurs/`, puis lance
 `installer-wamp.bat`. Ensuite : Panneau LAN > Serveurs de jeux > carte « Teeworlds » > **Démarrer**. Les joueurs
-ouvrent `http://<adresse du PC serveur>/teeworlds`.
+ouvrent `http://<adresse du PC serveur>/teeworlds`. Ports des parties : 8304 à 8310.
 
 Le serveur de jeu n'écoute que sur ce PC : seule la page est ouverte au réseau, et `teeworlds.exe` ne voit pas
 ces parties.
@@ -28,8 +28,12 @@ Il faut un clavier, une souris et un navigateur à jour avec WebGL 2 (Chrome, Ed
 
 ## Ce qui change par rapport au .exe
 
-- Rien n'est gardé chez le joueur : ni cookie, ni stockage, ni cache. Pseudo et réglages sont à refaire
-  à chaque visite, et la page (15 Mo) est chargée à chaque fois.
+- Rien n'est installé chez le joueur et le jeu ne garde rien : les réglages sont à refaire à chaque visite, et la
+  page (15 Mo) est chargée à chaque fois. Le pseudo vient de la page `/teeworlds` (`#pseudo=…`), qui le demande une
+  seule fois et le garde dans le navigateur ; l'onglet du jeu le garde aussi tant qu'il est ouvert (F5).
+- Pseudo connu : la partie démarre toute seule. Changement de mode : le joueur reste connecté. Serveur redémarré :
+  le jeu se reconnecte tout seul pendant deux minutes (`AeRetryUpdate` dans `client.cpp`).
+- Fenêtre plus étroite que 4:3 : le jeu reste en 4:3 au milieu, pour que les menus tiennent.
 - Pas de « Héberger une partie », de démos, d'éditeur ni de captures d'écran.
 - Échap est réservé par le navigateur : il ouvre bien le menu, mais quitte aussi le plein écran. Le clic
   suivant y revient. Avec F11, le plein écran reste.

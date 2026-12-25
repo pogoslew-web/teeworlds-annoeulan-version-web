@@ -149,6 +149,7 @@ public:
 	//
 	virtual const char *ServerAddress() const = 0;
 	virtual const char *ErrorString() const = 0;
+	virtual bool AeRetrying() const = 0; // the server went away, the client comes back by itself
 	virtual const char *LatestVersion() const = 0;
 	virtual bool ConnectionProblems() const = 0;
 

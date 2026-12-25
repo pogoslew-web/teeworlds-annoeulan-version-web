@@ -574,10 +574,16 @@ bool CGameClient::AeIsPoisoned(int ClientID) const
 const CDataSprite *CGameClient::AeWeaponSprite(int Weapon) const
 {
 	Weapon = clamp(Weapon, 0, NUM_WEAPONS-1);
-	if(m_Snap.m_AeActive && Weapon == WEAPON_HAMMER)
-		return &g_pData->m_aSprites[SPRITE_AE_HAMMER];
-	if(m_Snap.m_AeActive && Weapon == WEAPON_GUN)
-		return &g_pData->m_aSprites[SPRITE_AE_GUN];
+	// the same look in all modes, class weapons have their body in content.py
+	switch(Weapon)
+	{
+	case WEAPON_HAMMER: return &g_pData->m_aSprites[SPRITE_AE_HAMMER];
+	case WEAPON_GUN: return &g_pData->m_aSprites[SPRITE_AE_GUN];
+	case WEAPON_SHOTGUN: return &g_pData->m_aSprites[SPRITE_AE_SHOTGUN];
+	case WEAPON_GRENADE: return &g_pData->m_aSprites[SPRITE_AE_GRENADE];
+	case WEAPON_LASER: return &g_pData->m_aSprites[SPRITE_AE_LASER];
+	case WEAPON_NINJA: return &g_pData->m_aSprites[SPRITE_AE_NINJA];
+	}
 	return g_pData->m_Weapons.m_aId[Weapon].m_pSpriteBody;
 }
 

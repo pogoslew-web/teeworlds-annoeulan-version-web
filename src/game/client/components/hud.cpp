@@ -32,12 +32,16 @@ CHud::CHud()
 
 	m_WarmupHideTick = 0;
 	m_CheckpointTime = 0;
+	m_AeOwned = 0;
+	m_AeRoundStart = 0;
 }
 
 void CHud::OnReset()
 {
 	m_WarmupHideTick = 0;
 	m_CheckpointTime = 0;
+	m_AeOwned = 0;
+	m_AeRoundStart = 0;
 }
 
 bool CHud::IsLargeWarmupTimerShown()
@@ -765,6 +769,53 @@ void CHud::RenderAeEquipment(const CNetObj_Character *pCharacter, int ClientID)
 	TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
 }
 
+// base game: the weapons which the player has, in the order of the keys 1 to 5
+void CHud::RenderAeWeapons(const CNetObj_Character *pCharacter)
+{
+	if(m_pClient->m_Snap.m_AeActive || !m_pClient->m_Snap.m_pGameData)
+		return;
+
+	const int Start = m_pClient->m_Snap.m_pGameData->m_GameStartTick;
+	if(Start != m_AeRoundStart)
+	{
+		m_AeRoundStart = Start;
+		m_AeOwned = 0;
+	}
+	if(!m_AeOwned)
+		m_AeOwned = m_pClient->m_GameInfo.m_GameFlags&GAMEFLAG_SURVIVAL ? (1<<WEAPON_NINJA)-1 : 1<<WEAPON_HAMMER|1<<WEAPON_GUN;
+	const int Current = clamp(pCharacter->m_Weapon, 0, NUM_WEAPONS-1);
+	if(Current != WEAPON_NINJA)
+		m_AeOwned |= 1<<Current;
+
+	static const int s_aWeapons[] = {WEAPON_HAMMER, WEAPON_GUN, WEAPON_SHOTGUN, WEAPON_GRENADE, WEAPON_LASER, WEAPON_NINJA};
+	static const float s_aSize[] = {17.0f, 17.0f, 24.0f, 24.0f, 23.0f, 24.0f};
+	const int Num = Current == WEAPON_NINJA ? 6 : 5;
+	CUIRect Slot = {5.0f, 45.0f, 26.0f, 16.0f};
+	for(int i = 0; i < Num; i++, Slot.x += Slot.w+2.0f)
+	{
+		const bool Selected = Current == s_aWeapons[i];
+		const bool Owned = Selected || m_AeOwned&(1<<s_aWeapons[i]);
+		if(Selected)
+		{
+			CUIRect Frame = {Slot.x-1.0f, Slot.y-1.0f, Slot.w+2.0f, Slot.h+2.0f};
+			RenderTools()->DrawUIRect(&Frame, AE_COLOR_ACCENT, CUI::CORNER_ALL, 3.5f);
+		}
+		RenderTools()->DrawUIRect(&Slot, Selected ? vec4(0.24f, 0.38f, 0.58f, 1.0f) : vec4(0.05f, 0.11f, 0.20f, Owned ? 0.65f : 0.35f), CUI::CORNER_ALL, 3.0f);
+
+		CDataSprite Sprite = *m_pClient->AeWeaponSprite(s_aWeapons[i]);
+		Graphics()->TextureSet(Sprite.m_pSet->m_pImage->m_Id);
+		Graphics()->QuadsBegin();
+		if(Owned)
+			Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+		else
+			Graphics()->SetColor(0.0f, 0.0f, 0.0f, 0.4f);
+		RenderTools()->SelectSprite(&Sprite);
+		RenderTools()->DrawSprite(Slot.x+Slot.w/2, Slot.y+Slot.h/2, s_aSize[i]);
+		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+		Graphics()->QuadsEnd();
+	}
+}
+
 // state of the zone below the clock and an arrow which shows the way
 void CHud::RenderAeZone()
 {
@@ -987,7 +1038,12 @@ void CHud::OnMessage(int MsgType, void *pRawMsg)
 		m_CheckpointDiff = pMsg->m_Diff;
 		m_CheckpointTime = time_get();
 	}
-	else if(MsgType == NETMSGTYPE_SV_KILLMSG && (m_pClient->m_GameInfo.m_GameFlags&GAMEFLAG_RACE))
+	else if(MsgType == NETMSGTYPE_SV_WEAPONPICKUP)
+		m_AeOwned |= 1<<clamp(((CNetMsg_Sv_WeaponPickup *)pRawMsg)->m_Weapon, 0, NUM_WEAPONS-1);
+	else if(MsgType == NETMSGTYPE_SV_KILLMSG && ((CNetMsg_Sv_KillMsg *)pRawMsg)->m_Victim == m_pClient->m_LocalClientID)
+		m_AeOwned = 0;
+
+	if(MsgType == NETMSGTYPE_SV_KILLMSG && (m_pClient->m_GameInfo.m_GameFlags&GAMEFLAG_RACE))
 	{
 		// reset checkpoint time on death
 		CNetMsg_Sv_KillMsg *pMsg = (CNetMsg_Sv_KillMsg *)pRawMsg;
@@ -1017,6 +1073,7 @@ void CHud::OnRender()
 		{
 			RenderHealthAndAmmo(m_pClient->m_Snap.m_pLocalCharacter);
 			RenderAeEquipment(m_pClient->m_Snap.m_pLocalCharacter, m_pClient->m_LocalClientID);
+			RenderAeWeapons(m_pClient->m_Snap.m_pLocalCharacter);
 			if(Race && m_pClient->m_LocalClientID != -1)
 			{
 				RenderRaceTime(m_pClient->m_Snap.m_paPlayerInfosRace[m_pClient->m_LocalClientID]);

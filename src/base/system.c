@@ -1043,6 +1043,15 @@ static int priv_net_create_socket(int domain, int type, struct sockaddr *addr, i
 	}
 #endif
 
+#if !defined(CONF_FAMILY_WINDOWS)
+	/* the console port of a server which was just stopped can be used again at once */
+	if(type == SOCK_STREAM)
+	{
+		int reuse = 1;
+		setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse));
+	}
+#endif
+
 	/* bind the socket */
 	while(1)
 	{

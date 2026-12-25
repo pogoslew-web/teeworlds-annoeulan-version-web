@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates datasrc/annoeulan.png from the drawings in annoeulan_art.py and
+"""Generates datasrc/annoeulan.png and annoeulan2.png from the drawings in annoeulan_art.py and
 datasrc/ui/gui_logo.png from the concept art in other/annoeulan.
 Needs Pillow, numpy and Chromium, which renders the drawings.
 Usage: annoeulan_assets.py [path of Chromium]"""
@@ -220,16 +220,29 @@ for i, weapon in enumerate(WEAPONS):
 	put(art.badge(i), 2*i, 16, 2, 2, pad=2)
 	put(weapon(), 10*(i % 3), 18+7*(i//3), 10, 7, pad=10)
 
-with tempfile.TemporaryDirectory() as tmp:
-	html, png = os.path.join(tmp, "atlas.html"), os.path.join(tmp, "atlas.png")
-	size = 32*CELL
-	with open(html, "w") as f:
-		f.write('<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" style="display:block">%s</svg>' % (size, size, "".join(page)))
-	subprocess.run([CHROMIUM, "--headless", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1", "--default-background-color=00000000",
-		"--window-size=%d,%d" % (size, size), "--screenshot="+png, "file://"+html], check=True, stderr=subprocess.DEVNULL)
-	atlas = Image.open(png).convert("RGBA")
-	assert atlas.size == (size, size)
-	save_fast(atlas, os.path.join(ROOT, "datasrc", "annoeulan.png"))
+def render(name, w, h):
+	"""draws everything in "page" into datasrc/name, w x h cells"""
+	w, h = w*CELL, h*CELL
+	with tempfile.TemporaryDirectory() as tmp:
+		html, png = os.path.join(tmp, "atlas.html"), os.path.join(tmp, "atlas.png")
+		with open(html, "w") as f:
+			f.write('<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" style="display:block">%s</svg>' % (w, h, "".join(page)))
+		subprocess.run([CHROMIUM, "--headless", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1", "--default-background-color=00000000",
+			"--window-size=%d,%d" % (w, h), "--screenshot="+png, "file://"+html], check=True, stderr=subprocess.DEVNULL)
+		atlas = Image.open(png).convert("RGBA")
+		assert atlas.size == (w, h)
+		save_fast(atlas, os.path.join(ROOT, "datasrc", name))
+
+
+render("annoeulan.png", 32, 32)
+
+# --- weapons of the base game, same proportions as in game.png --------------
+page = []
+put(art.shotgun(), 0, 0, 8, 2, pad=3)
+put(art.grenade_launcher(), 8, 0, 7, 2, pad=3)
+put(art.katana(), 0, 2, 8, 2, pad=3)
+put(art.laser(), 8, 2, 7, 3, pad=3)
+render("annoeulan2.png", 16, 8)
 
 # --- logo ------------------------------------------------------------------
 logo = cut(BANNER, (40, 200, 985, 506), limit=62, scale=2, holes=[(285, 210), (310, 209), (378, 196), (478, 190), (635, 198), (770, 222), (775, 221), (408, 197), (300, 212), (285, 212)])

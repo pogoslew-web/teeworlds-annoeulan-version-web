@@ -46,9 +46,8 @@ n'enregistrent rien. Fonctionnement et fabrication : [web/LISEZ-MOI.md](web/LISE
 
 **À une LAN AnnoeuLan** (avec le Panneau LAN du dépôt annoeulan-mods sur le PC serveur), les
 parties se lancent depuis le PC serveur : sur les autres PC, le bouton « Héberger une partie »
-disparaît et `teeworlds_srv.exe` refuse de démarrer (ou s'arrête). L'organisateur peut autoriser
-les joueurs dans le Panneau LAN. Le jeu demande la règle au panneau sur le réseau local
-(UDP, port 8302 : « AELAN? », réponse « AELAN1 host=0 » ou « host=1 »). Sans panneau sur le
+disparaît et `teeworlds_srv.exe` refuse de démarrer (ou s'arrête). Le jeu demande la règle au panneau sur le réseau local
+(UDP, port 8302 : « AELAN? », réponse « AELAN1 host=0 »). Sans panneau sur le
 réseau, tout le monde peut héberger comme d'habitude. Code : `src/engine/shared/ae_hostpolicy.cpp`.
 Le panneau donne aussi le numéro du zip qu'il a (`AE_BUILD` dans `src/game/version.h`, écrit dans
 `data/annoeulan-version.txt`) : un joueur qui a un zip plus ancien voit « Ta version est ancienne :
@@ -154,7 +153,7 @@ Où est quoi
 - `scripts/annoeulan_sounds.py` : fabrique les sons.
 - `scripts/annoeulan_art.py` : dessins vectoriels des armes, objets et icônes.
 - `scripts/annoeulan_assets.py` : en fait la planche `datasrc/annoeulan.png` (2048×2048,
-  avec les images de lumière) ; demande Chromium, Pillow et numpy.
+  avec les images de lumière) et `datasrc/annoeulan2.png` (armes du jeu de base) ; demande Chromium, Pillow et numpy.
 - `scripts/annoeulan_test.sh` : tests automatiques (classes, bots, zone, récompenses,
   tournois complets avec une panne au milieu).
 - `scripts/annoeulan_package.sh` : zip portable Windows.

@@ -1680,7 +1680,7 @@ int CMenus::Render()
 		}
 		else if(m_Popup == POPUP_CONNECTING)
 		{
-			pTitle = Localize("Connecting to");
+			pTitle = Client()->AeRetrying() ? "La partie redémarre" : Localize("Connecting to");
 			pButtonText = Localize("Abort");
 			if(Client()->MapDownloadTotalsize() > 0)
 			{
@@ -1944,7 +1944,7 @@ int CMenus::Render()
 			else
 			{
 				Box.HSplitTop(27.0f, 0, &Box);
-				UI()->DoLabel(&Box, Client()->ServerAddress(), ButtonHeight*ms_FontmodHeight*0.8f, ExtraAlign);
+				UI()->DoLabel(&Box, Client()->AeRetrying() ? "Tu reviens tout seul dès qu'elle est prête." : Client()->ServerAddress(), ButtonHeight*ms_FontmodHeight*0.8f, ExtraAlign);
 			}
 		}
 		else if(m_Popup == POPUP_LANGUAGE)
@@ -2393,7 +2393,9 @@ void CMenus::OnStateChange(int NewState, int OldState)
 
 		m_Popup = POPUP_NONE;
 
-		if(Client()->ErrorString() && Client()->ErrorString()[0] != 0)
+		if(Client()->AeRetrying())
+			m_Popup = POPUP_CONNECTING;
+		else if(Client()->ErrorString() && Client()->ErrorString()[0] != 0)
 		{
 			if(str_find(Client()->ErrorString(), "password"))
 			{

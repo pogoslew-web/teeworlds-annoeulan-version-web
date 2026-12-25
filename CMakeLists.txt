@@ -502,6 +502,7 @@ endif()
 
 set(EXPECTED_DATA
   annoeulan.png
+  annoeulan2.png
   audio/ae_award.wv
   audio/ae_heal-01.wv
   audio/ae_heal-02.wv
