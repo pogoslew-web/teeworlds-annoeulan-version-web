@@ -22,7 +22,7 @@ cp -r datasrc/maps datasrc/mapres "$D/data/" # mapres: for the map pictures of t
 cp other/annoeulan/portable/storage.cfg "$D/data/"
 cp license.txt "$D/data/licences/teeworlds.txt"
 echo "Fichiers du serveur de jeu." > "$D/utilisateur/LISEZ-MOI.txt"
-echo "Teeworlds web, lancé par le Panneau LAN. Rien à ouvrir ici." > "$D/LISEZ-MOI.txt"
+echo "Teeworlds web, lancé par « Teeworlds Web » ou par le Panneau LAN. Rien à ouvrir ici." > "$D/LISEZ-MOI.txt"
 cd "$D"
 sed -i 's/$/\r/' data/storage.cfg utilisateur/LISEZ-MOI.txt LISEZ-MOI.txt
 sed -i '1s/^/\xef\xbb\xbf/' LISEZ-MOI.txt

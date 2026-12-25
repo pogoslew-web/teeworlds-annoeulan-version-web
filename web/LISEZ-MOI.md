@@ -7,13 +7,12 @@ pseudo et jouent, ensemble avec les joueurs du .exe. Tout reste sur le réseau l
 navigateur du joueur  --WebSocket, port 8380-->  Teeworlds-Web.exe  --UDP, sur le même PC-->  teeworlds_srv.exe
 ```
 
-## Avec le Panneau LAN (le plus simple)
+## Le plus simple
 
-Le panneau (dépôt `annoeulan-mods`, Serveurs 2.10.0 et plus) ouvre lui-même la page et fait le pont : pas
-d'autre programme à lancer. `telechargement/Teeworlds-Web-PanneauLAN.zip` contient le dossier
-`teeworlds-web` (serveur de jeu, cartes et page) : décompresse-le dans `annoeulan-mods/serveurs/`, puis lance
-`installer-wamp.bat`. Ensuite : Panneau LAN > Serveurs de jeux > carte « Teeworlds » > **Démarrer**. Les joueurs
-ouvrent `http://<adresse du PC serveur>/teeworlds`. Ports des parties : 8304 à 8310.
+`telechargement/Teeworlds-Web.zip` : décompresser n'importe où, puis double-cliquer sur `Teeworlds Web.exe`. Il ouvre la page
+et fait le pont, sans WAMP ni autre programme. Le Panneau LAN (dépôt `annoeulan-mods`, Serveurs 2.13.0 et plus) trouve aussi
+ce dossier tout seul et peut lancer le jeu à sa place. Les joueurs ouvrent `http://<adresse du PC serveur>/teeworlds`.
+Ports des parties : 8304 à 8310.
 
 Le serveur de jeu n'écoute que sur ce PC : seule la page est ouverte au réseau, et `teeworlds.exe` ne voit pas
 ces parties.
