@@ -72,3 +72,4 @@ os.makedirs(site, exist_ok=True)
 for name in ("teeworlds.js", "teeworlds.wasm", "teeworlds.data"):
 	shutil.copy(os.path.join(OUT, name), site)
 	print("%-16s %6.1f Mo" % (name, os.path.getsize(os.path.join(OUT, name))/1e6))
+shutil.copy(os.path.join(ROOT, "license.txt"), os.path.join(site, "licences", "teeworlds.txt")) # ignored by .gitignore
