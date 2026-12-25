@@ -33,6 +33,13 @@ Sous Linux, la fenêtre s'ouvre avec `./teeworlds "cl_ae_server_ui 1"`.
 
 Le bouton « Héberger une partie » du menu du jeu ouvre la même fenêtre.
 
+**À une LAN AnnoeuLan** (avec le Panneau LAN du dépôt annoeulan-mods sur le PC serveur), les
+parties se lancent depuis le PC serveur : sur les autres PC, le bouton « Héberger une partie »
+disparaît et `teeworlds_srv.exe` refuse de démarrer (ou s'arrête). L'organisateur peut autoriser
+les joueurs dans le Panneau LAN. Le jeu demande la règle au panneau sur le réseau local
+(UDP, port 8302 : « AELAN? », réponse « AELAN1 host=0 » ou « host=1 »). Sans panneau sur le
+réseau, tout le monde peut héberger comme d'habitude. Code : `src/engine/shared/ae_hostpolicy.cpp`.
+
 Trois cartes sont faites pour le mod : **Givrefolie** (neige, DM, TDM, ZONE), **Cactorama**
 (désert, DM, TDM, ZONE) et **Lianapolis** (jungle, CTF, ZONE). Elles s'ouvrent dans l'éditeur du jeu.
 

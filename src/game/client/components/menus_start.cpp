@@ -50,6 +50,11 @@ void CMenus::AeHostGame()
 	if(s_LastStart && Now < s_LastStart+3*time_freq())
 		return;
 	s_LastStart = Now;
+	if(m_AeHost.Forbidden())
+	{
+		PopupMessage("Héberger une partie", CAeHostPolicy::ForbiddenText(), Localize("Ok"));
+		return;
+	}
 	const char *pArg = "cl_ae_server_ui 1";
 	if(!CAeProcess::Launch("teeworlds", &pArg, 1))
 		PopupMessage("Héberger une partie", "La fenêtre du serveur ne s'ouvre pas. Lance teeworlds_srv.exe dans le dossier du jeu.", Localize("Ok"));
@@ -105,7 +110,9 @@ void CMenus::RenderStartMenu(CUIRect MainView)
 	Graphics()->QuadsEnd();
 	Column.HSplitTop(208.0f, 0, &Column);
 
-	Column.HSplitTop(222.0f, &Menu, &Column);
+	// on an AnnoeuLan LAN, only the server PC hosts, unless the organizer allows the players
+	const bool Host = m_AeHost.CanHost();
+	Column.HSplitTop(Host ? 222.0f : 222.0f-46.0f-Space, &Menu, &Column);
 	AePanel(&Menu, 12.0f);
 	Menu.Margin(12.0f, &Menu);
 
@@ -115,11 +122,14 @@ void CMenus::RenderStartMenu(CUIRect MainView)
 	if(AeImageButton(&s_PlayButton, Localize("Play"), &Button, "play_game", AE_COLOR_ACCENT, 26.0f) || m_EnterPressed || CheckHotKey(KEY_P))
 		NewPage = Config()->m_UiBrowserPage;
 
-	Menu.HSplitTop(Space, 0, &Menu);
-	Menu.HSplitTop(46.0f, &Button, &Menu);
-	static CButtonContainer s_HostButton;
-	if(AeImageButton(&s_HostButton, "Héberger une partie", &Button, "local_server", AE_COLOR_BUTTON, 18.0f))
-		AeHostGame();
+	if(Host)
+	{
+		Menu.HSplitTop(Space, 0, &Menu);
+		Menu.HSplitTop(46.0f, &Button, &Menu);
+		static CButtonContainer s_HostButton;
+		if(AeImageButton(&s_HostButton, "Héberger une partie", &Button, "local_server", AE_COLOR_BUTTON, 18.0f))
+			AeHostGame();
+	}
 
 	Menu.HSplitTop(Space, 0, &Menu);
 	Menu.HSplitTop(36.0f, &Row, &Menu);

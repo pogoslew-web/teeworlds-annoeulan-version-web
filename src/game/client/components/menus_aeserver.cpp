@@ -763,6 +763,8 @@ static void AeUpdate(CAeServerWindow *p, IStorage *pStorage)
 		str_copy(p->m_aMessage, "Le serveur est arrêté.", sizeof(p->m_aMessage));
 	else if(str_comp(p->m_aFailure, "port") == 0)
 		str_format(p->m_aMessage, sizeof(p->m_aMessage), "Le port %d est déjà pris : un autre serveur tourne sur ce PC. Ferme-le ou change de port.", p->m_StartedPort);
+	else if(str_comp(p->m_aFailure, "host") == 0)
+		str_copy(p->m_aMessage, CAeHostPolicy::ForbiddenText(), sizeof(p->m_aMessage));
 	else if(str_comp(p->m_aFailure, "map") == 0)
 		str_format(p->m_aMessage, sizeof(p->m_aMessage), "La carte %s ne peut pas être chargée. Choisis-en une autre.", CAeMapName(p->m_aCurrentMap).Get());
 	else
@@ -1281,11 +1283,17 @@ void CMenus::AeSetupPage(CUIRect View)
 	if(AeButton(&s_QuitButton, "Quitter", &Button, AE_COLOR_BUTTON, 16.0f))
 		p->m_CloseNow = true;
 	Bottom.VSplitRight(250.0f, &Bottom, &Button);
-	if(AeButton(&s_StartButton, "Lancer le serveur", &Button, AE_COLOR_GREEN, 20.0f))
+	const bool Forbidden = m_AeHost.Forbidden();
+	if(AeButton(&s_StartButton, Forbidden ? "Réservé au PC serveur" : "Lancer le serveur", &Button, Forbidden ? AE_COLOR_BUTTON : AE_COLOR_GREEN, Forbidden ? 16.0f : 20.0f))
 	{
 		UI()->ClearLastActiveItem();
-		AeStart(p, Storage(), false);
+		if(Forbidden)
+			str_copy(p->m_aMessage, CAeHostPolicy::ForbiddenText(), sizeof(p->m_aMessage));
+		else
+			AeStart(p, Storage(), false);
 	}
+	if(Forbidden && !p->m_aMessage[0])
+		str_copy(p->m_aMessage, CAeHostPolicy::ForbiddenText(), sizeof(p->m_aMessage));
 	Bottom.VMargin(10.0f, &Bottom);
 	if(p->m_aMessage[0])
 	{
@@ -1526,6 +1534,7 @@ int CMenus::AeConfirm(CUIRect View, const char *pTitle, const char *pText, const
 void CMenus::RenderAeServer(CUIRect Screen)
 {
 	CAeServerWindow *p = m_pAeServer;
+	AeHostUpdate();
 	AeUpdate(p, Storage());
 
 	// logo

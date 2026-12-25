@@ -1380,6 +1380,16 @@ void CServer::AePipeUpdate()
 	m_pAePipe->WriteLine("E");
 }
 
+bool CServer::AeHostForbidden()
+{
+	if(!m_AeHost.Forbidden())
+		return false;
+	Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "server", "AnnoeuLan: only the server PC may host a game on this LAN (Panneau LAN), the server stops");
+	dbg_msg("server", "%s", CAeHostPolicy::ForbiddenText());
+	m_pAePipe->WriteLine("X\thost");
+	return true;
+}
+
 int CServer::Run()
 {
 	//
@@ -1400,6 +1410,11 @@ int CServer::Run()
 		return -1;
 	}
 	m_MapChunksPerRequest = Config()->m_SvMapDownloadSpeed;
+
+	// on an AnnoeuLan LAN, a game is hosted by the server PC unless the organizer allows the players
+	m_AeHost.WaitForAnswer();
+	if(AeHostForbidden())
+		return -1;
 
 	// start server
 	NETADDR BindAddr;
@@ -1460,6 +1475,10 @@ int CServer::Run()
 		{
 			int64 t = time_get();
 			int NewTicks = 0;
+
+			m_AeHost.Update();
+			if(AeHostForbidden())
+				break;
 
 			// load new map TODO: don't poll this
 			if(str_comp(Config()->m_SvMap, m_aCurrentMap) != 0 || m_MapReload || m_CurrentGameTick >= 0x6FFFFFFF) //	force reload to make sure the ticks stay within a valid range

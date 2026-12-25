@@ -379,11 +379,18 @@ void CMenus::RenderAeLan(CUIRect View)
 			"2. Il choisit le mode, la carte et les réglages.",
 			"3. La partie apparaît ici, sur chaque PC.",
 			"4. Chacun clique dessus, puis sur Rejoindre."};
+		// the organizer keeps hosting to the server PC
+		static const char *s_apServerPc[4] = {
+			"1. L'organisateur lance les parties",
+			"    depuis le PC serveur (Panneau LAN).",
+			"2. Elles apparaissent ici toutes seules.",
+			"3. Clique sur une partie, puis sur Rejoindre."};
+		const char *const *ppSteps = m_AeHost.CanHost() ? s_apSteps : s_apServerPc;
 		Detail.HSplitTop(4.0f, 0, &Detail);
 		for(int i = 0; i < 4; i++)
 		{
 			Detail.HSplitTop(24.0f, &Row, &Detail);
-			AeLabel(&Row, s_apSteps[i], 14.0f, CUI::ALIGN_LEFT);
+			AeLabel(&Row, ppSteps[i], 14.0f, CUI::ALIGN_LEFT);
 		}
 	}
 
@@ -395,10 +402,13 @@ void CMenus::RenderAeLan(CUIRect View)
 		Bottom.VSplitLeft(8.0f, 0, &Bottom);
 		if(AeButton(&s_BackButton, Localize("Back"), &Button, AE_COLOR_BUTTON, 16.0f) || m_EscapePressed)
 			SetMenuPage(PAGE_START);
-		Bottom.VSplitLeft(200.0f, &Button, &Bottom);
-		Bottom.VSplitLeft(8.0f, 0, &Bottom);
-		if(AeButton(&s_HostButton, "Héberger une partie", &Button, AE_COLOR_BUTTON, 16.0f))
-			AeHostGame();
+		if(m_AeHost.CanHost())
+		{
+			Bottom.VSplitLeft(200.0f, &Button, &Bottom);
+			Bottom.VSplitLeft(8.0f, 0, &Bottom);
+			if(AeButton(&s_HostButton, "Héberger une partie", &Button, AE_COLOR_BUTTON, 16.0f))
+				AeHostGame();
+		}
 	}
 	Bottom.VSplitLeft(130.0f, &Button, &Bottom);
 	if(AeButton(&s_RefreshButton, Localize("Refresh"), &Button, AE_COLOR_BUTTON, 16.0f) ||

@@ -4,6 +4,7 @@
 #define ENGINE_SERVER_SERVER_H
 
 #include <engine/server.h>
+#include <engine/shared/ae_hostpolicy.h>
 #include <engine/shared/memheap.h>
 
 class CSnapIDPool
@@ -156,6 +157,8 @@ public:
 	int m_RunServer;
 	int m_MapReload;
 	class CAeParentPipe *m_pAePipe; // connection to the server window
+	CAeHostPolicy m_AeHost; // only the server PC hosts, unless the Panneau LAN allows the players
+	bool AeHostForbidden();
 	int64 m_AePipeTime;
 	int m_RconClientID;
 	int m_RconAuthLevel;

@@ -10,6 +10,7 @@
 #include <engine/demo.h>
 #include <engine/contacts.h>
 #include <engine/serverbrowser.h>
+#include <engine/shared/ae_hostpolicy.h>
 
 #include <game/voting.h>
 #include <game/client/component.h>
@@ -710,6 +711,8 @@ private:
 	void RenderAeLan(CUIRect MainView);
 
 	// AnnoeuLan Edition: found in menus_start.cpp
+	CAeHostPolicy m_AeHost; // the Panneau LAN says whether the players may host a game
+	void AeHostUpdate() { m_AeHost.Init(); m_AeHost.Update(); }
 	void AeHostGame();
 	void AeOwnTee(class CTeeRenderInfo *pInfo);
 	int AeImageButton(CButtonContainer *pBC, const char *pText, const CUIRect *pRect, const char *pImageName, vec4 Color, float Size);

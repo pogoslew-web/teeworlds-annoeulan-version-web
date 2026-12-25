@@ -1341,6 +1341,8 @@ set_src(ENGINE_INTERFACE GLOB src/engine
   textrender.h
 )
 set_src(ENGINE_SHARED GLOB src/engine/shared
+  ae_hostpolicy.cpp
+  ae_hostpolicy.h
   ae_process.cpp
   ae_process.h
   compression.cpp

@@ -2425,6 +2425,7 @@ void CMenus::OnStateChange(int NewState, int OldState)
 void CMenus::OnRender()
 {
 	UI()->StartCheck();
+	AeHostUpdate();
 
 	// reset cursor
 	m_PrevCursorActive = m_CursorActive;
