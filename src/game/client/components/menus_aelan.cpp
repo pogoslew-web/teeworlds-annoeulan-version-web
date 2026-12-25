@@ -214,6 +214,13 @@ void CMenus::RenderAeLan(CUIRect View)
 
 	View.HSplitBottom(44.0f, &View, &Bottom);
 	View.HSplitBottom(10.0f, &View, 0);
+	// a newer zip on the server PC
+	if(AeOutdated())
+	{
+		View.HSplitTop(58.0f, &Row, &View);
+		View.HSplitTop(8.0f, 0, &View);
+		AeRenderOutdated(Row);
+	}
 	View.VSplitRight(View.w*0.36f, &List, &Detail);
 	List.VSplitRight(10.0f, &List, 0);
 

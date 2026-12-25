@@ -17,6 +17,9 @@ cp -r "$BUILD/data" "$OUT/$NAME/data"
 mkdir "$OUT/$NAME/data/licences"
 mv "$OUT/$NAME/storage.cfg" "$OUT/$NAME/data/"
 cp "$BUILD/teeworlds.exe" "$BUILD/teeworlds_srv.exe" "$OUT/$NAME/"
+# the release number, read by the Panneau LAN to tell the players with an older zip
+sed -n 's/^#define AE_BUILD \([0-9]*\).*/\1/p' src/game/version.h > "$OUT/$NAME/data/annoeulan-version.txt"
+[ -s "$OUT/$NAME/data/annoeulan-version.txt" ] || { echo "AE_BUILD missing in src/game/version.h"; exit 1; }
 x86_64-w64-mingw32-strip "$OUT/$NAME/teeworlds.exe" "$OUT/$NAME/teeworlds_srv.exe"
 cp other/sdl/windows/lib64/SDL2.dll other/freetype/windows/lib64/freetype.dll "$OUT/$NAME/"
 cp datasrc/fonts/Nunito-LICENSE "$OUT/$NAME/data/licences/Nunito.txt"

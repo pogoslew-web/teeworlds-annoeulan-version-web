@@ -27,6 +27,8 @@ JOUER
   L'organisateur peut autoriser les joueurs à héberger : Panneau LAN > Serveurs de jeux,
   "Les joueurs peuvent héberger une partie". Le jeu le voit en quelques secondes.
   Sans Panneau LAN sur le réseau (chez toi, entre amis), tout le monde peut héberger.
+  Si le PC serveur a un zip plus récent que le tien, le jeu l'écrit en orange : télécharge
+  le nouveau zip sur le site de la LAN (l'adresse est affichée), puis remplace l'ancien.
 
 LE SERVEUR N'APPARAÎT PAS ?
   - Vérifie que les PC sont branchés au même switch ou à la même box.

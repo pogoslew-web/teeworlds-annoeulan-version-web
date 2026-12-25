@@ -2,7 +2,7 @@
 
    The "Panneau LAN" of the AnnoeuLan server PC answers on UDP port 8302:
    question "AELAN?", answer "AELAN1 host=0" (only the server PC hosts) or "AELAN1 host=1"
-   (players may host too). Without a panel on the network, everybody may host as usual. */
+   (players may host too), then " tw=N" when the server PC has the zip of release N. Without a panel on the network, everybody may host as usual. */
 #ifndef ENGINE_SHARED_AE_HOSTPOLICY_H
 #define ENGINE_SHARED_AE_HOSTPOLICY_H
 
@@ -24,6 +24,9 @@ class CAeHostPolicy
 	int64 m_LastForbid; // an answer from another PC: only the server PC hosts
 	char m_aaAddresses[MAX_ADDRESSES][32];
 	int m_NumAddresses;
+	int m_PanelBuild; // newest release on the server PC, 0: unknown
+	int64 m_LastBuild;
+	char m_aPanelSite[48]; // address of the site of the LAN
 	bool m_TestRemote; // test on one PC (AE_HOSTTEST): every answer counts as one from another PC, it can only forbid more
 
 	bool IsThisComputer(const NETADDR *pAddr) const;
@@ -46,6 +49,9 @@ public:
 	int State() const;
 	bool CanHost() const { const int s = State(); return s != STATE_FORBIDDEN && s != STATE_SEARCHING; }
 	bool Forbidden() const { return State() == STATE_FORBIDDEN; }
+	// the newest release the server PC offers, 0 when there is no panel or it does not say
+	int PanelBuild() const { return Recent(m_LastBuild) ? m_PanelBuild : 0; }
+	const char *PanelSite() const { return m_aPanelSite; }
 	// waits for the answer of the panel (at most a second and a half)
 	void WaitForAnswer();
 

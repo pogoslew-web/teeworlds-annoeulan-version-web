@@ -714,6 +714,8 @@ private:
 	CAeHostPolicy m_AeHost; // the Panneau LAN says whether the players may host a game
 	void AeHostUpdate() { m_AeHost.Init(); m_AeHost.Update(); }
 	void AeHostGame();
+	bool AeOutdated() const;
+	void AeRenderOutdated(CUIRect Rect);
 	void AeOwnTee(class CTeeRenderInfo *pInfo);
 	int AeImageButton(CButtonContainer *pBC, const char *pText, const CUIRect *pRect, const char *pImageName, vec4 Color, float Size);
 	void AeSetupPage(CUIRect View);

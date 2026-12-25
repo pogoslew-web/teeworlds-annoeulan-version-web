@@ -39,6 +39,9 @@ disparaît et `teeworlds_srv.exe` refuse de démarrer (ou s'arrête). L'organisa
 les joueurs dans le Panneau LAN. Le jeu demande la règle au panneau sur le réseau local
 (UDP, port 8302 : « AELAN? », réponse « AELAN1 host=0 » ou « host=1 »). Sans panneau sur le
 réseau, tout le monde peut héberger comme d'habitude. Code : `src/engine/shared/ae_hostpolicy.cpp`.
+Le panneau donne aussi le numéro du zip qu'il a (`AE_BUILD` dans `src/game/version.h`, écrit dans
+`data/annoeulan-version.txt`) : un joueur qui a un zip plus ancien voit « Ta version est ancienne :
+télécharge la nouvelle sur le site de la LAN ». Incrémente `AE_BUILD` à chaque nouveau zip.
 
 Trois cartes sont faites pour le mod : **Givrefolie** (neige, DM, TDM, ZONE), **Cactorama**
 (désert, DM, TDM, ZONE) et **Lianapolis** (jungle, CTF, ZONE). Elles s'ouvrent dans l'éditeur du jeu.

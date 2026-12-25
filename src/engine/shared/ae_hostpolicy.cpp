@@ -11,8 +11,9 @@ enum
 	SEARCH_TIME=1500, // milliseconds to wait for the first answer
 };
 
-CAeHostPolicy::CAeHostPolicy() : m_Open(false), m_Start(0), m_LastAsk(0), m_LastLocal(0), m_LastAllow(0), m_LastForbid(0), m_NumAddresses(0), m_TestRemote(false)
+CAeHostPolicy::CAeHostPolicy() : m_Open(false), m_Start(0), m_LastAsk(0), m_LastLocal(0), m_LastAllow(0), m_LastForbid(0), m_NumAddresses(0), m_PanelBuild(0), m_LastBuild(0), m_TestRemote(false)
 {
+	m_aPanelSite[0] = 0;
 	mem_zero(&m_Socket, sizeof(m_Socket));
 }
 
@@ -86,7 +87,23 @@ void CAeHostPolicy::Update()
 			break;
 		if(From.port != PORT || Size < 13 || mem_comp(aData, "AELAN1 host=", 12) != 0)
 			continue;
-		if(IsThisComputer(&From))
+		aData[Size] = 0;
+		const bool Here = IsThisComputer(&From);
+		// " tw=N": the release the server PC offers
+		if(const char *pBuild = str_find(aData+13, " tw="))
+		{
+			const int Build = str_toint(pBuild+4);
+			if(Build > 0 && Build < 1000000 && (Build >= m_PanelBuild || !Recent(m_LastBuild)))
+			{
+				m_PanelBuild = Build;
+				m_LastBuild = Now;
+				if(Here && !m_TestRemote)
+					str_copy(m_aPanelSite, "http://localhost/", sizeof(m_aPanelSite));
+				else
+					str_format(m_aPanelSite, sizeof(m_aPanelSite), "http://%d.%d.%d.%d/", From.ip[0], From.ip[1], From.ip[2], From.ip[3]);
+			}
+		}
+		if(Here)
 			m_LastLocal = Now;
 		else if(aData[12] == '1')
 			m_LastAllow = Now;

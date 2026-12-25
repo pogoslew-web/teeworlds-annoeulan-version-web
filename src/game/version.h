@@ -9,4 +9,7 @@
 #define CLIENT_VERSION 0x0705
 #define SETTINGS_FILENAME "settings07"
 static const char GAME_RELEASE_VERSION[8] = "0.7.5";
+// AnnoeuLan Edition: number of this release, one more at each new zip. The zip writes it in
+// data/annoeulan-version.txt; the Panneau LAN reads it there and tells the games of the LAN.
+#define AE_BUILD 2
 #endif

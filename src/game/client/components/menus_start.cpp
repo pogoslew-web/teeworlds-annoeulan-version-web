@@ -60,6 +60,30 @@ void CMenus::AeHostGame()
 		PopupMessage("Héberger une partie", "La fenêtre du serveur ne s'ouvre pas. Lance teeworlds_srv.exe dans le dossier du jeu.", Localize("Ok"));
 }
 
+bool CMenus::AeOutdated() const
+{
+	return m_AeHost.PanelBuild() > AE_BUILD;
+}
+
+// the server PC offers a newer zip: tell the player where to get it
+void CMenus::AeRenderOutdated(CUIRect Rect)
+{
+	CUIRect Icon, Line;
+	RenderTools()->DrawUIRect(&Rect, vec4(0.95f, 0.62f, 0.15f, 0.9f), CUI::CORNER_ALL, 10.0f);
+	Rect.Margin(10.0f, &Rect);
+	Rect.VSplitLeft(30.0f, &Icon, &Rect);
+	TextRender()->TextColor(AE_COLOR_DARKTEXT.r, AE_COLOR_DARKTEXT.g, AE_COLOR_DARKTEXT.b, 1.0f);
+	TextRender()->TextOutlineColor(1.0f, 1.0f, 1.0f, 0.0f);
+	AeLabel(&Icon, "!", 26.0f, CUI::ALIGN_CENTER);
+	Rect.HSplitTop(Rect.h/2, &Line, &Rect);
+	AeLabel(&Line, "Ta version est ancienne : télécharge la nouvelle", 14.0f, CUI::ALIGN_LEFT);
+	char aBuf[128];
+	str_format(aBuf, sizeof(aBuf), "sur le site de la LAN, %s", m_AeHost.PanelSite());
+	AeLabel(&Rect, aBuf, 14.0f, CUI::ALIGN_LEFT);
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+	TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
+}
+
 int CMenus::AeImageButton(CButtonContainer *pBC, const char *pText, const CUIRect *pRect, const char *pImageName, vec4 Color, float Size)
 {
 	CUIRect Label = *pRect, Image;
@@ -197,13 +221,21 @@ void CMenus::RenderStartMenu(CUIRect MainView)
 		NewPage = PAGE_SETTINGS;
 	}
 
+	// a newer zip on the server PC
+	if(AeOutdated())
+	{
+		Column.HSplitTop(72.0f, 0, &Column);
+		Column.HSplitTop(58.0f, &Card, 0);
+		AeRenderOutdated(Card);
+	}
+
 	// version
 	CUIRect Version;
 	MainView.HSplitBottom(26.0f, 0, &Version);
 	Version.VMargin(16.0f, &Version);
 	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 0.6f);
 	char aVersion[64];
-	str_format(aVersion, sizeof(aVersion), "AnnoeuLan Edition - Teeworlds %s", GAME_RELEASE_VERSION);
+	str_format(aVersion, sizeof(aVersion), "AnnoeuLan Edition %d - Teeworlds %s", AE_BUILD, GAME_RELEASE_VERSION);
 	UI()->DoLabel(&Version, aVersion, 12.0f, CUI::ALIGN_RIGHT);
 	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 
