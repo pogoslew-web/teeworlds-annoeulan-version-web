@@ -14,8 +14,10 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"path"
 	"slices"
 	"strings"
+	"time"
 )
 
 //go:embed all:site
@@ -23,16 +25,7 @@ var site embed.FS
 
 func main() {
 	port := flag.Int("port", 8380, "port de la page")
-	cfg := flag.String("partie", "", "lancer aussi le serveur de jeu avec ce fichier de réglages (utilisé par le Panneau LAN)")
 	flag.Parse()
-	if *cfg != "" {
-		code, err := runPartie(*port, *cfg)
-		if err != nil {
-			fmt.Println("Teeworlds-Web :", err)
-		}
-		os.Exit(code)
-	}
-
 	l, err := net.Listen("tcp", fmt.Sprintf(":%d", *port))
 	if err != nil {
 		fmt.Printf("Le port %d est déjà pris : Teeworlds-Web est peut-être déjà ouvert.\n", *port)
@@ -50,8 +43,12 @@ func main() {
 	fmt.Println("Lance aussi le serveur de jeu (teeworlds_srv.exe) sur ce PC.")
 	fmt.Println("Laisse cette fenêtre ouverte pendant la LAN.")
 
-	log.Fatal(newServer(handler(firstPort, lastPort, 0)).Serve(l))
+	s := &http.Server{Handler: handler(firstPort, lastPort, 0), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10}
+	log.Fatal(s.Serve(l))
 }
+
+// types donnés ici : ceux du registre de Windows sont parfois faux, et le navigateur refuserait la page
+var types = map[string]string{".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".wasm": "application/wasm"}
 
 // handler : la page et le pont vers les ports UDP first à last. partie est le port de la seule partie,
 // que la page rejoint sans passer par la liste (0 : la page montre la liste).
@@ -79,6 +76,9 @@ func handler(first, last uint16, partie int) http.Handler {
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Content-Security-Policy", "default-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval' blob:; "+
 			"style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; form-action 'self'; base-uri 'none'")
+		if t := types[path.Ext(r.URL.Path)]; t != "" {
+			h.Set("Content-Type", t)
+		}
 		files.ServeHTTP(w, r)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

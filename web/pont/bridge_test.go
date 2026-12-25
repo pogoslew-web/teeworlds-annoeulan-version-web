@@ -176,16 +176,3 @@ func TestAccess(t *testing.T) {
 		}
 	}
 }
-
-func TestPartieRefusals(t *testing.T) {
-	for _, cfg := range []string{"../x.cfg", "a/b.cfg", "x.txt"} {
-		if _, err := runPartie(8305, cfg); err == nil {
-			t.Error(cfg)
-		}
-	}
-	l, _ := net.Listen("tcp", ":0")
-	defer l.Close()
-	if _, err := runPartie(l.Addr().(*net.TCPAddr).Port, "x.cfg"); err == nil || !strings.Contains(err.Error(), "déjà pris") {
-		t.Error(err)
-	}
-}

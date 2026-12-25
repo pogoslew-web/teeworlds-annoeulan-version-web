@@ -1,32 +1,31 @@
 #!/bin/sh
-# Makes the zip that adds the browser game to the Panneau LAN (server PC only, no client program).
-# Usage: scripts/annoeulan_panneau.sh <mingw build directory> <output directory> <Teeworlds-Web.exe>
+# Makes the "teeworlds-web" folder of the Panneau LAN: the game server and the page of the browser game.
+# The panel (annoeulan-mods/serveurs) opens the page itself: no other program, no client program.
+# Usage: scripts/annoeulan_panneau.sh <mingw build directory> <output directory>
+# web/fabriquer.py has to be run before.
 set -e
-WEB=$(realpath "$3")
 cd "$(dirname "$0")/.."
 BUILD=$(cd "$1" && pwd)
 mkdir -p "$2"
 OUT=$(cd "$2" && pwd)
-NAME=Teeworlds-Web-PanneauLAN
+NAME=teeworlds-web
 [ ! -e "$OUT/$NAME" ] || { echo "$OUT/$NAME already exists"; exit 1; }
+[ -s web/pont/site/teeworlds.wasm ] || { echo "run web/fabriquer.py first"; exit 1; }
 D="$OUT/$NAME"
-cp -r web/panneau "$D"
-mkdir -p "$D/jeu/data/ui" "$D/jeu/data/licences" "$D/jeu/utilisateur"
-cp "$WEB" "$D/jeu/Teeworlds-Web.exe"
+mkdir -p "$D/data/licences" "$D/utilisateur"
+cp -r web/pont/site "$D/page"
+chmod -x "$D/page/teeworlds.wasm"
 # another name than teeworlds_srv.exe: the panel must not take this folder for the normal game
-cp "$BUILD/teeworlds_srv.exe" "$D/jeu/teeworlds_partie.exe"
-x86_64-w64-mingw32-strip "$D/jeu/teeworlds_partie.exe"
-cp -r datasrc/maps datasrc/mapres "$D/jeu/data/" # mapres: for the map pictures of the panel
-sed -n 's/^#define AE_BUILD \([0-9]*\).*/\1/p' src/game/version.h > "$D/jeu/data/teeworlds-web.txt"
-[ -s "$D/jeu/data/teeworlds-web.txt" ] || { echo "AE_BUILD missing in src/game/version.h"; exit 1; }
-cp other/annoeulan/portable/storage.cfg "$D/jeu/data/"
-echo "Fichiers du serveur de jeu." > "$D/jeu/utilisateur/LISEZ-MOI.txt"
-cp license.txt "$D/jeu/data/licences/teeworlds.txt"
-cp web/pont/site/licences/* "$D/jeu/data/licences/"
-rmdir "$D/jeu/data/ui"
+cp "$BUILD/teeworlds_srv.exe" "$D/teeworlds_partie.exe"
+x86_64-w64-mingw32-strip "$D/teeworlds_partie.exe"
+cp -r datasrc/maps datasrc/mapres "$D/data/" # mapres: for the map pictures of the panel
+cp other/annoeulan/portable/storage.cfg "$D/data/"
+cp license.txt "$D/data/licences/teeworlds.txt"
+echo "Fichiers du serveur de jeu." > "$D/utilisateur/LISEZ-MOI.txt"
+echo "Teeworlds web, lancé par le Panneau LAN. Rien à ouvrir ici." > "$D/LISEZ-MOI.txt"
 cd "$D"
-sed -i 's/$/\r/' INSTALLER.bat installer.ps1 LISEZ-MOI.txt jeu/data/storage.cfg jeu/utilisateur/LISEZ-MOI.txt
-sed -i '1s/^/\xef\xbb\xbf/' installer.ps1 LISEZ-MOI.txt # Windows reads the accents
+sed -i 's/$/\r/' data/storage.cfg utilisateur/LISEZ-MOI.txt LISEZ-MOI.txt
+sed -i '1s/^/\xef\xbb\xbf/' LISEZ-MOI.txt
 cd ..
-rm -f "$NAME.zip"
-zip -q -r "$NAME.zip" "$NAME"
+rm -f Teeworlds-Web-PanneauLAN.zip
+zip -q -r Teeworlds-Web-PanneauLAN.zip "$NAME"

@@ -9,18 +9,14 @@ navigateur du joueur  --WebSocket, port 8380-->  Teeworlds-Web.exe  --UDP, sur l
 
 ## Avec le Panneau LAN (le plus simple)
 
-`telechargement/Teeworlds-Web-PanneauLAN.zip`, à décompresser sur le PC serveur, puis `INSTALLER.bat`, une seule
-fois. Ensuite : Panneau LAN > Serveurs de jeux > carte « Teeworlds » > **Démarrer**. Les joueurs ouvrent
-`http://<adresse du PC serveur>/teeworlds`. Ni le panneau ni le site ne sont modifiés :
+Le panneau (dépôt `annoeulan-mods`, Serveurs 2.10.0 et plus) ouvre lui-même la page et fait le pont : pas
+d'autre programme à lancer. `telechargement/Teeworlds-Web-PanneauLAN.zip` contient le dossier
+`teeworlds-web` (serveur de jeu, cartes et page) : décompresse-le dans `annoeulan-mods/serveurs/`, puis lance
+`installer-wamp.bat`. Ensuite : Panneau LAN > Serveurs de jeux > carte « Teeworlds » > **Démarrer**. Les joueurs
+ouvrent `http://<adresse du PC serveur>/teeworlds`.
 
-- `web/panneau/jeux/teeworldsweb.json` : la fiche du jeu, que le panneau lit dans son dossier `jeux` ;
-- `web/panneau/www/teeworlds/index.php` : le lien des joueurs. Il demande au panneau les parties ouvertes et y
-  amène le joueur (plusieurs : il choisit ; aucune : la page attend) ;
-- `Teeworlds-Web.exe -port 8303 -partie <réglages>.cfg` : lancé par le panneau, ouvre la page (TCP) et le
-  serveur de jeu `teeworlds_partie.exe` (UDP) sur le même numéro de port. Les deux s'arrêtent ensemble.
-
-Le serveur de jeu n'écoute que sur ce PC (`bindaddr 127.0.0.1`) : seule la page est ouverte au réseau, et
-`teeworlds.exe` ne voit pas ces parties.
+Le serveur de jeu n'écoute que sur ce PC : seule la page est ouverte au réseau, et `teeworlds.exe` ne voit pas
+ces parties.
 
 ## Utiliser sans le panneau
 
@@ -61,7 +57,7 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o .
 Zip du Panneau LAN (`<mingw>` : compilation Windows du jeu) :
 
 ```bash
-scripts/annoeulan_panneau.sh <mingw> dist build-web/Teeworlds-Web.exe
+scripts/annoeulan_panneau.sh <mingw> dist
 ```
 
 Le code propre au navigateur : `src/engine/client/backend_webgl.cpp` (dessin), `src/base/web_net.c`
