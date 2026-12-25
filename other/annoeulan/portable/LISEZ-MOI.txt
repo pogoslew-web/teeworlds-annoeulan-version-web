@@ -1,0 +1,170 @@
+TEEWORLDS ANNOEULAN EDITION
+===========================
+Mod de Teeworlds 0.7.5 pour les LAN. Rien à installer (Windows 10 et 11, 64 bits).
+
+QUEL FICHIER LANCER ?
+  teeworlds.exe        LE JEU       tout le monde
+  teeworlds_srv.exe    LE SERVEUR   un seul PC
+  Les autres fichiers et dossiers servent au jeu : n'y touche pas.
+
+JOUER
+  1. Décompresse tout le dossier (ne lance pas le jeu depuis le zip).
+  2. Un seul PC ouvre le serveur : double-clique sur teeworlds_srv.exe, ou
+     clique sur "Héberger une partie" dans le menu du jeu. Choisis le mode,
+     la carte et les réglages, puis clique sur "Lancer le serveur".
+     Tu peux réduire la fenêtre pendant la partie. La fermer arrête le serveur.
+     Le bouton "Jouer sur ce PC" ouvre le jeu et rejoint la partie.
+     Si Windows demande une autorisation réseau, coche "Privé" et "Public" :
+     un câble relié à un switch sans box est souvent classé "Public".
+  3. Tout le monde lance teeworlds.exe, puis Jouer : la partie apparaît toute seule.
+     Clique dessus, puis sur Rejoindre.
+  Le PC serveur peut garder le Wi-Fi ou internet en même temps que le câble.
+  Le jeu marche seulement sur le réseau local, jamais par internet.
+
+À UNE LAN ANNOEULAN (AVEC LE PANNEAU LAN)
+  Les parties se lancent depuis le PC serveur, avec le Panneau LAN. Sur les autres PC,
+  le bouton "Héberger une partie" n'apparaît pas et teeworlds_srv.exe refuse de démarrer.
+  L'organisateur peut autoriser les joueurs à héberger : Panneau LAN > Serveurs de jeux,
+  "Les joueurs peuvent héberger une partie". Le jeu le voit en quelques secondes.
+  Sans Panneau LAN sur le réseau (chez toi, entre amis), tout le monde peut héberger.
+  Si le PC serveur a un zip plus récent que le tien, le jeu l'écrit en orange : télécharge
+  le nouveau zip sur le site de la LAN (l'adresse est affichée), puis remplace l'ancien.
+
+LE SERVEUR N'APPARAÎT PAS ?
+  - Vérifie que les PC sont branchés au même switch ou à la même box.
+  - Sur le PC serveur, menu Démarrer, cherche "Autoriser une application via le
+    Pare-feu Windows" et coche "Privé" et "Public" pour teeworlds_srv.exe.
+  - Tape dans "Adresse du serveur" l'adresse affichée par la fenêtre du serveur, par
+    exemple 169.254.1.10:8303, puis Rejoindre.
+  - Mets le même zip sur tous les PC.
+
+LES TOUCHES (clavier français)
+  Q et D : aller à gauche et à droite. Z ou Espace : sauter.
+  1, 2, 3 : marteau, pistolet, arme de classe (sans appuyer sur Maj).
+  C : menu des classes. Tout se change dans Options.
+
+LES CLASSES
+  Tout est expliqué en images dans Fiche-joueur-AnnoeuLan.pdf (à imprimer).
+
+  Le marteau et le pistolet sont toujours disponibles.
+  Chaque classe a en plus une arme à elle (touche 3).
+    1 Sniper      Fusil de précision : très puissant, très longue portée.
+    2 Médecin     Pistolet de soin : garde le tir appuyé sur un coéquipier.
+    3 Ingénieur   Tourelle automatique : une seule à la fois.
+    4 Soutien     Lance-mine : trois mines posées au maximum.
+    5 Chimiste    Lanceur toxique : flaque qui ralentit et empoisonne.
+    6 Assaut      Canon de répulsion : repousse les ennemis.
+
+  Changer de classe : touche C, puis un clic ou une touche de 1 à 6.
+  Ou dans le chat : /classe sniper, /sniper, /medecin, /ingenieur, /soutien,
+  /chimiste, /assaut.
+  La nouvelle classe est active à ta prochaine vie, donc après ta mort. Dans la
+  fenêtre du serveur, l'hôte peut choisir un changement immédiat.
+  Dans les modes en équipes, deux joueurs au plus prennent la même classe dans une
+  équipe. Une classe prise est marquée "Complet". L'hôte peut changer ce nombre ou
+  enlever la limite. Elle monte toute seule si une équipe a plus de joueurs que de places.
+
+  Les caisses de munitions rechargent l'arme de n'importe quelle classe.
+  Les munitions reviennent aussi toutes seules, à une vitesse propre à la classe.
+  À la mort d'un joueur, sa tourelle et ses mines disparaissent.
+
+LE MODE "GARDER LA ZONE" (ZONE)
+  Deux équipes se battent pour une zone ronde. Une équipe seule dans la zone gagne
+  1 point par seconde. Si les deux équipes y sont, personne ne marque.
+  La zone change de place toutes les 60 secondes (réglable) si la carte a plusieurs
+  bons endroits. Une flèche au bord de l'écran montre le chemin.
+
+LES BOTS
+  Dans la fenêtre du serveur, "Compléter à : 8 joueurs" remplit les places vides avec
+  des bots, jusqu'à 8 joueurs en tout. Un bot laisse sa place quand un joueur arrive.
+  Niveaux : facile, normal, difficile. Les bots arrivent avec le premier joueur.
+
+LE TOURNOI (16 joueurs au maximum)
+  Sur le PC serveur, lance teeworlds_srv.exe et clique sur l'onglet "Tournoi".
+  1. Choisis la formule :
+       Chacun pour soi     5 cartes, environ 45 min. Points selon la place :
+                           15, 12, 10, 8, 7, 6, 5, 4, 3, 2, 1.
+       Équipes fixes       2 à 4 équipes. Toutes se rencontrent, puis une finale
+                           entre les deux premières. Environ 50 min à 4 équipes.
+                           Victoire 3 points, égalité 1 point.
+       Équipes mélangées   5 cartes, environ 45 min, deux nouvelles équipes à chaque carte.
+                           3 points par gagnant, 2 points au meilleur de chaque équipe.
+  2. Choisis les cartes, la durée des matchs, avec ou sans classes, puis clique sur
+     "Ouvrir les inscriptions". Les joueurs rejoignent le serveur et s'affichent.
+  3. Équipes fixes : clique sur une couleur pour placer un joueur, ou sur "Tirer les
+     équipes au sort". Le nom d'une équipe se change en cliquant dessus.
+  4. Clique sur "Lancer le tournoi". La suite est automatique : placement des joueurs,
+     matchs, points, cartes, classement et podium.
+
+  Pendant le tournoi, tu peux :
+    Pause / Reprendre   arrêter le match, ou attendre avant le suivant.
+    Jouer / Suivant     ne pas attendre.
+    Rejouer             recommencer le match depuis zéro.
+    Forfait             l'autre équipe gagne le match.
+    Corriger            changer le score d'un match terminé ou les scores
+                        des joueurs en chacun pour soi.
+    - et +              donner un malus ou un bonus.
+    Joueurs             changer d'équipe, mettre au repos, exclure.
+    Terminer            faire le podium avec les matchs déjà joués.
+
+  Bon à savoir :
+  - Un joueur déconnecté met le match en pause pendant 60 secondes au plus, une seule
+    fois par match. Il garde sa place et ses points s'il revient avec le même pseudo.
+  - Une minute avant la fin d'un match, un message et un son préviennent les équipes
+    qui jouent au suivant.
+  - À 3 ou 4 équipes fixes, les matchs durent 6 minutes au lieu de 8, pour moins
+    d'attente. Tu peux changer cette durée.
+  - Chaque tournoi terminé est gardé dans un fichier texte daté, dans le dossier
+    "utilisateur\resultats". Le bouton "Résultats" de l'onglet "Tournoi" les affiche.
+  - Un joueur en retard entre au match suivant.
+  - Les noms et couleurs des équipes restent les mêmes. Rouge et bleu indiquent
+    seulement le côté du match.
+  - En cas d'égalité de points entre équipes, la différence de score décide. Elle est
+    ramenée à 10 au maximum par match, pour que chaque mode compte autant.
+  - Finale à égalité : le premier qui marque gagne. Après 5 minutes, l'équipe la mieux
+    classée avant la finale l'emporte.
+  - Il n'y a ni bots, ni votes, ni changement d'équipe par les joueurs.
+  - Tout est enregistré. Après une panne, relance teeworlds_srv.exe et clique sur
+    "Reprendre le tournoi".
+  - Fais un petit essai avec quelques joueurs avant le jour J.
+
+LES CARTES
+  Toutes les cartes se jouent dans tous les modes. Seule la capture du drapeau (CTF)
+  demande une carte avec deux drapeaux.
+  Filtres au-dessus de la liste : originales ou custom, taille, décor, arènes ou cartes
+  avec drapeaux.
+
+  Les trois cartes AnnoeuLan (custom), et les modes pour lesquels elles sont faites :
+  Givrefolie   neige et grotte glacée          DM, TDM, ZONE
+  Cactorama    canyon et mines du désert       DM, TDM, ZONE
+  Lianapolis   deux temples dans la jungle     CTF, ZONE
+
+  Les cartes d'origine de Teeworlds ont maintenant un nom (le fichier ne change pas) :
+  dm1 Verdurette     dm7 Luciolia       ctf1 Herbeval     ctf5 Nuagîles
+  dm2 Taupinia       dm8 Crevaglace     ctf2 Glacefort    ctf6 Piranhia
+  dm3 Frimabourg     dm9 Mygalia        ctf3 Sablenuit    ctf7 Prairivale
+  dm6 Sablopuits     lms1 Survival      ctf4 Ravinelle    ctf8 Lunaliane
+
+LA FENÊTRE DU SERVEUR
+  Avant la partie : mode de jeu, première carte, cartes suivantes (cases cochées), nom,
+  mot de passe, nombre de joueurs, score, durée, votes, bots, options des équipes et des
+  classes. Tes choix sont gardés pour la fois suivante.
+  Pendant la partie : adresse du serveur, joueurs connectés, changement de carte,
+  bots, nouvelle partie, exclusion d'un joueur, arrêt.
+  D'autres cartes Teeworlds 0.7 peuvent être ajoutées dans "data\maps".
+  Elles apparaissent avec la marque "custom".
+  Les joueurs peuvent aussi voter pour changer de carte ou de mode (Échap, Voter).
+  Sur le PC serveur seulement : Échap > Players, bouton "Tuer" à côté d'un joueur.
+  Il réapparaît aussitôt, sans perdre de point.
+  Tout joueur : Échap > Game, bouton "Se suicider" pour mourir et réapparaître
+  (3 secondes plus tard, 1 point en moins).
+  Tir allié (case à cocher de l'hôte, modes par équipes) : les tirs touchent
+  aussi les coéquipiers. Tourelles et mines ne visent que les ennemis.
+
+BON À SAVOIR
+  Tes réglages restent dans le dossier "utilisateur".
+  Un Teeworlds 0.7.5 d'origine peut rejoindre le serveur, mais il n'a pas les
+  nouveaux dessins ni le menu des classes. Utilise ce jeu-ci sur tous les PC.
+
+Teeworlds a été créé par Magnus Auvinen et ses contributeurs.
+Les licences sont dans le dossier "data\licences".
