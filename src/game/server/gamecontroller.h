@@ -236,6 +236,7 @@ public:
 	int AeTeamScore(int Team) const { return m_aTeamscore[Team]; }
 	int AeTeamSize(int Team) const { return m_aTeamSize[Team]; }
 	virtual class CFlag *AeFlag(int Team) const { return 0; }
+	void AeLogResult(); // final scores in the output, for the Panneau LAN
 #if defined(CONF_AE_SELFTEST)
 	void AeEndMatch() { EndMatch(); }
 #endif

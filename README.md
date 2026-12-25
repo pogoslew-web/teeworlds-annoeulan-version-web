@@ -42,6 +42,9 @@ réseau, tout le monde peut héberger comme d'habitude. Code : `src/engine/share
 Le panneau donne aussi le numéro du zip qu'il a (`AE_BUILD` dans `src/game/version.h`, écrit dans
 `data/annoeulan-version.txt`) : un joueur qui a un zip plus ancien voit « Ta version est ancienne :
 télécharge la nouvelle sur le site de la LAN ». Incrémente `AE_BUILD` à chaque nouveau zip.
+À chaque fin de partie, le serveur écrit le score dans sa sortie (`ae_result begin teams=… red=… blue=…`,
+une ligne `ae_result player team=… score=… name=…` par joueur, puis `ae_result end`) : le Panneau LAN
+s'en sert pour proposer le résultat des matchs de tournoi.
 
 Trois cartes sont faites pour le mod : **Givrefolie** (neige, DM, TDM, ZONE), **Cactorama**
 (désert, DM, TDM, ZONE) et **Lianapolis** (jungle, CTF, ZONE). Elles s'ouvrent dans l'éditeur du jeu.

@@ -675,8 +675,27 @@ int IGameController::AeTicksLeft() const
 	return m_GameInfo.m_TimeLimit*Server()->TickSpeed()*60-(Server()->Tick()-m_GameStartTick);
 }
 
+// the final scores, for the Panneau LAN (tournament matches): one line per player, then the end line
+void IGameController::AeLogResult()
+{
+	char aBuf[256];
+	const bool Teams = (m_GameFlags&GAMEFLAG_TEAMS) != 0;
+	str_format(aBuf, sizeof(aBuf), "ae_result begin teams=%d red=%d blue=%d", Teams ? 1 : 0, m_aTeamscore[TEAM_RED], m_aTeamscore[TEAM_BLUE]);
+	GameServer()->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "ae", aBuf);
+	for(int i = 0; i < MAX_CLIENTS; i++)
+	{
+		const CPlayer *pPlayer = GameServer()->m_apPlayers[i];
+		if(!pPlayer || !Server()->ClientIngame(i) || pPlayer->GetTeam() == TEAM_SPECTATORS || GameServer()->m_pAeBots->IsBot(i))
+			continue;
+		str_format(aBuf, sizeof(aBuf), "ae_result player team=%d score=%d name=%s", pPlayer->GetTeam(), pPlayer->m_Score, Server()->ClientName(i));
+		GameServer()->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "ae", aBuf);
+	}
+	GameServer()->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "ae", "ae_result end");
+}
+
 void IGameController::AeFindAwards()
 {
+	AeLogResult();
 	for(int a = 0; a < NUM_AEAWARDS; a++)
 	{
 		m_aAeAwardIDs[a] = -1;
