@@ -33,6 +33,9 @@ Sous Linux, la fenêtre s'ouvre avec `./teeworlds "cl_ae_server_ui 1"`.
 
 Le bouton « Héberger une partie » du menu du jeu ouvre la même fenêtre.
 
+**Tout pour le PC serveur** : [AnnoeuLan-PC-serveur.zip](telechargement/AnnoeuLan-PC-serveur.zip) (site, Panneau LAN et
+Teeworlds web). Décompresse-le, puis lance `installer-wamp.bat`.
+
 **Avec le Panneau LAN** : le panneau ouvre lui-même le jeu dans le navigateur. Le dossier du jeu est dans
 [Teeworlds-Web-PanneauLAN.zip](telechargement/Teeworlds-Web-PanneauLAN.zip), à mettre dans `annoeulan-mods/serveurs/`
 avant `installer-wamp.bat`. Aucun programme chez les joueurs, qui ouvrent `http://<adresse du PC serveur>/teeworlds`.
