@@ -23,7 +23,7 @@ unsigned CAeTourHost::Seed() const { return (unsigned)(time_get()^(time_get()>>2
 CAeTourHost::CAeTourHost(CGameContext *pGameServer)
 {
 	m_pGameServer = pGameServer;
-	m_Started = m_Enabled = m_Hold = m_AutoPaused = m_Countdown = m_Free = m_Fallback = false;
+	m_Started = m_Enabled = m_Hold = m_AutoPaused = m_Countdown = m_Free = m_Fallback = m_Noticed = false;
 	m_Panel = PANEL_NONE;
 	m_Count = 0;
 	mem_zero(m_aExpected, sizeof(m_aExpected));
@@ -52,6 +52,14 @@ void CAeTourHost::Save()
 		GameServer()->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "tournament", "can't write the file of the tournament");
 }
 
+void CAeTourHost::SaveReport()
+{
+	if(!m_T.m_aDate[0]) // it began with an older version
+		str_timestamp_format(m_T.m_aDate, sizeof(m_T.m_aDate), "%Y-%m-%d_%H-%M-%S");
+	if(!m_T.SaveReport(m_pStorage))
+		GameServer()->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "tournament", "can't write the file with the results");
+}
+
 void CAeTourHost::ApplyConfig()
 {
 	// only the tournament decides about these things
@@ -60,6 +68,7 @@ void CAeTourHost::ApplyConfig()
 	p->m_SvScorelimit = 0;
 	p->m_SvTimelimit = m_T.m_Minutes;
 	p->m_SvAeClasses = m_T.m_Classes;
+	p->m_SvAeClassLimit = m_T.m_ClassLimit;
 	p->m_SvTeambalanceTime = 0;
 	p->m_SvMatchSwap = 0;
 	p->m_SvMaprotation[0] = 0;
@@ -193,6 +202,7 @@ void CAeTourHost::OnMatchStart()
 		m_aDropped[i] = false;
 	}
 	pMatch->m_aScore[0] = pMatch->m_aScore[1] = 0;
+	m_Noticed = false;
 	for(int c = 0; c < MAX_CLIENTS; c++)
 		Watch(c);
 	SetPhase(T::PHASE_RUNNING);
@@ -249,6 +259,7 @@ void CAeTourHost::Podium()
 	SetPhase(T::PHASE_DONE);
 	m_Hold = false;
 	Save();
+	SaveReport();
 	Controller()->AeFinishMatch(TIME_PODIUM, false);
 	m_Panel = PANEL_PODIUM;
 	SendPanel(-1);
@@ -311,6 +322,11 @@ void CAeTourHost::Tick()
 			return;
 		}
 		const int Left = Controller()->AeTicksLeft();
+		if(!m_Noticed && Left <= Seconds(TIME_NOTICE))
+		{
+			m_Noticed = true;
+			NoticeNext();
+		}
 		if(Left <= 0)
 		{
 			// only the final can't end in a draw
@@ -352,7 +368,10 @@ bool CAeTourHost::IsClient(int ClientID) const
 void CAeTourHost::ForgetClients()
 {
 	for(int i = 0; i < MAX_CLIENTS; i++)
+	{
 		m_aPerson[i] = PERSON_UNKNOWN;
+		m_aWatched[i] = false;
+	}
 	for(int i = 0; i < T::MAX_PEOPLE; i++)
 		m_aClient[i] = -1;
 }
@@ -526,20 +545,21 @@ int CAeTourHost::WantedTeam(int Person) const
 }
 
 // who waits for the next match sees somebody play and not an empty place of the map
-void CAeTourHost::Watch(int ClientID)
+bool CAeTourHost::Watch(int ClientID)
 {
 	CPlayer *pPlayer = GameServer()->m_apPlayers[ClientID];
 	if(!pPlayer || pPlayer->GetTeam() != TEAM_SPECTATORS || pPlayer->GetSpectatorID() != -1)
-		return;
+		return false;
 	for(int i = 0; i < MAX_CLIENTS; i++)
 	{
 		const int c = (ClientID+i)%MAX_CLIENTS;
 		if(GameServer()->m_apPlayers[c] && GameServer()->m_apPlayers[c]->GetTeam() != TEAM_SPECTATORS)
 		{
 			pPlayer->SetSpectatorID(SPEC_PLAYER, c);
-			return;
+			return true;
 		}
 	}
+	return false;
 }
 
 void CAeTourHost::PlacePlayers()
@@ -553,7 +573,12 @@ void CAeTourHost::PlacePlayers()
 		CPlayer *pPlayer = GameServer()->m_apPlayers[c];
 		const int Team = WantedTeam(m_aPerson[c]);
 		if(pPlayer->GetTeam() == Team)
+		{
+			// only once, everybody can go back to the free view
+			if(!m_aWatched[c] && Team == TEAM_SPECTATORS)
+				m_aWatched[c] = Watch(c);
 			continue;
+		}
 		const int Score = pPlayer->m_Score;
 		Controller()->DoTeamChange(pPlayer, Team, false);
 		pPlayer->m_Score = Score;
@@ -567,6 +592,7 @@ void CAeTourHost::OnDrop(int ClientID)
 {
 	const int ID = m_aPerson[ClientID];
 	m_aPerson[ClientID] = PERSON_UNKNOWN;
+	m_aWatched[ClientID] = false;
 	if(!m_Enabled || ID < 0)
 		return;
 	m_aClient[ID] = -1;
@@ -599,6 +625,58 @@ void CAeTourHost::Tell(int ClientID, const char *pText)
 {
 	if(GameServer()->m_apPlayers[ClientID] && Server()->ClientIngame(ClientID))
 		GameServer()->AeSendTo(ClientID, pText);
+}
+
+bool CAeTourHost::PlaysNext(int Person) const
+{
+	const int Next = m_T.m_Current+1;
+	if(!m_T.TeamFormula() || Person < 0 || Next >= m_T.m_NumMatches || m_T.m_aPeople[Person].m_Out)
+		return false;
+	int aTeams[2] = {m_T.m_aMatches[Next].m_aTeams[0], m_T.m_aMatches[Next].m_aTeams[1]};
+	if(m_T.IsFinal(Next))
+	{
+		T::CRank aRanks[T::MAX_PEOPLE];
+		m_T.Ranking(aRanks);
+		aTeams[0] = aRanks[0].m_ID;
+		aTeams[1] = aRanks[1].m_ID;
+	}
+	return m_T.m_aPeople[Person].m_Team == aTeams[0] || m_T.m_aPeople[Person].m_Team == aTeams[1];
+}
+
+// the match is nearly over, who watches has to come back
+void CAeTourHost::NoticeNext()
+{
+	const int Next = m_T.m_Current+1;
+	if(!m_T.TeamFormula() || Next >= m_T.m_NumMatches)
+		return;
+	const bool Final = m_T.IsFinal(Next); // nobody knows the teams yet
+	char aText[256], aaSides[2][T::NAME_SIZE];
+	m_T.SideName(Next, 0, aaSides[0], sizeof(aaSides[0]));
+	m_T.SideName(Next, 1, aaSides[1], sizeof(aaSides[1]));
+	if(Final)
+		str_copy(aText, "La finale commence juste après ce match", sizeof(aText));
+	else
+		str_format(aText, sizeof(aText), "Ton équipe joue juste après : %s contre %s", aaSides[0], aaSides[1]);
+	for(int i = 0; i < m_T.m_NumPeople; i++)
+	{
+		const int c = m_aClient[i];
+		if(c < 0 || m_T.m_aPeople[i].m_Out || m_T.SideOf(i, m_T.m_Current) != T::SIDE_NONE || (!Final && !PlaysNext(i)) || !Server()->ClientIngame(c))
+			continue;
+		if(!GameServer()->AeIsAeClient(c))
+		{
+			Tell(c, aText);
+			continue;
+		}
+		CNetMsg_Sv_AeTour Msg;
+		Msg.m_Kind = PANEL_NOTICE;
+		Msg.m_Side = -1;
+		Msg.m_Teams = 1;
+		Msg.m_NumRows = 0;
+		Msg.m_pTitle = "Prépare-toi !";
+		Msg.m_pText = aText;
+		Msg.m_pRed = Msg.m_pBlue = "";
+		Server()->SendPackMsg(&Msg, MSGFLAG_VITAL|MSGFLAG_NORECORD, c);
+	}
 }
 
 void CAeTourHost::SendPanel(int ClientID)
@@ -657,13 +735,13 @@ void CAeTourHost::SendPanelTo(int ClientID)
 			if(Match == m_T.m_NumMatches-1)
 				str_copy(aText, "Dernier match terminé", sizeof(aText));
 			else if(m_T.IsFinal(Match+1) && Num > 1)
-				str_format(aText, sizeof(aText), "Prochain match : la finale, %s contre %s", m_T.m_aaTeamNames[aRanks[0].m_ID], m_T.m_aaTeamNames[aRanks[1].m_ID]);
+				str_format(aText, sizeof(aText), PlaysNext(Person) ? "À toi de jouer ! La finale : %s contre %s" : "Prochain match : la finale, %s contre %s", m_T.m_aaTeamNames[aRanks[0].m_ID], m_T.m_aaTeamNames[aRanks[1].m_ID]);
 			else if(m_T.TeamFormula())
 			{
 				char aaNext[2][T::NAME_SIZE];
 				m_T.SideName(Match+1, 0, aaNext[0], sizeof(aaNext[0]));
 				m_T.SideName(Match+1, 1, aaNext[1], sizeof(aaNext[1]));
-				str_format(aText, sizeof(aText), "Prochain match : %s contre %s", aaNext[0], aaNext[1]);
+				str_format(aText, sizeof(aText), PlaysNext(Person) ? "À toi de jouer ! Prochain match : %s contre %s" : "Prochain match : %s contre %s", aaNext[0], aaNext[1]);
 			}
 			else
 				str_format(aText, sizeof(aText), "Match %d sur %d terminé", Match+1, m_T.m_NumMatches);
@@ -693,7 +771,7 @@ void CAeTourHost::SendPanelTo(int ClientID)
 		else if(m_Panel != PANEL_NONE)
 			for(int i = 0; i < min(Num, 4); i++)
 			{
-				str_format(aBuf, sizeof(aBuf), "%d. %s : %d points", aRanks[i].m_Rank, m_T.TeamFormula() ? m_T.m_aaTeamNames[aRanks[i].m_ID] : m_T.m_aPeople[aRanks[i].m_ID].m_aName, aRanks[i].m_Points);
+				str_format(aBuf, sizeof(aBuf), absolute(aRanks[i].m_Points) < 2 ? "%d. %s : %d point" : "%d. %s : %d points", aRanks[i].m_Rank, m_T.TeamFormula() ? m_T.m_aaTeamNames[aRanks[i].m_ID] : m_T.m_aPeople[aRanks[i].m_ID].m_aName, aRanks[i].m_Points);
 				GameServer()->AeSendTo(ClientID, aBuf);
 			}
 		return;
@@ -779,6 +857,7 @@ void CAeTourHost::ConStart(IConsole::IResult *pResult, void *pUser)
 	if(Tour.CannotStart())
 		return;
 	Tour.ClearResults();
+	str_timestamp_format(Tour.m_aDate, sizeof(Tour.m_aDate), "%Y-%m-%d_%H-%M-%S");
 	pSelf->m_Hold = false;
 	pSelf->LoadMatch(true);
 }
@@ -821,6 +900,10 @@ void CAeTourHost::ConReplay(IConsole::IResult *pResult, void *pUser)
 		pSelf->Controller()->AeResume();
 		pSelf->Controller()->DoWarmup(TIME_AGAIN);
 		pSelf->SendPanel(-1);
+		// the points of the warmup don't count
+		T::CMatch *pMatch = &Tour.m_aMatches[Tour.m_Current];
+		pMatch->m_aScore[0] = pMatch->m_aScore[1] = 0;
+		mem_zero(pMatch->m_aPoints, sizeof(pMatch->m_aPoints));
 		pSelf->Announce("Le match recommence depuis le début.");
 		return;
 	}
@@ -860,12 +943,40 @@ void CAeTourHost::PointsChanged()
 	else if(ShowsRanking())
 		SendPanel(-1);
 	Save();
+	if(m_T.m_Phase == T::PHASE_DONE)
+		SaveReport();
 }
 
 void CAeTourHost::ConScore(IConsole::IResult *pResult, void *pUser)
 {
 	HOST();
 	if(Phase != T::PHASE_LOBBY && Tour.CorrectScore(pResult->GetInteger(0), pResult->GetInteger(1), pResult->GetInteger(2)))
+		pSelf->PointsChanged();
+}
+
+void CAeTourHost::ConPoints(IConsole::IResult *pResult, void *pUser)
+{
+	HOST();
+	if(Phase == T::PHASE_LOBBY)
+		return;
+	// pairs of a person and the score
+	const char *pText = pResult->GetString(1);
+	bool Changed = false;
+	while(*pText)
+	{
+		int aValues[2];
+		for(int i = 0; i < 2; i++)
+		{
+			pText = str_skip_whitespaces_const(pText);
+			if(!*pText)
+				break;
+			aValues[i] = str_toint(pText);
+			pText = str_skip_to_whitespace_const(pText);
+			if(i)
+				Changed |= Tour.CorrectPoints(pResult->GetInteger(0), aValues[0], aValues[1]);
+		}
+	}
+	if(Changed)
 		pSelf->PointsChanged();
 }
 
@@ -972,6 +1083,7 @@ void CAeTourHost::RegisterCommands(CGameContext *pGameServer)
 	p->Register("tour_replay", "", CFGFLAG_SERVER, ConReplay, pGameServer, "Tournament: play the match again");
 	p->Register("tour_forfeit", "i[side]", CFGFLAG_SERVER, ConForfeit, pGameServer, "Tournament: 0 = red gives up, 1 = blue");
 	p->Register("tour_score", "i[match] i[red] i[blue]", CFGFLAG_SERVER, ConScore, pGameServer, "Tournament: correct the score of a match");
+	p->Register("tour_points", "i[match] r[list]", CFGFLAG_SERVER, ConPoints, pGameServer, "Tournament: correct the scores of a match without teams (person score person score...)");
 	p->Register("tour_adjust", "i[id] i[points]", CFGFLAG_SERVER, ConAdjust, pGameServer, "Tournament: give or take points");
 	p->Register("tour_out", "i[person] i[out]", CFGFLAG_SERVER, ConOut, pGameServer, "Tournament: 1 = only watches, 0 = plays");
 	p->Register("tour_remove", "i[person]", CFGFLAG_SERVER, ConRemove, pGameServer, "Tournament: forget somebody who left");

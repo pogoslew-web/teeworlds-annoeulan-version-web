@@ -326,7 +326,7 @@ void CAeBots::ChooseClass(CBot *pBot)
 	int Best = -1, BestScore = 0;
 	for(int i = 0; i < NUM_AE_CLASSES; i++)
 	{
-		const int Score = aCount[i]*100+Rand(100);
+		const int Score = aCount[i]*100+Rand(100)+(GameServer()->AeClassFull(pBot->m_ClientID, i) ? 100000 : 0);
 		if(Best < 0 || Score < BestScore)
 		{
 			Best = i;

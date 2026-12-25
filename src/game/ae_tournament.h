@@ -37,6 +37,8 @@ public:
 		NAME_SIZE=64,
 		LINE_SIZE=480, // fits into a line of the pipe
 
+		DATE_SIZE=24,
+
 		SIDE_NONE=-1, // didn't play, otherwise TEAM_RED or TEAM_BLUE
 	};
 
@@ -80,8 +82,10 @@ public:
 	int m_NumMatches;
 	int m_Minutes;
 	int m_Classes;
+	int m_ClassLimit; // same class in a team, 0 = no limit
 	int m_AutoPause;
 
+	char m_aDate[DATE_SIZE]; // of the start, like 2026-01-31_18-30-00, also the name of the file with the results
 	int m_Phase;
 	int m_Current; // match
 	char m_aaTeamNames[MAX_TEAMS][NAME_SIZE];
@@ -97,6 +101,8 @@ public:
 	bool TeamFormula() const { return m_Formula == FORMULA_TEAMS; }
 	bool HasFinal() const { return TeamFormula() && m_NumTeams > 2; }
 	bool IsFinal(int Match) const { return HasFinal() && Match == m_NumMatches-1; }
+	// shorter when half of the teams watch
+	static int DefaultMinutes(int Formula, int NumTeams) { return Formula == FORMULA_TEAMS && NumTeams > 2 ? 6 : 8; }
 	int TotalMinutes() const { return m_NumMatches*(m_Minutes+1); }
 
 	// people
@@ -116,6 +122,7 @@ public:
 	void SetResult(int Red, int Blue, int Forfeit); // for the current match
 	void Unplay(int Match); // forgets this match and the final behind it
 	bool CorrectScore(int Match, int Red, int Blue);
+	bool CorrectPoints(int Match, int Person, int Points); // FORMULA_SOLO: score in the game
 	void SideName(int Match, int Side, char *pBuf, int Size) const;
 	void MatchTitle(int Match, char *pBuf, int Size) const;
 
@@ -136,6 +143,14 @@ public:
 	static const char *FileName() { return "tournoi.txt"; }
 	bool Save(class IStorage *pStorage) const;
 	bool Load(class IStorage *pStorage);
+
+	// results to read and to keep
+	static const char *ResultFolder() { return "resultats"; }
+	static bool ValidDate(const char *pDate);
+	static void ResultFile(char *pBuf, int Size, const char *pDate) { str_format(pBuf, Size, "%s/tournoi_%s.txt", ResultFolder(), pDate); }
+	static void FormatDate(char *pBuf, int Size, const char *pDate);
+	void Report(FLine pfnLine, void *pUser) const;
+	bool SaveReport(class IStorage *pStorage) const;
 
 private:
 	void SetTeamsOfMatches();

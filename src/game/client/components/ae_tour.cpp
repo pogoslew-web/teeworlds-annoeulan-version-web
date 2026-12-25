@@ -28,6 +28,8 @@ void CAeTour::Clear()
 	m_NumRows = m_Received = 0;
 	m_aTitle[0] = m_aText[0] = m_aaSides[0][0] = m_aaSides[1][0] = 0;
 	m_Start = 0.0f;
+	m_aNotice[0] = m_aNoticeTitle[0] = 0;
+	m_NoticeStart = 0.0f;
 }
 
 bool CAeTour::ShowsPanel() const
@@ -40,10 +42,19 @@ void CAeTour::OnMessage(int MsgType, void *pRawMsg)
 	if(MsgType == NETMSGTYPE_SV_AETOUR)
 	{
 		const CNetMsg_Sv_AeTour *pMsg = (const CNetMsg_Sv_AeTour *)pRawMsg;
+		if(pMsg->m_Kind == KIND_NOTICE)
+		{
+			str_copy(m_aNoticeTitle, pMsg->m_pTitle, sizeof(m_aNoticeTitle));
+			str_copy(m_aNotice, pMsg->m_pText, sizeof(m_aNotice));
+			m_NoticeStart = Client()->LocalTime();
+			m_pClient->m_pSounds->Enqueue(CSounds::CHN_GLOBAL, SOUND_AE_AWARD);
+			return;
+		}
 		if(pMsg->m_Kind != m_Kind)
 		{
 			m_Start = Client()->LocalTime();
-			if(pMsg->m_Kind >= KIND_RANKING)
+			// also for those who have to play now
+			if(pMsg->m_Kind >= KIND_RANKING || (pMsg->m_Kind == KIND_MATCH && pMsg->m_Side >= 0))
 				m_pClient->m_pSounds->Enqueue(CSounds::CHN_GLOBAL, SOUND_AE_AWARD);
 		}
 		m_Kind = pMsg->m_Kind;
@@ -142,6 +153,22 @@ void CAeTour::RenderMatch()
 	else
 		str_copy(aBuf, "Marque le plus de points", sizeof(aBuf));
 	Text(&Box, aBuf, 10.0f, 0, 0.85f);
+}
+
+void CAeTour::RenderNotice()
+{
+	const float Time = Client()->LocalTime()-m_NoticeStart;
+	const float t = min(AeSmooth(Time/0.35f), AeSmooth((NOTICE_TIME-Time)/0.35f));
+	const CUIRect Screen = *UI()->Screen();
+	Graphics()->MapScreen(Screen.x, Screen.y, Screen.w, Screen.h);
+	Graphics()->BlendNormal();
+	CUIRect Box = {Screen.w/2-190.0f, 34.0f-(1.0f-t)*90.0f, 380.0f, 48.0f}, Title;
+	RenderTools()->DrawUIRect(&Box, vec4(0.05f, 0.11f, 0.20f, 0.92f), CUI::CORNER_ALL, 8.0f);
+	Box.HSplitTop(20.0f, &Title, &Box);
+	RenderTools()->DrawUIRect(&Title, AE_COLOR_ACCENT, CUI::CORNER_T, 8.0f);
+	Text(&Title, m_aNoticeTitle, 13.0f, 0, 1.0f, true);
+	Box.VMargin(8.0f, &Box);
+	Text(&Box, m_aNotice, 13.0f, 0);
 }
 
 void CAeTour::RenderRow(const CRow *pRow, const CUIRect *pRect)
@@ -251,7 +278,7 @@ void CAeTour::RenderPodium()
 			CUIRect Number = {x, Block.y+3.0f, cw, 28.0f}, Points = {x, Block.y+29.0f, cw, 16.0f};
 			str_format(aBuf, sizeof(aBuf), "%d", pRow->m_Rank);
 			Text(&Number, aBuf, 24.0f, 0, 1.0f, true);
-			str_format(aBuf, sizeof(aBuf), "%d points", pRow->m_Points);
+			str_format(aBuf, sizeof(aBuf), absolute(pRow->m_Points) < 2 ? "%d point" : "%d points", pRow->m_Points);
 			Text(&Points, aBuf, 12.0f, 0, 1.0f, true);
 		}
 		// the winner jumps
@@ -288,6 +315,13 @@ bool CAeTour::ShowsBanner() const
 
 void CAeTour::OnRender()
 {
+	if(m_aNotice[0])
+	{
+		if(Client()->LocalTime() > m_NoticeStart+NOTICE_TIME || m_Kind >= KIND_RANKING)
+			m_aNotice[0] = 0;
+		else if(!m_pClient->m_pMenus->IsActive() && !m_pClient->m_pStats->IsActive() && !m_pClient->m_pScoreboard->IsActive() && !ShowsBanner())
+			RenderNotice();
+	}
 	if(m_Kind == KIND_NONE || m_Received != m_NumRows || !m_pClient->m_Snap.m_pGameData || m_pClient->m_pMenus->IsActive() || m_pClient->m_pStats->IsActive())
 		return;
 	const bool Match = m_Kind == KIND_MATCH;

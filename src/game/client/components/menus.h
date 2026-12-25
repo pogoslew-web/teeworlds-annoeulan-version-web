@@ -724,6 +724,8 @@ private:
 	// AnnoeuLan Edition: found in menus_aetour.cpp
 	void AeTourSetupPage(CUIRect View);
 	void AeTourRunningPage(CUIRect View);
+	void AeTourResultsPage(CUIRect View);
+	void AeTourEditPoints(CUIRect View);
 	void AeTourConfirm(CUIRect View);
 	void AeTourCommand(const char *pFormat, int a=0, int b=0, int c=0);
 	void AeTourLobby(CUIRect View);

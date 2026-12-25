@@ -8,6 +8,7 @@
 #include <engine/storage.h>
 #include <engine/textrender.h>
 #include <engine/shared/config.h>
+#include <engine/shared/linereader.h>
 
 #include <generated/client_data.h>
 #include <generated/protocol.h>
@@ -85,7 +86,62 @@ void AeTourCheckMaps(CAeServerWindow *p)
 
 void AeTourLoad(CAeServerWindow *p, IStorage *pStorage)
 {
+	AeTourListResults(p, pStorage);
 	p->m_CanResume = p->m_TourSaved.Load(pStorage) && p->m_TourSaved.m_Phase != T::PHASE_LOBBY && p->m_TourSaved.m_Phase != T::PHASE_DONE;
+}
+
+static int ResultScan(const char *pName, int IsDir, int DirType, void *pUser)
+{
+	CAeServerWindow *p = (CAeServerWindow *)pUser;
+	const char *pDate = str_startswith(pName, "tournoi_");
+	const char *pEnd = str_endswith(pName, ".txt");
+	char aDate[T::DATE_SIZE];
+	if(IsDir || !pDate || !pEnd || pEnd <= pDate || pEnd-pDate >= (int)sizeof(aDate))
+		return 0;
+	str_truncate(aDate, sizeof(aDate), pDate, pEnd-pDate);
+	if(!T::ValidDate(aDate))
+		return 0;
+	int Pos = 0;
+	while(Pos < p->m_NumResults && str_comp(aDate, p->m_aaResults[Pos]) < 0)
+		Pos++;
+	if(Pos >= CAeServerWindow::MAX_RESULTS)
+		return 0;
+	p->m_NumResults = min(p->m_NumResults+1, (int)CAeServerWindow::MAX_RESULTS);
+	for(int i = p->m_NumResults-1; i > Pos; i--)
+		str_copy(p->m_aaResults[i], p->m_aaResults[i-1], sizeof(p->m_aaResults[i]));
+	str_copy(p->m_aaResults[Pos], aDate, sizeof(p->m_aaResults[Pos]));
+	return 0;
+}
+
+void AeTourListResults(CAeServerWindow *p, IStorage *pStorage)
+{
+	p->m_NumResults = 0;
+	p->m_Result = -1;
+	pStorage->ListDirectory(IStorage::TYPE_SAVE, T::ResultFolder(), ResultScan, p);
+}
+
+static void LoadResult(CAeServerWindow *p, IStorage *pStorage, int Result)
+{
+	p->m_Result = Result;
+	p->m_NumResultLines = 0;
+	char aName[128];
+	T::ResultFile(aName, sizeof(aName), p->m_aaResults[Result]);
+	IOHANDLE File = pStorage->OpenFile(aName, IOFLAG_READ, IStorage::TYPE_SAVE);
+	if(!File)
+		return;
+	CLineReader Reader;
+	Reader.Init(File);
+	while(const char *pLine = Reader.Get())
+	{
+		// the file can be changed by hand
+		if(p->m_NumResultLines >= CAeServerWindow::MAX_RESULT_LINES || !str_utf8_check(pLine))
+			break;
+		char *pDst = p->m_aaResultLines[p->m_NumResultLines++];
+		str_copy(pDst, pLine, sizeof(p->m_aaResultLines[0]));
+		while(pDst[0] && !str_utf8_check(pDst))
+			pDst[str_length(pDst)-1] = 0;
+	}
+	io_close(File);
 }
 
 void AeTourParseLine(CAeServerWindow *p, const char *pLine)
@@ -152,7 +208,10 @@ void CMenus::AeTourSetupPage(CUIRect View)
 		RenderTools()->DrawUIRect(&Button, Active ? AE_COLOR_ACCENT : mix(AePanelColor(Config()->m_ClMenuAlpha), vec4(0.24f, 0.38f, 0.58f, 0.95f), Fade), CUI::CORNER_ALL, 7.0f);
 		if(UI()->DoButtonLogic(s_aFormulas_[i].GetID(), &Button) && !Active)
 		{
+			const bool Default = Tour.m_Minutes == T::DefaultMinutes(Tour.m_Formula, Tour.m_NumTeams);
 			Tour.SetFormula(i, Tour.m_NumTeams, Tour.TeamFormula() ? 5 : Tour.m_NumMatches);
+			if(Default)
+				Tour.m_Minutes = T::DefaultMinutes(i, Tour.m_NumTeams);
 			AeTourCheckMaps(p);
 			p->m_TourMatch = min(p->m_TourMatch, Tour.m_NumMatches-1);
 		}
@@ -250,12 +309,21 @@ void CMenus::AeTourSetupPage(CUIRect View)
 		AeNumber(s_aaNumbers[0], &A, "Matchs", &Number, 1, T::MAX_MATCHES, 1, "", false);
 	if(Number != Before)
 	{
+		const bool Default = Tour.m_Minutes == T::DefaultMinutes(Tour.m_Formula, Tour.m_NumTeams);
 		Tour.SetFormula(Tour.m_Formula, Tour.TeamFormula() ? Number : Tour.m_NumTeams, Number);
+		if(Default)
+			Tour.m_Minutes = T::DefaultMinutes(Tour.m_Formula, Tour.m_NumTeams);
 		p->m_TourMatch = min(p->m_TourMatch, Tour.m_NumMatches-1);
 	}
 	AeNumber(s_aaNumbers[1], &B, "Durée d'un match", &Tour.m_Minutes, 1, 30, 1, " min", false);
 	ROW();
 	AeChoice(s_aClasses, &Row, "Style de jeu", "Jeu de base", "Avec classes", &Tour.m_Classes);
+	if(Tour.m_Classes && !Solo)
+	{
+		static CButtonContainer s_aLimit[2];
+		ROW();
+		AeNumber(s_aLimit, &Row, "Même classe dans une équipe", &Tour.m_ClassLimit, 0, 8, 1, " au plus", true);
+	}
 	ROW();
 	if(DoButton_CheckBox(&Tour.m_AutoPause, "Pause d'une minute si un joueur est déconnecté", Tour.m_AutoPause, &Row))
 		Tour.m_AutoPause ^= 1;
@@ -283,6 +351,18 @@ void CMenus::AeTourSetupPage(CUIRect View)
 	Button.HMargin(4.0f, &Button);
 	if(AeButton(&s_QuitButton, "Quitter", &Button, AE_COLOR_BUTTON, 16.0f))
 		p->m_CloseNow = true;
+	if(p->m_NumResults)
+	{
+		static CButtonContainer s_ResultsButton;
+		Bottom.VSplitLeft(8.0f, 0, &Bottom);
+		Bottom.VSplitLeft(120.0f, &Button, &Bottom);
+		Button.HMargin(4.0f, &Button);
+		if(AeButton(&s_ResultsButton, "Résultats", &Button, AE_COLOR_BUTTON, 16.0f))
+		{
+			p->m_ShowResults = true;
+			p->m_Result = -1;
+		}
+	}
 	Bottom.VSplitRight(250.0f, &Bottom, &Button);
 	if(AeButton(&s_StartButton, p->m_CanResume ? "Nouveau tournoi" : "Ouvrir les inscriptions", &Button, AE_COLOR_GREEN, 20.0f))
 	{
@@ -542,6 +622,87 @@ void CMenus::AeTourRanking(CUIRect View)
 	s_Region.End();
 }
 
+// the scores of everybody in a match without teams
+void CMenus::AeTourEditPoints(CUIRect View)
+{
+	CAeServerWindow *p = m_pAeServer;
+	const T &Tour = p->m_Tour;
+	const int Match = p->m_EditMatch;
+	const T::CMatch *pMatch = &Tour.m_aMatches[Match];
+	CUIRect Row, Button, Label;
+	char aBuf[256];
+	str_format(aBuf, sizeof(aBuf), "Match %d, %s : corrige les scores du jeu", Match+1, pMatch->m_aMap);
+	AeTitle(&View, aBuf);
+	View.HSplitBottom(28.0f, &View, &Row);
+	View.HSplitBottom(6.0f, &View, 0);
+	static CButtonContainer s_OkButton, s_CancelButton;
+	Row.VSplitMid(&Button, &Row, 6.0f);
+	bool Close = AeButton(&s_CancelButton, "Annuler", &Button, AE_COLOR_BUTTON, 14.0f) || m_EscapePressed;
+	if((AeButton(&s_OkButton, "Enregistrer", &Row, AE_COLOR_GREEN, 14.0f) || m_EnterPressed) && !Close)
+	{
+		// only what is new
+		int Num = 0;
+		str_format(aBuf, sizeof(aBuf), "tour_points %d", Match);
+		for(int i = 0; i < Tour.m_NumPeople; i++)
+		{
+			const int Points = clamp(str_toint(p->m_aaEditPoints[i]), -999, 9999);
+			if(pMatch->m_aSide[i] == T::SIDE_NONE || !p->m_aaEditPoints[i][0] || Points == clamp(pMatch->m_aPoints[i], -999, 9999))
+				continue;
+			char aPart[32];
+			str_format(aPart, sizeof(aPart), " %d %d", i, Points);
+			str_append(aBuf, aPart, sizeof(aBuf));
+			Num++;
+		}
+		if(Num && p->m_Online && !p->m_Stopping)
+			p->m_Process.WriteLine(aBuf);
+		Close = true;
+	}
+	if(Close)
+	{
+		p->m_EditMatch = -1;
+		UI()->ClearLastActiveItem();
+		return;
+	}
+
+	// best score first, as it was before
+	int aList[T::MAX_PEOPLE], Num = 0;
+	for(int i = 0; i < Tour.m_NumPeople; i++)
+	{
+		if(pMatch->m_aSide[i] == T::SIDE_NONE)
+			continue;
+		int k = Num++;
+		for(; k > 0 && pMatch->m_aPoints[aList[k-1]] < pMatch->m_aPoints[i]; k--)
+			aList[k] = aList[k-1];
+		aList[k] = i;
+	}
+	static CScrollRegion s_Region;
+	static float s_aOffsets[T::MAX_PEOPLE];
+	vec2 Offset(0, 0);
+	CScrollRegionParams Params;
+	Params.m_ScrollbarWidth = 14.0f;
+	Params.m_ScrollSpeed = 10.0f;
+	const float Height = clamp(View.h/max(1, Num)-1.5f, 19.0f, 22.0f);
+	s_Region.Begin(&View, &Offset, &Params);
+	View.y += Offset.y;
+	for(int k = 0; k < Num; k++)
+	{
+		const int i = aList[k];
+		View.HSplitTop(Height, &Row, &View);
+		View.HSplitTop(1.5f, 0, &View);
+		s_Region.AddRect(Row);
+		if(s_Region.IsRectClipped(Row))
+			continue;
+		RenderTools()->DrawUIRect(&Row, AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
+		Row.VSplitRight(70.0f, &Label, &Button);
+		Label.VSplitLeft(8.0f, 0, &Label);
+		AeLabel(&Label, Tour.m_aPeople[i].m_aName, 13.0f, CUI::ALIGN_LEFT);
+		Button.Margin(1.0f, &Button);
+		RenderTools()->DrawUIRect(&Button, vec4(1.0f, 1.0f, 1.0f, 0.22f), CUI::CORNER_ALL, 5.0f);
+		DoEditBox(&p->m_aaEditPoints[i], &Button, p->m_aaEditPoints[i], 6, 12.0f, &s_aOffsets[i]);
+	}
+	s_Region.End();
+}
+
 // ranking or players
 void CMenus::AeTourLists(CUIRect View)
 {
@@ -549,6 +710,15 @@ void CMenus::AeTourLists(CUIRect View)
 	CUIRect Tabs, Tab;
 	AePanel(&View);
 	View.Margin(8.0f, &View);
+	if(p->m_EditMatch >= 0 && p->m_Tour.m_Formula == T::FORMULA_SOLO)
+	{
+		if(p->m_Tour.m_aMatches[p->m_EditMatch].m_Done)
+		{
+			AeTourEditPoints(View);
+			return;
+		}
+		p->m_EditMatch = -1; // it is played again
+	}
 	View.HSplitTop(24.0f, &Tabs, &View);
 	View.HSplitTop(6.0f, 0, &View);
 	Tabs.VSplitMid(&Tab, &Tabs);
@@ -600,10 +770,10 @@ void CMenus::AeTourProgram(CUIRect View)
 		AeLabel(&Label, pMatch->m_aMap, 12.0f, CUI::ALIGN_LEFT);
 		Row.VSplitLeft(6.0f, 0, &Row);
 
-		const bool Editable = pMatch->m_Done && Tour.m_Formula != T::FORMULA_SOLO;
+		const bool Editable = pMatch->m_Done;
 		Tour.SideName(m, 0, aaSides[0], sizeof(aaSides[0]));
 		Tour.SideName(m, 1, aaSides[1], sizeof(aaSides[1]));
-		if(Editable && p->m_EditMatch == m)
+		if(Editable && p->m_EditMatch == m && Tour.m_Formula != T::FORMULA_SOLO)
 		{
 			CUIRect A, B;
 			Row.VSplitRight(26.0f, &Row, &Button);
@@ -641,6 +811,8 @@ void CMenus::AeTourProgram(CUIRect View)
 				p->m_EditMatch = m;
 				for(int s = 0; s < 2; s++)
 					str_format(p->m_aaEditScore[s], sizeof(p->m_aaEditScore[s]), "%d", clamp(pMatch->m_aScore[s], 0, 9999));
+				for(int i = 0; i < Tour.m_NumPeople; i++)
+					str_format(p->m_aaEditPoints[i], sizeof(p->m_aaEditPoints[i]), "%d", clamp(pMatch->m_aPoints[i], -999, 9999));
 			}
 		}
 		else
@@ -846,7 +1018,8 @@ void CMenus::AeTourMatch(CUIRect View)
 			Sides[s].Margin(5.0f, &Sides[s]);
 			Sides[s].HSplitTop(20.0f, &Label, &Big);
 			AeLabel(&Label, aaSides[s], 14.0f, CUI::ALIGN_CENTER);
-			str_format(aBuf, sizeof(aBuf), "%d", pMatch->m_aScore[s]);
+			// the warmup doesn't count
+			str_format(aBuf, sizeof(aBuf), "%d", Tour.m_Phase < T::PHASE_RUNNING ? 0 : pMatch->m_aScore[s]);
 			AeLabel(&Big, aBuf, 26.0f, CUI::ALIGN_CENTER);
 		}
 	}
@@ -973,7 +1146,7 @@ void CMenus::AeTourPodium(CUIRect View)
 		str_format(aBuf, sizeof(aBuf), "%d", aRanks[i].m_Rank);
 		AeLabel(&Label, aBuf, 38.0f, CUI::ALIGN_CENTER);
 		Block.HSplitTop(18.0f, &Label, &Block);
-		str_format(aBuf, sizeof(aBuf), "%d points", aRanks[i].m_Points);
+		str_format(aBuf, sizeof(aBuf), absolute(aRanks[i].m_Points) < 2 ? "%d point" : "%d points", aRanks[i].m_Points);
 		AeLabel(&Label, aBuf, 13.0f, CUI::ALIGN_CENTER);
 		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 		TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
@@ -1024,4 +1197,93 @@ void CMenus::AeTourRunningPage(CUIRect View)
 	else
 		AeTourMatch(View);
 	AeRunningBottom(Bottom);
+}
+
+//////////////////////////////////////////////////
+// finished tournaments
+//////////////////////////////////////////////////
+void CMenus::AeTourResultsPage(CUIRect View)
+{
+	CAeServerWindow *p = m_pAeServer;
+	CUIRect Left, Right, Bottom, Row, Button;
+	char aBuf[128];
+	static CButtonContainer s_BackButton, s_aButtons[CAeServerWindow::MAX_RESULTS];
+	View.HSplitBottom(40.0f, &View, &Bottom);
+	View.HSplitBottom(8.0f, &View, 0);
+	if(p->m_Result < 0 && p->m_NumResults)
+		LoadResult(p, Storage(), 0);
+
+	View.VSplitLeft(260.0f, &Left, &Right);
+	Right.VSplitLeft(10.0f, 0, &Right);
+	AePanel(&Left);
+	Left.Margin(8.0f, &Left);
+	AeTitle(&Left, "Date");
+	CScrollRegionParams Params;
+	Params.m_ScrollbarWidth = 14.0f;
+	Params.m_ScrollSpeed = 10.0f;
+	{
+		static CScrollRegion s_Region;
+		vec2 Offset(0, 0);
+		s_Region.Begin(&Left, &Offset, &Params);
+		Left.y += Offset.y;
+		for(int i = 0; i < p->m_NumResults; i++)
+		{
+			Left.HSplitTop(28.0f, &Row, &Left);
+			Left.HSplitTop(3.0f, 0, &Left);
+			s_Region.AddRect(Row);
+			if(s_Region.IsRectClipped(Row))
+				continue;
+			T::FormatDate(aBuf, sizeof(aBuf), p->m_aaResults[i]);
+			if(AeButton(&s_aButtons[i], aBuf, &Row, p->m_Result == i ? AE_COLOR_ACCENT : AE_COLOR_BUTTON, 14.0f))
+				LoadResult(p, Storage(), i);
+		}
+		s_Region.End();
+	}
+
+	AePanel(&Right);
+	Right.Margin(10.0f, &Right);
+	{
+		static CScrollRegion s_Region;
+		static int s_Last = -1;
+		vec2 Offset(0, 0);
+		s_Region.Begin(&Right, &Offset, &Params);
+		Right.y += Offset.y;
+		for(int i = 0; i < p->m_NumResultLines; i++)
+		{
+			const char *pLine = p->m_aaResultLines[i];
+			// a title comes after an empty line
+			const bool Title = i == 0 || (p->m_aaResultLines[i-1][0] == 0 || str_comp(p->m_aaResultLines[i-1], " ") == 0);
+			Right.HSplitTop(Title ? 24.0f : 18.0f, &Row, &Right);
+			s_Region.AddRect(Row);
+			if(i == 0 && s_Last != p->m_Result)
+			{
+				s_Region.ScrollHere(CScrollRegion::SCROLLHERE_TOP);
+				s_Last = p->m_Result;
+			}
+			if(s_Region.IsRectClipped(Row))
+				continue;
+			if(Title)
+				AeTitle(&Row, pLine);
+			else
+			{
+				if(pLine[0] == ' ')
+				{
+					Row.VSplitLeft(16.0f, 0, &Row);
+					pLine = str_skip_whitespaces_const(pLine);
+				}
+				AeLabel(&Row, pLine, 13.0f, CUI::ALIGN_LEFT);
+			}
+		}
+		s_Region.End();
+	}
+
+	Bottom.VSplitLeft(120.0f, &Button, &Bottom);
+	Button.HMargin(4.0f, &Button);
+	if(AeButton(&s_BackButton, "Retour", &Button, AE_COLOR_BUTTON, 16.0f) || m_EscapePressed)
+		p->m_ShowResults = false;
+	Bottom.VMargin(10.0f, &Bottom);
+	Bottom.HMargin(4.0f, &Bottom);
+	RenderTools()->DrawUIRect(&Bottom, AePanelColor(Config()->m_ClMenuAlpha), CUI::CORNER_ALL, 7.0f);
+	Bottom.VMargin(8.0f, &Bottom);
+	AeLabel(&Bottom, "Un fichier texte par tournoi, dans le dossier \"utilisateur\\resultats\" du jeu.", 13.0f, CUI::ALIGN_CENTER);
 }

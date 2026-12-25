@@ -114,6 +114,9 @@ public:
 	float AeViewScale(int ClientID);
 	bool AeIsEnemy(int Owner, int OwnerTeam, int ClientID);
 	void AeSetClass(int ClientID, int Class);
+	int AeClassPlaces(int ClientID) const; // for each class in the own team, 0 = no limit
+	bool AeClassFull(int ClientID, int Class) const; // because of the others in the team
+	int AeFreeClass(int ClientID, int Class) const; // the same one if possible
 	void AeSendTo(int ClientID, const char *pText);
 	void AeRemoveDeployables(int ClientID);
 	void AeLoseOwner(int ClientID);

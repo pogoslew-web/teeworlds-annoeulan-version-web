@@ -13,6 +13,7 @@
 #include <game/client/ui.h>
 
 #include "ae_classmenu.h"
+#include "ae_tour.h"
 #include "binds.h"
 #include "chat.h"
 #include "controls.h"
@@ -53,6 +54,13 @@ bool CAeClassMenu::Available() const
 {
 	return m_pClient->Client()->State() == IClient::STATE_ONLINE && m_pClient->m_Snap.m_AeActive && m_pClient->m_LocalClientID >= 0 &&
 		m_pClient->m_aClients[m_pClient->m_LocalClientID].m_Team != TEAM_SPECTATORS;
+}
+
+// taken by the others in the team
+bool CAeClassMenu::Full(int Class) const
+{
+	const CNetObj_AePlayer *pLocal = m_pClient->m_LocalClientID >= 0 ? m_pClient->m_Snap.m_apAePlayers[m_pClient->m_LocalClientID] : 0;
+	return pLocal && pLocal->m_Flags&(AEPLAYERFLAG_FULL_SNIPER<<Class);
 }
 
 void CAeClassMenu::Open()
@@ -132,6 +140,8 @@ bool CAeClassMenu::OnInput(IInput::CEvent Event)
 	const int Number = Event.m_Key >= KEY_KP_1 ? Event.m_Key-KEY_KP_1 : Event.m_Key-KEY_1;
 	if(Number >= 0 && Number < NUM_AE_CLASSES)
 	{
+		if(Full(Number))
+			return true;
 		Select(Number);
 		m_Active = false;
 		return true;
@@ -141,7 +151,7 @@ bool CAeClassMenu::OnInput(IInput::CEvent Event)
 		int Class = m_Selected;
 		if(Class < 0 && Event.m_Key == KEY_RETURN)
 			Class = clamp(Config()->m_ClAeClass, 0, NUM_AE_CLASSES-1);
-		if(Class >= 0)
+		if(Class >= 0 && !Full(Class))
 		{
 			Select(Class);
 			m_Active = false;
@@ -153,7 +163,8 @@ bool CAeClassMenu::OnInput(IInput::CEvent Event)
 
 void CAeClassMenu::OnRender()
 {
-	if(!Available())
+	// the ranking of a tournament comes first
+	if(!Available() || m_pClient->m_pAeTour->ShowsPanel())
 	{
 		m_Active = false;
 		return;
@@ -207,7 +218,7 @@ void CAeClassMenu::OnRender()
 		m_aHover[i] = clamp(m_aHover[i]+(Hover ? 1.0f : -1.0f)*Client()->RenderFrameTime()/0.12f, 0.0f, 1.0f);
 		const float Lift = AeSmooth(m_aHover[i]);
 		Card.y -= 3.0f*Lift;
-		if(m_aHover[i] > 0.0f || Current)
+		if((m_aHover[i] > 0.0f && !Full(i)) || Current)
 		{
 			CUIRect Frame = {Card.x-3.0f, Card.y-3.0f, Card.w+6.0f, Card.h+6.0f};
 			RenderTools()->DrawUIRect(&Frame, Current ? mix(Color, AE_COLOR_ACCENT, Lift) : vec4(AE_COLOR_ACCENT.r, AE_COLOR_ACCENT.g, AE_COLOR_ACCENT.b, Lift), CUI::CORNER_ALL, 11.0f);
@@ -254,6 +265,16 @@ void CAeClassMenu::OnRender()
 		}
 		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 		TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
+		if(Full(i))
+		{
+			RenderTools()->DrawUIRect(&Card, vec4(0.03f, 0.07f, 0.13f, 0.72f), CUI::CORNER_ALL, 9.0f);
+			CUIRect Note = {Card.x+30.0f, Card.y+Card.h/2-24.0f, Card.w-60.0f, 48.0f};
+			RenderTools()->DrawUIRect(&Note, vec4(0.05f, 0.11f, 0.20f, 0.95f), CUI::CORNER_ALL, 7.0f);
+			CUIRect Line = {Note.x, Note.y+4.0f, Note.w, 22.0f};
+			UI()->DoLabel(&Line, "Complet", 17.0f, CUI::ALIGN_CENTER);
+			Line.y += 21.0f;
+			UI()->DoLabel(&Line, "dans ton équipe", 11.0f, CUI::ALIGN_CENTER);
+		}
 	}
 
 	// help

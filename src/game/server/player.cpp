@@ -188,6 +188,10 @@ void CPlayer::Snap(int SnappingClient)
 			pAePlayer->m_Flags |= AEPLAYERFLAG_CHOSEN;
 		if(GameServer()->Config()->m_SvAeInstantClass)
 			pAePlayer->m_Flags |= AEPLAYERFLAG_INSTANT;
+		if(pViewer == this)
+			for(int i = 0; i < NUM_AE_CLASSES; i++)
+				if(GameServer()->AeClassFull(m_ClientID, i))
+					pAePlayer->m_Flags |= AEPLAYERFLAG_FULL_SNIPER<<i;
 		if(pChr && pChr->AeIsPoisoned())
 			pAePlayer->m_Flags |= AEPLAYERFLAG_POISONED;
 		pAePlayer->m_Status = 0;

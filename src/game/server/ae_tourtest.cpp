@@ -4,6 +4,9 @@
 
 #include <base/math.h>
 #include <engine/shared/config.h>
+#include <engine/storage.h>
+
+#include <game/annoeulan.h>
 
 #include "ae_bots.h"
 #include "ae_tourhost.h"
@@ -77,6 +80,38 @@ struct CAeTourTest
 		return Sum;
 	}
 
+	static void CheckClasses(CGameContext *pGS)
+	{
+		if(!pGS->AeActive() || !pGS->m_pController->IsTeamplay())
+			return;
+		int aaNum[2][NUM_AE_CLASSES] = {{0}}, aFirst[2] = {-1, -1};
+		for(int c = 0; c < MAX_CLIENTS; c++)
+			if(pGS->m_apPlayers[c] && pGS->m_apPlayers[c]->GetTeam() >= 0)
+			{
+				aFirst[pGS->m_apPlayers[c]->GetTeam()] = c;
+				aaNum[pGS->m_apPlayers[c]->GetTeam()][pGS->m_apPlayers[c]->m_AeNextClass]++;
+			}
+		for(int s = 0; s < 2; s++)
+		{
+			if(aFirst[s] < 0)
+				continue;
+			const int Places = pGS->AeClassPlaces(aFirst[s]);
+			Check(Places >= 1, "limit of the classes");
+			for(int k = 0; k < NUM_AE_CLASSES; k++)
+			{
+				Check(aaNum[s][k] <= Places, "not too many of a class");
+				// the player can't get into a full class
+				CPlayer *p = pGS->m_apPlayers[aFirst[s]];
+				if(p->m_AeNextClass != k && aaNum[s][k] == Places)
+				{
+					const int Before = p->m_AeNextClass;
+					pGS->AeSetClass(aFirst[s], k);
+					Check(p->m_AeNextClass == Before, "a full class");
+				}
+			}
+		}
+	}
+
 	static void Units();
 	static void Tick(CGameContext *pGS);
 };
@@ -97,6 +132,8 @@ void CAeTourTest::Units()
 	t.SetResult(0, 0, -1);
 	T::CRank r[T::MAX_PEOPLE];
 	Check(t.Ranking(r) == 16 && r[0].m_Points == 15 && r[1].m_Points == 15 && r[0].m_Rank == 1 && r[1].m_Rank == 1 && r[2].m_Points == 10 && r[2].m_Rank == 3 && r[15].m_Points == 0, "points of the first formula, equals share a place");
+	Check(t.CorrectPoints(0, 15, 50) && !t.CorrectPoints(0, 16, 1) && !t.CorrectPoints(1, 0, 1) && t.Ranking(r) == 16 && r[0].m_ID == 15 && r[0].m_Points == 15 && r[1].m_Points == 12, "corrected score of a person");
+	t.CorrectPoints(0, 15, 5);
 	t.m_aPeople[5].m_Adjust = 20;
 	t.Ranking(r);
 	Check(r[0].m_ID == 5 && r[0].m_Points == 26, "points given by the organizer");
@@ -178,6 +215,8 @@ void CAeTourTest::Units()
 
 	// broken files
 	T b;
+	Check(b.ReadLine("tournament 1 1 4 7 6 1 1 0 0") && b.m_ClassLimit == 0 && b.ReadLine("tournament 1 1 4 7 6 1 1 0 0 3") && b.m_ClassLimit == 3, "file of an older version");
+	Check(b.ReadLine("date 2026-01-31_18-30-00") && !b.ReadLine("date ../../x") && !b.ReadLine("date 2026-01-31_18-30-00x"), "date");
 	Check(!b.ReadLine("tournament 1 2") && !b.ReadLine("person 5 0 0 0 0 x") && !b.ReadLine("match 9 0 0 0 0 0 0 0 dm1") && !b.ReadLine("played 0 99:0:1") && !b.ReadLine("team 7 0 x") && !b.ReadLine("nonsense"), "bad lines");
 }
 
@@ -228,6 +267,7 @@ void CAeTourTest::Tick(CGameContext *pGS)
 		}
 		if(t.m_Phase == T::PHASE_RESULT)
 		{
+			CheckClasses(pGS);
 			const T::CMatch *p = &t.m_aMatches[t.m_Current];
 			Check(p->m_Done, "result");
 			if(t.IsFinal(t.m_Current))
@@ -328,6 +368,11 @@ void CAeTourTest::Tick(CGameContext *pGS)
 			Exec(pGS, "tour_score 0 3 9");
 			Check(pMatch->m_aScore[0] == 3 && pMatch->m_aScore[1] == 9, "corrected");
 		}
+		else
+		{
+			Exec(pGS, "tour_points 0 3 500 4 -2 99 7 5");
+			Check(pMatch->m_aPoints[3] == 500 && pMatch->m_aPoints[4] == -2 && t.PersonPoints(3, 0) == 15, "corrected scores");
+		}
 		s_Sum = SumOfPoints(t);
 		Exec(pGS, "tour_adjust 1 5");
 		Exec(pGS, "tour_adjust 0 -2");
@@ -399,6 +444,12 @@ void CAeTourTest::Tick(CGameContext *pGS)
 		if(t.m_Phase == T::PHASE_DONE)
 		{
 			Check(t.m_aMatches[t.m_NumMatches-1].m_Done && h->m_Panel == CAeTourHost::PANEL_PODIUM, "all matches are played");
+			char aName[128];
+			T::ResultFile(aName, sizeof(aName), t.m_aDate);
+			IOHANDLE File = h->m_pStorage->OpenFile(aName, IOFLAG_READ, IStorage::TYPE_SAVE);
+			Check(File && io_length(File) > 300, "file with the results");
+			if(File)
+				io_close(File);
 			Print(t);
 			NEXT();
 		}

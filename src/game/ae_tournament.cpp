@@ -64,6 +64,7 @@ void CAeTournament::Reset()
 	mem_zero(this, sizeof(*this));
 	m_Minutes = 8;
 	m_Classes = 1;
+	m_ClassLimit = 2;
 	m_AutoPause = 1;
 	for(int i = 0; i < MAX_TEAMS; i++)
 		str_copy(m_aaTeamNames[i], s_apDefaultTeams[i], sizeof(m_aaTeamNames[i]));
@@ -76,6 +77,7 @@ void CAeTournament::ClearResults()
 {
 	m_Phase = PHASE_LOBBY;
 	m_Current = 0;
+	m_aDate[0] = 0;
 	for(int i = 0; i < MAX_TEAMS; i++)
 		m_aTeamAdjust[i] = 0;
 	for(int i = 0; i < MAX_PEOPLE; i++)
@@ -364,6 +366,14 @@ bool CAeTournament::CorrectScore(int Match, int Red, int Blue)
 	return true;
 }
 
+bool CAeTournament::CorrectPoints(int Match, int Person, int Points)
+{
+	if(m_Formula != FORMULA_SOLO || Match < 0 || Match >= m_NumMatches || !m_aMatches[Match].m_Done || SideOf(Person, Match) == SIDE_NONE)
+		return false;
+	m_aMatches[Match].m_aPoints[Person] = clamp(Points, -999, 9999);
+	return true;
+}
+
 void CAeTournament::SideName(int Match, int Side, char *pBuf, int Size) const
 {
 	const int Team = m_aMatches[Match].m_aTeams[Side];
@@ -534,8 +544,13 @@ int CAeTournament::BestPlayer(int *pTitles) const
 void CAeTournament::Write(FLine pfnLine, void *pUser) const
 {
 	char aBuf[LINE_SIZE];
-	str_format(aBuf, sizeof(aBuf), "tournament 1 %d %d %d %d %d %d %d %d", m_Formula, m_NumTeams, m_NumMatches, m_Minutes, m_Classes, m_AutoPause, m_Phase, m_Current);
+	str_format(aBuf, sizeof(aBuf), "tournament 1 %d %d %d %d %d %d %d %d %d", m_Formula, m_NumTeams, m_NumMatches, m_Minutes, m_Classes, m_AutoPause, m_Phase, m_Current, m_ClassLimit);
 	pfnLine(aBuf, pUser);
+	if(m_aDate[0])
+	{
+		str_format(aBuf, sizeof(aBuf), "date %s", m_aDate);
+		pfnLine(aBuf, pUser);
+	}
 	for(int t = 0; t < MAX_TEAMS; t++)
 	{
 		str_format(aBuf, sizeof(aBuf), "team %d %d %s", t, m_aTeamAdjust[t], m_aaTeamNames[t]);
@@ -598,15 +613,28 @@ bool CAeTournament::ReadLine(const char *pLine)
 	int v[9];
 	if(const char *p = str_startswith(pLine, "tournament"))
 	{
-		if(!ReadInts(p, v, 9) || v[0] != 1)
+		p = ReadInts(p, v, 9);
+		if(!p || v[0] != 1)
 			return false;
+		int Limit;
+		// older files don't have it
+		if(!ReadInts(p, &Limit, 1))
+			Limit = 0;
 		Reset();
 		SetFormula(v[1], v[2], v[3]);
 		m_Minutes = clamp(v[4], 1, 60);
 		m_Classes = v[5] != 0;
 		m_AutoPause = v[6] != 0;
+		m_ClassLimit = clamp(Limit, 0, 8);
 		m_Phase = clamp(v[7], 0, (int)PHASE_DONE);
 		m_Current = clamp(v[8], 0, m_NumMatches-1);
+		return true;
+	}
+	if(const char *p = str_startswith(pLine, "date "))
+	{
+		if(!ValidDate(p))
+			return false;
+		str_copy(m_aDate, p, sizeof(m_aDate));
 		return true;
 	}
 	if(const char *p = str_startswith(pLine, "team"))
@@ -762,4 +790,153 @@ bool CAeTournament::LoadFile(IStorage *pStorage, const char *pName)
 		return true;
 	Reset();
 	return false;
+}
+
+//////////////////////////////////////////////////
+// results
+//////////////////////////////////////////////////
+bool CAeTournament::ValidDate(const char *pDate)
+{
+	// part of a file name
+	static const char s_aPattern[] = "0000-00-00_00-00-00";
+	for(int i = 0; i < (int)sizeof(s_aPattern); i++)
+		if(s_aPattern[i] == '0' ? pDate[i] < '0' || pDate[i] > '9' : pDate[i] != s_aPattern[i])
+			return false;
+	return true;
+}
+
+void CAeTournament::FormatDate(char *pBuf, int Size, const char *pDate)
+{
+	if(ValidDate(pDate))
+		str_format(pBuf, Size, "%.2s/%.2s/%.4s à %.2s:%.2s", pDate+8, pDate+5, pDate, pDate+11, pDate+14);
+	else
+		str_copy(pBuf, "", Size);
+}
+
+void CAeTournament::Report(FLine pfnLine, void *pUser) const
+{
+	static const char *s_apFormulas[NUM_FORMULAS] = {"Chacun pour soi", "Équipes fixes", "Équipes mélangées"};
+	static const char *s_apModes[NUM_MODES] = {"Chacun pour soi", "Par équipes", "Capture du drapeau", "Garder la zone"};
+	char aBuf[1024], aPart[256], aaSides[2][NAME_SIZE];
+	FormatDate(aPart, sizeof(aPart), m_aDate);
+	str_format(aBuf, sizeof(aBuf), "Tournoi du %s", aPart);
+	pfnLine(aBuf, pUser);
+	str_format(aBuf, sizeof(aBuf), "%s, matchs de %d min, %s", s_apFormulas[m_Formula], m_Minutes, m_Classes ? "avec classes" : "jeu de base");
+	pfnLine(aBuf, pUser);
+
+	pfnLine("", pUser);
+	pfnLine("CLASSEMENT", pUser);
+	CRank aRanks[MAX_PEOPLE];
+	const int Num = Ranking(aRanks);
+	for(int i = 0; i < Num; i++)
+	{
+		const int ID = aRanks[i].m_ID;
+		const int Adjust = TeamFormula() ? m_aTeamAdjust[ID] : m_aPeople[ID].m_Adjust;
+		str_format(aBuf, sizeof(aBuf), absolute(aRanks[i].m_Points) < 2 ? "%d. %s : %d point" : "%d. %s : %d points", aRanks[i].m_Rank, TeamFormula() ? m_aaTeamNames[ID] : m_aPeople[ID].m_aName, aRanks[i].m_Points);
+		if(Adjust)
+		{
+			str_format(aPart, sizeof(aPart), Adjust > 0 ? ", dont %d de bonus" : ", malus de %d", absolute(Adjust));
+			str_append(aBuf, aPart, sizeof(aBuf));
+		}
+		pfnLine(aBuf, pUser);
+	}
+	int Titles;
+	const int Best = BestPlayer(&Titles);
+	if(Best >= 0)
+	{
+		str_format(aBuf, sizeof(aBuf), Titles == 1 ? "Meilleur joueur : %s, premier dans %d match" : "Meilleur joueur : %s, premier dans %d matchs", m_aPeople[Best].m_aName, Titles);
+		pfnLine(aBuf, pUser);
+	}
+
+	if(TeamFormula())
+	{
+		pfnLine("", pUser);
+		pfnLine("ÉQUIPES", pUser);
+		for(int t = 0; t < m_NumTeams; t++)
+		{
+			str_format(aBuf, sizeof(aBuf), "%s :", m_aaTeamNames[t]);
+			bool First = true;
+			for(int i = 0; i < m_NumPeople; i++)
+				if(m_aPeople[i].m_Team == t && !m_aPeople[i].m_Out)
+				{
+					str_format(aPart, sizeof(aPart), First ? " %s" : ", %s", m_aPeople[i].m_aName);
+					str_append(aBuf, aPart, sizeof(aBuf));
+					First = false;
+				}
+			pfnLine(aBuf, pUser);
+		}
+	}
+
+	pfnLine("", pUser);
+	pfnLine("MATCHS", pUser);
+	for(int m = 0; m < m_NumMatches; m++)
+	{
+		const CMatch *p = &m_aMatches[m];
+		if(!p->m_Done)
+			continue;
+		if(IsFinal(m))
+			str_copy(aPart, "Finale", sizeof(aPart));
+		else
+			str_format(aPart, sizeof(aPart), "%d.", m+1);
+		if(m_Formula == FORMULA_SOLO)
+			str_format(aBuf, sizeof(aBuf), "%s %s", aPart, p->m_aMap);
+		else
+		{
+			SideName(m, 0, aaSides[0], sizeof(aaSides[0]));
+			SideName(m, 1, aaSides[1], sizeof(aaSides[1]));
+			str_format(aBuf, sizeof(aBuf), "%s %s, %s : %s %d - %d %s%s", aPart, p->m_aMap, s_apModes[p->m_Mode], aaSides[0], p->m_aScore[0], p->m_aScore[1], aaSides[1], p->m_Forfeit >= 0 ? " (forfait)" : "");
+		}
+		pfnLine(aBuf, pUser);
+
+		// everybody with the score in the game, a few on each line
+		for(int Side = 0; Side < 2; Side++)
+		{
+			int aList[MAX_PEOPLE], NumList = 0;
+			for(int i = 0; i < m_NumPeople; i++)
+			{
+				if(p->m_aSide[i] != Side)
+					continue;
+				int k = NumList++;
+				for(; k > 0 && p->m_aPoints[aList[k-1]] < p->m_aPoints[i]; k--)
+					aList[k] = aList[k-1];
+				aList[k] = i;
+			}
+			for(int i = 0; i < NumList; i++)
+			{
+				if(i%4 == 0)
+				{
+					if(m_Formula == FORMULA_SOLO || i)
+						str_copy(aBuf, "   ", sizeof(aBuf));
+					else
+						str_format(aBuf, sizeof(aBuf), "   %s :", aaSides[Side]);
+				}
+				str_format(aPart, sizeof(aPart), i == NumList-1 ? " %s %d" : " %s %d,", m_aPeople[aList[i]].m_aName, p->m_aPoints[aList[i]]);
+				str_append(aBuf, aPart, sizeof(aBuf));
+				if(i%4 == 3 || i == NumList-1)
+					pfnLine(aBuf, pUser);
+			}
+		}
+	}
+}
+
+static void ReportToFile(const char *pLine, void *pUser)
+{
+	LineToFile(pLine[0] ? pLine : " ", pUser);
+}
+
+bool CAeTournament::SaveReport(IStorage *pStorage) const
+{
+	if(!ValidDate(m_aDate) || !m_aMatches[0].m_Done)
+		return true; // nothing to keep
+	char aName[128];
+	ResultFile(aName, sizeof(aName), m_aDate);
+	pStorage->CreateFolder(ResultFolder(), IStorage::TYPE_SAVE);
+	CLineTarget Target;
+	Target.m_File = pStorage->OpenFile(aName, IOFLAG_WRITE, IStorage::TYPE_SAVE);
+	Target.m_Ok = true;
+	if(!Target.m_File)
+		return false;
+	Report(ReportToFile, &Target);
+	io_close(Target.m_File);
+	return Target.m_Ok;
 }

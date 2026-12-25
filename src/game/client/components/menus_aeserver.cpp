@@ -155,6 +155,7 @@ static int AeChoices(CAeServerWindow *p, CAeChoice *pChoices)
 	CHOICE("powerups", m_Powerups, 0, 1)
 	CHOICE("votes", m_Votes, 0, 1)
 	CHOICE("instantclass", m_InstantClass, 0, 1)
+	CHOICE("classlimit", m_ClassLimit, 0, 8)
 	CHOICE("selfheal", m_Selfheal, 0, 1)
 	CHOICE("destructible", m_Destructible, 0, 1)
 	CHOICE("bots", m_Bots, 0, MAX_PLAYERS)
@@ -180,6 +181,7 @@ static void AeLoadChoices(CAeServerWindow *p, IStorage *pStorage)
 	p->m_Powerups = 1;
 	p->m_Votes = 1;
 	p->m_Destructible = 1;
+	p->m_ClassLimit = 2;
 	p->m_BotLevel = 2;
 	p->m_ZoneTime = 60;
 	p->m_Port = 8303;
@@ -273,6 +275,7 @@ static bool AeSaveChoices(CAeServerWindow *p, IStorage *pStorage, const CAeTourn
 	WriteInt(File, "sv_teambalance_time", p->m_TeamBalance);
 	WriteInt(File, "sv_powerups", p->m_Powerups);
 	WriteInt(File, "sv_ae_instant_class", p->m_InstantClass);
+	WriteInt(File, "sv_ae_class_limit", pTour ? pTour->m_ClassLimit : p->m_ClassLimit);
 	WriteInt(File, "sv_ae_medic_selfheal", p->m_Selfheal);
 	WriteInt(File, "sv_ae_destructible", p->m_Destructible);
 	WriteInt(File, "sv_ae_bots", pTour ? 0 : p->m_Bots);
@@ -1139,6 +1142,12 @@ void CMenus::AeSetupPage(CUIRect View)
 				p->m_Selfheal ^= 1;
 			if(DoButton_CheckBox(&p->m_Destructible, "Tourelles destructibles", p->m_Destructible, &B))
 				p->m_Destructible ^= 1;
+			if(gs_aAeServerModes[p->m_Mode].m_Teams)
+			{
+				static CButtonContainer s_aLimit[2];
+				ROW();
+				AeNumber(s_aLimit, &Row, "Même classe dans une équipe", &p->m_ClassLimit, 0, 8, 1, " au plus", true);
+			}
 		}
 	}
 	else
@@ -1258,7 +1267,7 @@ void CMenus::AeRunningBottom(CUIRect Bottom)
 	Bottom.HMargin(4.0f, &Bottom);
 	RenderTools()->DrawUIRect(&Bottom, AePanelColor(Config()->m_ClMenuAlpha), CUI::CORNER_ALL, 7.0f);
 	Bottom.VMargin(8.0f, &Bottom);
-	AeLabel(&Bottom, p->m_StartedTour && p->m_Tour.m_Phase != CAeTournament::PHASE_LOBBY && p->m_Tour.m_Phase != CAeTournament::PHASE_DONE ? "Le tournoi est enregistré : après un arrêt, il reprend au même match." : "Tu peux réduire cette fenêtre. La fermer arrête le serveur.", 13.0f, CUI::ALIGN_CENTER);
+	AeLabel(&Bottom, p->m_StartedTour && p->m_Tour.m_Phase != CAeTournament::PHASE_LOBBY && p->m_Tour.m_Phase != CAeTournament::PHASE_DONE ? "Le tournoi est enregistré : après un arrêt, il reprend au même match." : p->m_StartedTour && p->m_Tour.m_Phase == CAeTournament::PHASE_DONE && p->m_Tour.m_aMatches[0].m_Done ? "Résultats gardés dans le dossier \"utilisateur\\resultats\" du jeu." : "Tu peux réduire cette fenêtre. La fermer arrête le serveur.", 13.0f, CUI::ALIGN_CENTER);
 }
 
 void CMenus::AeRunningPage(CUIRect View)
@@ -1433,7 +1442,7 @@ void CMenus::RenderAeServer(CUIRect Screen)
 		if(AeButton(&s_aTabs[1], "Tournoi", &Tabs, p->m_Tab ? AE_COLOR_ACCENT : AE_COLOR_BUTTON, 15.0f, CUI::CORNER_R))
 			p->m_Tab = 1;
 	}
-	AeLabel(&Label, p->m_Page == PAGE_RUNNING ? p->m_aName : p->m_Tab ? "Prépare ton tournoi" : "Prépare ton serveur", 26.0f, CUI::ALIGN_LEFT);
+	AeLabel(&Label, p->m_Page == PAGE_RUNNING ? p->m_aName : p->m_Tab && p->m_ShowResults ? "Les anciens tournois" : p->m_Tab ? "Prépare ton tournoi" : "Prépare ton serveur", 26.0f, CUI::ALIGN_LEFT);
 
 	// the pictures of the maps are made one after the other
 	if(p->m_NextLoad < p->m_NumMaps)
@@ -1470,6 +1479,8 @@ void CMenus::RenderAeServer(CUIRect Screen)
 	}
 	else if(p->m_Confirm != CONFIRM_NONE)
 		AeTourConfirm(View);
+	else if(p->m_Page == PAGE_SETUP && p->m_Tab && p->m_ShowResults)
+		AeTourResultsPage(View);
 	else if(p->m_Page == PAGE_SETUP && p->m_Tab)
 		AeTourSetupPage(View);
 	else if(p->m_Page == PAGE_RUNNING && p->m_StartedTour)

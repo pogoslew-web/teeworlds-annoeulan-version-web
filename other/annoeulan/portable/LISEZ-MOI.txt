@@ -51,6 +51,9 @@ LES CLASSES
   /chimiste, /assaut.
   La nouvelle classe est active à ta prochaine vie, donc après ta mort. Dans la
   fenêtre du serveur, l'hôte peut choisir un changement immédiat.
+  Dans les modes en équipes, deux joueurs au plus prennent la même classe dans une
+  équipe. Une classe prise est marquée "Complet". L'hôte peut changer ce nombre ou
+  enlever la limite. Elle monte toute seule si une équipe a plus de joueurs que de places.
 
   Les caisses de munitions rechargent l'arme de n'importe quelle classe.
   Les munitions reviennent aussi toutes seules, à une vitesse propre à la classe.
@@ -73,7 +76,7 @@ LE TOURNOI (16 joueurs au maximum)
        Chacun pour soi     5 cartes, environ 45 min. Points selon la place :
                            15, 12, 10, 8, 7, 6, 5, 4, 3, 2, 1.
        Équipes fixes       2 à 4 équipes. Toutes se rencontrent, puis une finale
-                           entre les deux premières. Environ 1 h 05 à 4 équipes.
+                           entre les deux premières. Environ 50 min à 4 équipes.
                            Victoire 3 points, égalité 1 point.
        Équipes mélangées   5 cartes, environ 45 min, deux nouvelles équipes à chaque carte.
                            3 points par gagnant, 2 points au meilleur de chaque équipe.
@@ -89,7 +92,8 @@ LE TOURNOI (16 joueurs au maximum)
     Jouer / Suivant     ne pas attendre.
     Rejouer             recommencer le match depuis zéro.
     Forfait             l'autre équipe gagne le match.
-    Corriger            changer le score d'un match terminé (formules en équipes).
+    Corriger            changer le score d'un match terminé ou les scores
+                        des joueurs en chacun pour soi.
     - et +              donner un malus ou un bonus.
     Joueurs             changer d'équipe, mettre au repos, exclure.
     Terminer            faire le podium avec les matchs déjà joués.
@@ -97,6 +101,12 @@ LE TOURNOI (16 joueurs au maximum)
   Bon à savoir :
   - Un joueur déconnecté met le match en pause pendant 60 secondes au plus, une seule
     fois par match. Il garde sa place et ses points s'il revient avec le même pseudo.
+  - Une minute avant la fin d'un match, un message et un son préviennent les équipes
+    qui jouent au suivant.
+  - À 3 ou 4 équipes fixes, les matchs durent 6 minutes au lieu de 8, pour moins
+    d'attente. Tu peux changer cette durée.
+  - Chaque tournoi terminé est gardé dans un fichier texte daté, dans le dossier
+    "utilisateur\resultats". Le bouton "Résultats" de l'onglet "Tournoi" les affiche.
   - Un joueur en retard entre au match suivant.
   - Les noms et couleurs des équipes restent les mêmes. Rouge et bleu indiquent
     seulement le côté du match.

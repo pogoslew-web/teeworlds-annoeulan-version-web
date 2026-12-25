@@ -13,7 +13,7 @@ CoreEventFlags = Flags("COREEVENTFLAG", ["GROUND_JUMP", "AIR_JUMP", "HOOK_ATTACH
 RaceFlags = Flags("RACEFLAG", ["HIDE_KILLMSG", "FINISHMSG_AS_CHAT", "KEEP_WANTED_WEAPON"])
 
 # AnnoeuLan Edition
-AePlayerFlags = Flags("AEPLAYERFLAG", ["POISONED", "CHOSEN", "INSTANT"])
+AePlayerFlags = Flags("AEPLAYERFLAG", ["POISONED", "CHOSEN", "INSTANT", "FULL_SNIPER", "FULL_MEDIC", "FULL_ENGINEER", "FULL_SUPPORT", "FULL_CHEMIST", "FULL_ASSAULT"])
 AeEffects = Enum("AEEFFECT", ["SNIPER", "HEAL", "WAVE"])
 AeZoneStates = Enum("AEZONE", ["FREE", "RED", "BLUE", "CONTESTED"])
 AeAwards = Enum("AEAWARD", ["BEST", "HEALER", "MINES", "TURRET", "SNIPER", "ZONE", "FLAGS", "STREAK", "DAMAGE"])
@@ -541,7 +541,7 @@ Messages = [
 
 	# AnnoeuLan Edition: tournament, only for clients of this edition
 	NetMessage("Sv_AeTour", [
-			NetIntRange("m_Kind", 0, 3), # nothing, next match, ranking, podium
+			NetIntRange("m_Kind", 0, 4), # nothing, next match, ranking, podium, short notice
 			NetIntRange("m_Side", -1, 1), # of the receiver
 			NetBool("m_Teams"),
 			NetIntRange("m_NumRows", 0, 32),

@@ -116,6 +116,7 @@ MACRO_CONFIG_INT(SvAeBotLevel, sv_ae_bot_level, 2, 1, 3, CFGFLAG_SAVE|CFGFLAG_SE
 MACRO_CONFIG_INT(SvAeTour, sv_ae_tour, 0, 0, 1, CFGFLAG_SERVER, "Run the tournament of the file tournoi.txt (made by the server window)")
 MACRO_CONFIG_INT(SvAeZoneTime, sv_ae_zone_time, 60, 0, 600, CFGFLAG_SAVE|CFGFLAG_SERVER, "Zone mode: seconds until the zone moves to another place (0 = it stays)")
 MACRO_CONFIG_INT(SvAeInstantClass, sv_ae_instant_class, 0, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Class mode: change the class during a life (0 = with the next spawn)")
+MACRO_CONFIG_INT(SvAeClassLimit, sv_ae_class_limit, 0, 0, 8, CFGFLAG_SAVE|CFGFLAG_SERVER, "Class mode: how many players of a team can have the same class (0 = no limit)")
 MACRO_CONFIG_INT(SvAeMedicSelfheal, sv_ae_medic_selfheal, 0, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Class mode: medics heal themselves when they have no teammate in reach")
 MACRO_CONFIG_INT(SvAeDestructible, sv_ae_destructible, 1, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Class mode: turrets and mines can be destroyed by enemies")
 MACRO_CONFIG_STR(SvMaprotation, sv_maprotation, 768, "", CFGFLAG_SAVE|CFGFLAG_SERVER, "Maps to rotate between")

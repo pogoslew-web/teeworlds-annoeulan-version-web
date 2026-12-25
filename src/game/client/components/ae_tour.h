@@ -13,8 +13,10 @@ class CAeTour : public CComponent
 		KIND_MATCH,
 		KIND_RANKING,
 		KIND_PODIUM,
+		KIND_NOTICE, // on top of the others for a few seconds
 
 		MAX_ROWS=32,
+		NOTICE_TIME=10, // seconds
 	};
 
 	struct CRow
@@ -38,11 +40,15 @@ class CAeTour : public CComponent
 	char m_aaSides[2][64];
 	CRow m_aRows[MAX_ROWS];
 	float m_Start;
+	char m_aNoticeTitle[64];
+	char m_aNotice[256];
+	float m_NoticeStart;
 
 	void Clear();
 	void Text(const CUIRect *pRect, const char *pText, float Size, int Align, float Alpha=1.0f, bool Dark=false); // -1 = left, 0 = center, 1 = right
 	void Tee(int ClientID, float x, float y, float Size);
 	void RenderMatch();
+	void RenderNotice();
 	void RenderRow(const CRow *pRow, const CUIRect *pRect);
 	void RenderRanking();
 	void RenderPodium();

@@ -34,12 +34,14 @@ private:
 		PANEL_MATCH,
 		PANEL_RANKING,
 		PANEL_PODIUM,
+		PANEL_NOTICE, // for a few seconds, never in m_Panel
 
 		// seconds
 		TIME_WARMUP=20,
 		TIME_AGAIN=8, // the same match once more
 		TIME_MISSING=45, // for those who are still loading the map
 		TIME_DROPPED=60,
+		TIME_NOTICE=60, // before the end, for the teams of the next match
 		TIME_AWARDS=9,
 		TIME_RESULT=20, // awards and ranking
 		TIME_PODIUM=45,
@@ -65,8 +67,10 @@ private:
 	bool m_Countdown; // PHASE_WAIT
 	bool m_Free; // after the podium
 	bool m_Fallback; // the map couldn't be loaded
+	bool m_Noticed; // the teams of the next match know it
 	int m_Panel;
 	int m_Count; // ticks of this phase, goes on during a pause
+	bool m_aWatched[MAX_CLIENTS]; // follows somebody since the arrival on this map
 	int m_aPerson[MAX_CLIENTS];
 	int m_aLast[MAX_CLIENTS]; // the person before the map changed
 	int m_aClient[CAeTournament::MAX_PEOPLE];
@@ -95,11 +99,14 @@ private:
 	void UniqueName(char *pBuf, const char *pName) const;
 	void RemovePerson(int ID);
 	void PlacePlayers();
-	void Watch(int ClientID);
+	bool Watch(int ClientID);
 	int WantedTeam(int Person) const;
 
 	void Announce(const char *pText);
 	void Tell(int ClientID, const char *pText);
+	void NoticeNext();
+	bool PlaysNext(int Person) const; // fixed teams
+	void SaveReport();
 	void SendPanel(int ClientID); // -1 = everybody
 	void SendPanelTo(int ClientID);
 	int TeamFace(int Team) const;
@@ -111,6 +118,7 @@ private:
 	static void ConReplay(IConsole::IResult *pResult, void *pUser);
 	static void ConForfeit(IConsole::IResult *pResult, void *pUser);
 	static void ConScore(IConsole::IResult *pResult, void *pUser);
+	static void ConPoints(IConsole::IResult *pResult, void *pUser);
 	static void ConAdjust(IConsole::IResult *pResult, void *pUser);
 	static void ConOut(IConsole::IResult *pResult, void *pUser);
 	static void ConRemove(IConsole::IResult *pResult, void *pUser);

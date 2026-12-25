@@ -47,9 +47,11 @@ environ 1 à 2 % d'un cœur de processeur.
 **Tournoi** (16 joueurs au maximum) : tout se pilote depuis la fenêtre du serveur, onglet
 « Tournoi ». Trois formules : chacun pour soi, équipes fixes (toutes se rencontrent, puis
 une finale) ou équipes mélangées à chaque carte. Le serveur place les joueurs, lance les
-matchs, compte les points et change de carte. L'organisateur peut mettre en pause, rejouer,
-corriger un score ou déclarer un forfait. Le tournoi est enregistré dans `tournoi.txt` :
-après un arrêt ou une panne, il reprend au même match.
+matchs, compte les points et change de carte. Les équipes qui attendent sont prévenues une
+minute avant leur tour. L'organisateur peut mettre en pause, rejouer, corriger un score ou
+déclarer un forfait. Le tournoi est enregistré dans `tournoi.txt` : après un arrêt ou une
+panne, il reprend au même match. Chaque tournoi terminé garde son classement et ses scores
+dans un fichier daté du dossier `resultats`, à relire avec le bouton « Résultats ».
 
 ![La fenêtre du serveur pendant un tournoi](other/annoeulan/tournoi.png)
 
@@ -63,6 +65,7 @@ Réglages du serveur
 |---|---|---|
 | `sv_ae_classes` | 1 | 1 = classes, 0 = Teeworlds classique |
 | `sv_ae_instant_class` | 0 | 0 = nouvelle classe à la réapparition, 1 = tout de suite (3 s entre deux changements) |
+| `sv_ae_class_limit` | 0 | modes en équipes : joueurs au plus pour une même classe dans une équipe, 0 = sans limite (la fenêtre du serveur propose 2) |
 | `sv_ae_bots` | 0 | les bots complètent la partie jusqu'à ce nombre de joueurs, 0 = aucun |
 | `sv_ae_bot_level` | 2 | 1 = facile, 2 = normal, 3 = difficile |
 | `sv_ae_zone_time` | 60 | mode ZONE : secondes avant que la zone change de place, 0 = jamais |

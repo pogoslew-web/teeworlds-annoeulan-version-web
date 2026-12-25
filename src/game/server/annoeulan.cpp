@@ -179,12 +179,54 @@ void CGameContext::AeClientInfo(int ClientID, int *pTeam, int *pClass) const
 	*pClass = pPlayer && m_AeActive && pPlayer->m_AeChosen && *pTeam != TEAM_SPECTATORS ? pPlayer->m_AeClass : -1;
 }
 
+int CGameContext::AeClassPlaces(int ClientID) const
+{
+	const CPlayer *pPlayer = m_apPlayers[ClientID];
+	if(!m_AeActive || !m_pConfig->m_SvAeClassLimit || !pPlayer || pPlayer->GetTeam() == TEAM_SPECTATORS || !m_pController->IsTeamplay())
+		return 0;
+	int Size = 0;
+	for(int i = 0; i < MAX_CLIENTS; i++)
+		Size += m_apPlayers[i] && m_apPlayers[i]->GetTeam() == pPlayer->GetTeam();
+	// there has to be a class for everybody
+	return max(m_pConfig->m_SvAeClassLimit, (Size+NUM_AE_CLASSES-1)/NUM_AE_CLASSES);
+}
+
+bool CGameContext::AeClassFull(int ClientID, int Class) const
+{
+	const int Places = AeClassPlaces(ClientID);
+	int Num = 0;
+	if(Places)
+		for(int i = 0; i < MAX_CLIENTS; i++)
+		{
+			CPlayer *p = m_apPlayers[i];
+			Num += p && i != ClientID && p->GetTeam() == m_apPlayers[ClientID]->GetTeam() && (p->m_AeChosen || p->GetCharacter()) && p->m_AeNextClass == Class;
+		}
+	return Places && Num >= Places;
+}
+
+int CGameContext::AeFreeClass(int ClientID, int Class) const
+{
+	for(int i = 0; i < NUM_AE_CLASSES; i++)
+		if(!AeClassFull(ClientID, (Class+i)%NUM_AE_CLASSES))
+			return (Class+i)%NUM_AE_CLASSES;
+	return Class;
+}
+
 void CGameContext::AeSetClass(int ClientID, int Class)
 {
 	CPlayer *pPlayer = m_apPlayers[ClientID];
 	if(!m_AeActive || !pPlayer || Class < 0 || Class >= NUM_AE_CLASSES)
 		return;
 
+	char aBuf[256];
+	const int Wish = Class;
+	Class = AeFreeClass(ClientID, Wish);
+	if(Class != Wish && (pPlayer->m_AeChosen || pPlayer->GetCharacter()))
+	{
+		str_format(aBuf, sizeof(aBuf), "Classe %s : complète dans ton équipe (%d au plus)", gs_aAeClasses[Wish].m_pName, AeClassPlaces(ClientID));
+		AeSendTo(ClientID, aBuf);
+		return;
+	}
 	pPlayer->m_AeNextClass = Class;
 
 	// new players enter the game right after their choice
@@ -192,9 +234,10 @@ void CGameContext::AeSetClass(int ClientID, int Class)
 		pPlayer->Respawn();
 	pPlayer->m_AeChosen = true;
 
-	char aBuf[128];
 	CCharacter *pChr = pPlayer->GetCharacter();
-	if(pChr && pPlayer->m_AeClass != Class && !Config()->m_SvAeInstantClass)
+	if(Class != Wish)
+		str_format(aBuf, sizeof(aBuf), "Classe %s complète dans ton équipe : tu joues %s", gs_aAeClasses[Wish].m_pName, gs_aAeClasses[Class].m_pName);
+	else if(pChr && pPlayer->m_AeClass != Class && !Config()->m_SvAeInstantClass)
 		str_format(aBuf, sizeof(aBuf), "Classe %s : active à ta prochaine réapparition", gs_aAeClasses[Class].m_pName);
 	else if(pChr && pPlayer->m_AeClass != Class && pChr->AeChangeWait() > 0)
 		str_format(aBuf, sizeof(aBuf), "Classe %s : active dans %d s", gs_aAeClasses[Class].m_pName, pChr->AeChangeWait());
@@ -346,7 +389,20 @@ void CGameContext::AeToxicSplash(vec2 Pos, int Owner, int OwnerTeam, int Damage)
 //////////////////////////////////////////////////
 void CCharacter::AeEquip()
 {
-	m_pPlayer->m_AeClass = m_pPlayer->m_AeNextClass;
+	// maybe the class is full in a new team
+	const int Wish = m_pPlayer->m_AeNextClass;
+	const int Class = GameServer()->AeFreeClass(m_pPlayer->GetCID(), Wish);
+	if(Class != Wish)
+	{
+		m_pPlayer->m_AeNextClass = Class;
+		if(!m_pPlayer->IsDummy())
+		{
+			char aBuf[256];
+			str_format(aBuf, sizeof(aBuf), "Classe %s complète dans ton équipe : tu joues %s", gs_aAeClasses[Wish].m_pName, gs_aAeClasses[Class].m_pName);
+			GameServer()->AeSendTo(m_pPlayer->GetCID(), aBuf);
+		}
+	}
+	m_pPlayer->m_AeClass = Class;
 	int Weapon = AeClassWeapon(m_pPlayer->m_AeClass);
 	GiveWeapon(Weapon, g_pData->m_Weapons.m_aId[Weapon].m_Maxammo);
 	m_AeKnownClasses = 1<<m_pPlayer->m_AeClass;

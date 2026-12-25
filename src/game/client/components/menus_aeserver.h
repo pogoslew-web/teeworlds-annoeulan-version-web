@@ -67,6 +67,12 @@ struct CAeServerPlayer
 
 struct CAeServerWindow
 {
+	enum
+	{
+		MAX_RESULTS=64,
+		MAX_RESULT_LINES=160, // seven matches with 32 people
+	};
+
 	// choices
 	int m_Mode;
 	int m_Classes;
@@ -81,6 +87,7 @@ struct CAeServerWindow
 	int m_Powerups;
 	int m_Votes;
 	int m_InstantClass;
+	int m_ClassLimit;
 	int m_Selfheal;
 	int m_Destructible;
 	int m_Bots;
@@ -144,6 +151,15 @@ struct CAeServerWindow
 	int m_TourList; // ranking or players
 	int m_EditMatch; // -1 = none
 	char m_aaEditScore[2][8];
+	char m_aaEditPoints[CAeTournament::MAX_PEOPLE][8]; // a match without teams
+
+	// finished tournaments
+	bool m_ShowResults;
+	char m_aaResults[MAX_RESULTS][CAeTournament::DATE_SIZE]; // the last one first
+	int m_NumResults;
+	int m_Result; // selected
+	char m_aaResultLines[MAX_RESULT_LINES][256];
+	int m_NumResultLines;
 	char m_aaEditTeams[CAeTournament::MAX_TEAMS][CAeTournament::NAME_SIZE];
 };
 
@@ -158,6 +174,7 @@ int AeNumHumans(const CAeServerWindow *p);
 // menus_aetour.cpp
 void AeTourCheckMaps(CAeServerWindow *p);
 void AeTourLoad(CAeServerWindow *p, class IStorage *pStorage); // looks for an unfinished tournament
+void AeTourListResults(CAeServerWindow *p, class IStorage *pStorage);
 void AeTourParseLine(CAeServerWindow *p, const char *pLine);
 
 #endif

@@ -41,7 +41,7 @@ tour() # formula, teams, matches
 	rm -rf "$DIR"
 	mkdir -p "$DIR"
 	printf 'add_path %s\nadd_path %s\n' "$DIR" "$PWD/data" > "$DIR/storage.cfg"
-	printf 'tournament 1 %s %s %s 1 1 1 0 0\nend\n' "$1" "$2" "$3" > "$DIR/tournoi.txt"
+	printf 'tournament 1 %s %s %s 1 1 1 0 0 1\nend\n' "$1" "$2" "$3" > "$DIR/tournoi.txt"
 	(cd "$DIR" && for PART in 1 2; do
 		AE_TOURTEST=$PART AE_TOURBOTS=1 timeout 300 ../teeworlds_srv "sv_ae_tour 1" "sv_port $PORT" "sv_register 0" "sv_max_clients 16" "sv_map dm1"
 		CODE=$?

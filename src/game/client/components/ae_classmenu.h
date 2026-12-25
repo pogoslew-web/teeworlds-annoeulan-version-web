@@ -18,6 +18,7 @@ class CAeClassMenu : public CComponent
 	static void ConClass(IConsole::IResult *pResult, void *pUserData);
 
 	bool Available() const;
+	bool Full(int Class) const;
 	void Select(int Class);
 
 public:
