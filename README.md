@@ -33,6 +33,10 @@ Sous Linux, la fenêtre s'ouvre avec `./teeworlds "cl_ae_server_ui 1"`.
 
 Le bouton « Héberger une partie » du menu du jeu ouvre la même fenêtre.
 
+**Avec le Panneau LAN** : [Teeworlds-Web-PanneauLAN.zip](telechargement/Teeworlds-Web-PanneauLAN.zip), sur le PC
+serveur, puis `INSTALLER.bat`. La partie se lance avec le bouton « Démarrer » du panneau et les joueurs ouvrent
+`http://<adresse du PC serveur>/teeworlds`. Aucun programme chez eux.
+
 **Version navigateur (prototype)** : `Teeworlds-Web.exe`, sur le PC serveur à côté du serveur de jeu,
 donne le jeu dans une page web (`http://<adresse du PC serveur>:8380/`). Les joueurs n'installent et
 n'enregistrent rien. Fonctionnement et fabrication : [web/LISEZ-MOI.md](web/LISEZ-MOI.md).

@@ -2,7 +2,7 @@
 // La page de départ : charge le jeu, demande le pseudo, puis lance le jeu dans la page.
 // Rien n'est enregistré : ni cookie, ni stockage, ni cache (voir aussi les en-têtes du pont).
 const $ = id => document.getElementById(id);
-let jeu = null, enJeu = false;
+let jeu = null, enJeu = false, partie = 0;
 
 function erreur(texte) {
 	$("message").textContent = texte;
@@ -17,6 +17,24 @@ function progres(texte) {
 		$("avance").style.width = 100*m[1]/m[2]+"%";
 }
 
+// l'adresse demandée (?partie=8303), sinon la seule partie de cette page, sinon la liste du jeu
+async function chercherPartie() {
+	const p = new URLSearchParams(location.search).get("partie") || "";
+	if (/^\d{4,5}$/.test(p))
+		return +p;
+	return +(await (await fetch("partie.json", {cache: "no-store"})).json()).port || 0;
+}
+
+// le joueur quitte : la page repart de zéro, si le PC serveur est toujours là
+function quitter() {
+	enJeu = false;
+	fetch("partie.json", {cache: "no-store"}).then(() => location.reload(), () => {
+		document.exitFullscreen?.().catch(() => {});
+		$("accueil").hidden = false;
+		erreur("La partie est fermée. Recharge la page (F5) quand l'organisateur l'a relancée.");
+	});
+}
+
 async function charger() {
 	const essai = document.createElement("canvas").getContext("webgl2");
 	if (!essai)
@@ -25,12 +43,13 @@ async function charger() {
 	if (matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches)
 		$("message").textContent = "Il faut un clavier et une souris pour jouer.";
 	try {
+		partie = await chercherPartie();
 		jeu = await Teeworlds({
 			canvas: $("canvas"),
 			setStatus: progres,
 			print: t => console.log(t),
 			printErr: t => console.warn(t),
-			aeEnd: () => { enJeu = false; location.reload(); },
+			aeEnd: quitter,
 			onAbort: () => { enJeu = false; $("accueil").hidden = false; erreur("Le jeu s'est arrêté. Recharge la page (F5)."); },
 		});
 	} catch (e) {
@@ -70,8 +89,7 @@ $("carte").addEventListener("submit", e => {
 			'player_name "'+nom.replace(/\\/g, "\\\\").replace(/"/g, '\\"')+'"',
 			"gfx_fullscreen 0", "gfx_vsync 1", "gfx_limitfps 0", "gfx_fsaa_samples 0", "gfx_highdpi 0",
 			"cl_auto_demo_record 0", "cl_auto_screenshot 0", "cl_languagefile languages/french.json", "snd_buffer_size 1024", "cl_show_welcome 0", "inp_grab 1", "joystick_enable 0"];
-		const partie = new URLSearchParams(location.search).get("partie");
-		if (/^\d{4,5}$/.test(partie || ""))
+		if (partie)
 			args.push("connect 127.0.0.1:"+partie);
 		try {
 			jeu.callMain(args);

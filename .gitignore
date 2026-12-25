@@ -77,3 +77,7 @@ rules.ninja
 /build-*/
 /dist/
 /build-web/
+
+# AnnoeuLan : le module du Panneau LAN
+!/web/panneau/www/teeworlds/
+!/web/panneau/jeux/teeworldsweb.json

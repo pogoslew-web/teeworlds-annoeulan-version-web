@@ -137,7 +137,7 @@ func TestLimitPerPlayer(t *testing.T) {
 }
 
 func TestPage(t *testing.T) {
-	s := httptest.NewServer(handler())
+	s := httptest.NewServer(handler(firstPort, lastPort, 0))
 	defer s.Close()
 	r, err := http.Get(s.URL + "/")
 	if err != nil || r.StatusCode != 200 || r.Header.Get("Cache-Control") != "no-store" {
@@ -148,5 +148,44 @@ func TestPage(t *testing.T) {
 	}
 	if r, _ := http.Get(s.URL + "/../main.go"); r.StatusCode != 404 {
 		t.Error("fichier hors de la page", r.StatusCode)
+	}
+}
+
+func TestAccess(t *testing.T) {
+	h := handler(8305, 8305, 8305)
+	for _, c := range []struct {
+		ip, host, path string
+		code           int
+		body           string
+	}{
+		{"192.168.0.10", "192.168.0.1:8305", "/partie.json", 200, `{"port":8305}`},
+		{"169.254.7.9", "169.254.1.10:8305", "/", 200, "Teeworlds"},
+		{"127.0.0.1", "localhost:8305", "/", 200, "Teeworlds"},
+		{"127.0.0.1", "piege.example:8305", "/", 403, ""},
+		{"192.168.0.10", "piege.example", "/pont", 403, ""},
+		{"8.8.8.8", "192.168.0.1:8305", "/", 403, ""},
+		{"192.168.0.10", "192.168.0.1:8305", "/licences/", 404, ""},
+		{"192.168.0.10", "192.168.0.1:8305", "/main.go", 404, ""},
+	} {
+		r := httptest.NewRequest("GET", c.path, nil)
+		r.RemoteAddr, r.Host = c.ip+":5000", c.host
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != c.code || !strings.Contains(w.Body.String(), c.body) {
+			t.Errorf("%+v : %d %.80s", c, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestPartieRefusals(t *testing.T) {
+	for _, cfg := range []string{"../x.cfg", "a/b.cfg", "x.txt"} {
+		if _, err := runPartie(8305, cfg); err == nil {
+			t.Error(cfg)
+		}
+	}
+	l, _ := net.Listen("tcp", ":0")
+	defer l.Close()
+	if _, err := runPartie(l.Addr().(*net.TCPAddr).Port, "x.cfg"); err == nil || !strings.Contains(err.Error(), "déjà pris") {
+		t.Error(err)
 	}
 }
