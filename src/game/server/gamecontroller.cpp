@@ -7,6 +7,7 @@
 #include "entities/character.h"
 #include "entities/pickup.h"
 #include "ae_bots.h"
+#include "ae_tourhost.h"
 #include "gamecontext.h"
 #include "gamecontroller.h"
 #include "player.h"
@@ -26,6 +27,7 @@ IGameController::IGameController(CGameContext *pGameServer)
 	// game
 	m_GameState = IGS_GAME_RUNNING;
 	m_GameStateTimer = TIMER_INFINITE;
+	m_AeMatchTicks = 0;
 	m_GameStartTick = Server()->Tick();
 	m_MatchCount = 0;
 	m_RoundCount = 0;
@@ -426,6 +428,10 @@ void IGameController::OnReset()
 // game
 bool IGameController::DoWincheckMatch()
 {
+	// the tournament ends its matches itself
+	if(GameServer()->m_pAeTour->Active())
+		return false;
+
 	if(IsTeamplay())
 	{
 		// check score win condition
@@ -638,6 +644,37 @@ void IGameController::SetGameState(EGameState GameState, int Timer)
 	}
 }
 
+void IGameController::AeFinishMatch(int Seconds, bool Awards)
+{
+	if(m_GameState != IGS_END_MATCH)
+	{
+		if(m_GameState == IGS_WARMUP_GAME || m_GameState == IGS_WARMUP_USER)
+			m_GameStartTick = Server()->Tick();
+		m_AeMatchTicks = Server()->Tick()-m_GameStartTick;
+	}
+	m_GameState = IGS_END_MATCH;
+	m_GameStateTimer = Seconds*Server()->TickSpeed();
+	m_SuddenDeath = 0;
+	GameServer()->m_World.m_Paused = true;
+	if(Awards)
+		AeFindAwards();
+	else
+		for(int i = 0; i < NUM_AEAWARDS; i++)
+			m_aAeAwardIDs[i] = -1;
+}
+
+void IGameController::AePause(int Seconds)
+{
+	if(m_GameState == IGS_START_COUNTDOWN)
+		m_GameState = IGS_GAME_PAUSED;
+	DoPause(Seconds);
+}
+
+int IGameController::AeTicksLeft() const
+{
+	return m_GameInfo.m_TimeLimit*Server()->TickSpeed()*60-(Server()->Tick()-m_GameStartTick);
+}
+
 void IGameController::AeFindAwards()
 {
 	for(int a = 0; a < NUM_AEAWARDS; a++)
@@ -684,6 +721,8 @@ void IGameController::AeFindAwards()
 
 void IGameController::StartMatch()
 {
+	CAeTourHost *pTour = GameServer()->m_pAeTour;
+	pTour->OnMatchStart();
 	ResetGame();
 
 	m_RoundCount = 0;
@@ -691,7 +730,7 @@ void IGameController::StartMatch()
 	m_aTeamscore[TEAM_BLUE] = 0;
 
 	// start countdown if there're enough players, otherwise do warmup till there're
-	if(HasEnoughPlayers())
+	if(HasEnoughPlayers() || pTour->Active())
 		SetGameState(IGS_START_COUNTDOWN);
 	else
 		SetGameState(IGS_WARMUP_GAME, TIMER_INFINITE);
@@ -760,6 +799,8 @@ void IGameController::Snap(int SnappingClient)
 	case IGS_END_MATCH:
 		pGameData->m_GameStateFlags |= GAMESTATEFLAG_GAMEOVER;
 		pGameData->m_GameStateEndTick = Server()->Tick()-m_GameStartTick-TIMER_END*Server()->TickSpeed()+m_GameStateTimer;
+		if(GameServer()->m_pAeTour->Active())
+			pGameData->m_GameStateEndTick = m_AeMatchTicks;
 		break;
 	case IGS_GAME_RUNNING:
 		// not effected
@@ -836,6 +877,11 @@ void IGameController::Tick()
 				StartRound();
 				break;
 			case IGS_END_MATCH:
+				if(GameServer()->m_pAeTour->Active())
+				{
+					GameServer()->m_pAeTour->OnResultOver();
+					break;
+				}
 				// start next match
 				if(m_MatchCount >= m_GameInfo.m_MatchNum-1)
 					CycleMap();
@@ -858,7 +904,7 @@ void IGameController::Tick()
  			{
 			case IGS_WARMUP_USER:
 				// check if player ready mode was disabled and it waits that all players are ready -> end warmup
-				if(!Config()->m_SvPlayerReadyMode && m_GameStateTimer == TIMER_INFINITE)
+				if(!Config()->m_SvPlayerReadyMode && m_GameStateTimer == TIMER_INFINITE && !GameServer()->m_pAeTour->Enabled())
 					SetGameState(IGS_WARMUP_USER, 0);
 				break;
 			case IGS_START_COUNTDOWN:
@@ -1260,7 +1306,8 @@ void IGameController::DoTeamChange(CPlayer *pPlayer, int Team, bool DoChatMsg)
 
 int IGameController::GetStartTeam()
 {
-	if(Config()->m_SvTournamentMode)
+	// the tournament gives everybody a place
+	if(Config()->m_SvTournamentMode || GameServer()->m_pAeTour->TeamsLocked())
 		return TEAM_SPECTATORS;
 
 	// determine new team

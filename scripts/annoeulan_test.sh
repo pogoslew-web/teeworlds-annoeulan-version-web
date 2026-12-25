@@ -31,6 +31,27 @@ run tdm ctf5 0 1
 run ctf ctf5 0 1
 run lms lms1 1 1
 run lts lms1 1 1
+
+# whole tournaments: the server crashes in the middle and goes on
+tour() # formula, teams, matches
+{
+	PORT=$((PORT+1))
+	LOG=test_tour_$1_$2.log
+	DIR=$PWD/user_tour_$1_$2
+	rm -rf "$DIR"
+	mkdir -p "$DIR"
+	printf 'add_path %s\nadd_path %s\n' "$DIR" "$PWD/data" > "$DIR/storage.cfg"
+	printf 'tournament 1 %s %s %s 1 1 1 0 0\nend\n' "$1" "$2" "$3" > "$DIR/tournoi.txt"
+	(cd "$DIR" && for PART in 1 2; do
+		AE_TOURTEST=$PART AE_TOURBOTS=1 timeout 300 ../teeworlds_srv "sv_ae_tour 1" "sv_port $PORT" "sv_register 0" "sv_max_clients 16" "sv_map dm1"
+		CODE=$?
+		[ $PART = 1 ] && [ $CODE != 77 ] && break
+	done > "../$LOG" 2>&1; echo "exit code $CODE" >> "../$LOG") &
+}
+tour 0 4 5
+tour 1 4 0
+tour 1 2 0
+tour 2 4 5
 wait
 grep "SELFTEST FAIL\|SELFTEST RESULT\|runtime error\|AddressSanitizer" test_*.log
-[ "$(grep -l 'exit code 0$' test_*.log | wc -l)" = 20 ] && echo "ALL OK" || { echo "FAILED"; exit 1; }
+[ "$(grep -l 'exit code 0$' test_*.log | wc -l)" = 24 ] && echo "ALL OK" || { echo "FAILED"; exit 1; }

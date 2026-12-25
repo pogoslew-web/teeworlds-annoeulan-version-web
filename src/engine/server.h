@@ -106,6 +106,7 @@ public:
 	virtual const char *NetVersionHashReal() const = 0;
 
 	virtual void AeClientInfo(int ClientID, int *pTeam, int *pClass) const {} // -1 = none
+	virtual void AeTourState(void (*pfnLine)(const char *pLine, void *pUser), void *pUser) const {} // lines about the tournament
 
 	virtual bool TimeScore() const { return false; }
 };

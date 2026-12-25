@@ -24,6 +24,7 @@
 #include "gameclient.h"
 
 #include "components/ae_classmenu.h"
+#include "components/ae_tour.h"
 #include "components/binds.h"
 #include "components/broadcast.h"
 #include "components/camera.h"
@@ -112,6 +113,7 @@ static CScoreboard gs_Scoreboard;
 static CSounds gs_Sounds;
 static CEmoticon gs_Emoticon;
 static CAeClassMenu gs_AeClassMenu;
+static CAeTour gs_AeTour;
 static CDamageInd gsDamageInd;
 static CVoting gs_Voting;
 static CSpectator gs_Spectator;
@@ -248,6 +250,7 @@ void CGameClient::OnConsoleInit()
 	m_pMapLayersForeGround = &::gs_MapLayersForeGround;
 	m_pStats = &::gs_Stats;
 	m_pAeClassMenu = &::gs_AeClassMenu;
+	m_pAeTour = &::gs_AeTour;
 
 	// make a list of all the systems, make sure to add them in the corrent render order
 	m_All.Add(m_pSkins);
@@ -281,6 +284,7 @@ void CGameClient::OnConsoleInit()
 	m_All.Add(&gs_DebugHud);
 	m_All.Add(&gs_Notifications);
 	m_All.Add(&gs_Scoreboard);
+	m_All.Add(&gs_AeTour);
 	m_All.Add(m_pStats);
 	m_All.Add(m_pMotd);
 	m_All.Add(m_pMenus);

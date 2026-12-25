@@ -539,4 +539,27 @@ Messages = [
 			NetStringStrict("m_Arguments")
 	]),
 
+	# AnnoeuLan Edition: tournament, only for clients of this edition
+	NetMessage("Sv_AeTour", [
+			NetIntRange("m_Kind", 0, 3), # nothing, next match, ranking, podium
+			NetIntRange("m_Side", -1, 1), # of the receiver
+			NetBool("m_Teams"),
+			NetIntRange("m_NumRows", 0, 32),
+			NetStringStrict("m_pTitle"),
+			NetStringStrict("m_pText"),
+			NetStringStrict("m_pRed"),
+			NetStringStrict("m_pBlue"),
+	]),
+
+	NetMessage("Sv_AeTourRow", [
+			NetIntRange("m_Index", 0, 31),
+			NetIntRange("m_Rank", 1, 32),
+			NetIntRange("m_ClientID", -1, 'MAX_CLIENTS-1'),
+			NetIntRange("m_Team", -1, 3),
+			NetBool("m_Own"),
+			NetIntAny("m_Points"),
+			NetIntAny("m_Gain"),
+			NetStringStrict("m_pName"),
+	]),
+
 ]

@@ -1396,6 +1396,8 @@ set_src(ENGINE_SHARED GLOB src/engine/shared
 )
 set(ENGINE_GENERATED_SHARED src/generated/nethash.cpp src/generated/protocol.cpp src/generated/protocol.h)
 set_src(GAME_SHARED GLOB src/game
+  ae_tournament.cpp
+  ae_tournament.h
   ae_zone.h
   annoeulan.h
   collision.cpp
@@ -1464,6 +1466,8 @@ if(CLIENT)
     component.h
     components/ae_classmenu.cpp
     components/ae_classmenu.h
+    components/ae_tour.cpp
+    components/ae_tour.h
     components/binds.cpp
     components/binds.h
     components/broadcast.cpp
@@ -1502,6 +1506,8 @@ if(CLIENT)
     components/menus.h
     components/menus_aelan.cpp
     components/menus_aeserver.cpp
+    components/menus_aeserver.h
+    components/menus_aetour.cpp
     components/menus_browser.cpp
     components/menus_callback.cpp
     components/menus_demo.cpp
@@ -1649,6 +1655,9 @@ set_src(GAME_SERVER GLOB_RECURSE src/game/server
   ae_nav.cpp
   ae_nav.h
   ae_selftest.cpp
+  ae_tourhost.cpp
+  ae_tourhost.h
+  ae_tourtest.cpp
   alloc.h
   annoeulan.cpp
   entities/ae_deployables.cpp

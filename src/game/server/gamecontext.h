@@ -90,6 +90,7 @@ public:
 
 	class IGameController *m_pController;
 	class CAeBots *m_pAeBots;
+	class CAeTourHost *m_pAeTour; // stays when the map changes
 	class CAeNav *m_pAeNav;
 	class CAeNav *AeNav(); // created when it is needed for the first time
 	int AeNumBots() const;
@@ -220,6 +221,7 @@ public:
 	virtual bool IsClientPlayer(int ClientID) const;
 	virtual bool IsClientSpectator(int ClientID) const;
 	virtual void AeClientInfo(int ClientID, int *pTeam, int *pClass) const;
+	virtual void AeTourState(void (*pfnLine)(const char *pLine, void *pUser), void *pUser) const;
 
 	virtual const char *GameType() const;
 	virtual const char *Version() const;

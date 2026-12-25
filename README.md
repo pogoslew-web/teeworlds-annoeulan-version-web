@@ -44,6 +44,15 @@ seconde, personne ne marque si les deux y sont. Le serveur trouve lui-même des 
 tous les modes et toutes les classes. Un serveur vide n'en a aucun ; 16 bots utilisent
 environ 1 à 2 % d'un cœur de processeur.
 
+**Tournoi** (16 joueurs au maximum) : tout se pilote depuis la fenêtre du serveur, onglet
+« Tournoi ». Trois formules : chacun pour soi, équipes fixes (toutes se rencontrent, puis
+une finale) ou équipes mélangées à chaque carte. Le serveur place les joueurs, lance les
+matchs, compte les points et change de carte. L'organisateur peut mettre en pause, rejouer,
+corriger un score ou déclarer un forfait. Le tournoi est enregistré dans `tournoi.txt` :
+après un arrêt ou une panne, il reprend au même match.
+
+![La fenêtre du serveur pendant un tournoi](other/annoeulan/tournoi.png)
+
 À la fin d'une partie, un écran récompense les meilleurs joueurs. Chaque arme de classe a
 ses propres sons, fabriqués par un script (aucun enregistrement extérieur).
 
@@ -57,6 +66,7 @@ Réglages du serveur
 | `sv_ae_bots` | 0 | les bots complètent la partie jusqu'à ce nombre de joueurs, 0 = aucun |
 | `sv_ae_bot_level` | 2 | 1 = facile, 2 = normal, 3 = difficile |
 | `sv_ae_zone_time` | 60 | mode ZONE : secondes avant que la zone change de place, 0 = jamais |
+| `sv_ae_tour` | 0 | 1 = tournoi de `tournoi.txt`, réglé par la fenêtre du serveur |
 | `sv_ae_lan_only` | 1 | seuls les joueurs du réseau local sont acceptés |
 | `sv_ae_medic_selfheal` | 0 | le médecin se soigne s'il n'a pas de coéquipier à portée |
 | `sv_ae_destructible` | 1 | tourelles et mines destructibles par les ennemis |
@@ -75,12 +85,16 @@ Où est quoi
 - `src/game/client/components/ae_classmenu.cpp` : menu des classes.
 - `src/game/client/components/menus_aeserver.cpp` : fenêtre du serveur ; elle pilote
   `teeworlds_srv` par un tube privé (`src/engine/shared/ae_process.cpp`).
+- `src/game/ae_tournament.cpp` : règles, points et fichier du tournoi ;
+  `src/game/server/ae_tourhost.cpp` : son déroulement sur le serveur ;
+  `menus_aetour.cpp` : ses pages dans la fenêtre ; `ae_tour.cpp` : ses écrans en jeu.
 - `src/game/client/ae_theme.h` : couleurs de tous les menus ;
   `menus_start.cpp` : accueil ; `menus_aelan.cpp` : parties de la LAN.
 - `scripts/annoeulan_maps.py` : fabrique les trois cartes du mod.
 - `scripts/annoeulan_sounds.py` : fabrique les sons.
 - `scripts/annoeulan_assets.py` : découpe les dessins depuis `other/annoeulan/`.
-- `scripts/annoeulan_test.sh` : tests automatiques (classes, bots, zone, récompenses).
+- `scripts/annoeulan_test.sh` : tests automatiques (classes, bots, zone, récompenses,
+  tournois complets avec une panne au milieu).
 - `scripts/annoeulan_package.sh` : zip portable Windows.
 
 Police des menus : [Nunito](datasrc/fonts/Nunito-LICENSE) (licence SIL OFL).

@@ -5,6 +5,7 @@
 #include <engine/shared/config.h>
 #include <engine/shared/memheap.h>
 #include <engine/map.h>
+#include <engine/storage.h>
 
 #include <generated/server_data.h>
 #include <game/collision.h>
@@ -22,6 +23,7 @@
 #include "gamemodes/zone.h"
 #include "ae_bots.h"
 #include "ae_nav.h"
+#include "ae_tourhost.h"
 #include "gamecontext.h"
 #include "player.h"
 
@@ -49,8 +51,12 @@ void CGameContext::Construct(int Resetting)
 	m_NumVoteOptions = 0;
 	m_LockTeams = 0;
 
+	m_pAeTour = 0;
 	if(Resetting==NO_RESET)
+	{
 		m_pVoteOptionHeap = new CHeap();
+		m_pAeTour = new CAeTourHost(this);
+	}
 }
 
 CGameContext::CGameContext(int Resetting)
@@ -68,7 +74,10 @@ CGameContext::~CGameContext()
 	for(int i = 0; i < MAX_CLIENTS; i++)
 		delete m_apPlayers[i];
 	if(!m_Resetting)
+	{
 		delete m_pVoteOptionHeap;
+		delete m_pAeTour;
+	}
 }
 
 void CGameContext::Clear()
@@ -78,6 +87,7 @@ void CGameContext::Clear()
 	CVoteOptionServer *pVoteOptionLast = m_pVoteOptionLast;
 	int NumVoteOptions = m_NumVoteOptions;
 	CTuningParams Tuning = m_Tuning;
+	CAeTourHost *pAeTour = m_pAeTour;
 
 	m_Resetting = true;
 	this->~CGameContext();
@@ -89,6 +99,7 @@ void CGameContext::Clear()
 	m_pVoteOptionLast = pVoteOptionLast;
 	m_NumVoteOptions = NumVoteOptions;
 	m_Tuning = Tuning;
+	m_pAeTour = pAeTour;
 }
 
 
@@ -530,6 +541,7 @@ void CGameContext::OnTick()
 
 	//if(world.paused) // make sure that the game object always updates
 	m_pController->Tick();
+	m_pAeTour->Tick();
 
 	for(int i = 0; i < MAX_CLIENTS; i++)
 	{
@@ -805,6 +817,7 @@ void CGameContext::OnClientDrop(int ClientID, const char *pReason)
 	delete m_apPlayers[ClientID];
 	m_apPlayers[ClientID] = 0;
 	m_pAeBots->OnDrop(ClientID);
+	m_pAeTour->OnDrop(ClientID);
 
 	m_VoteUpdate = true;
 }
@@ -891,6 +904,14 @@ void CGameContext::OnMessage(int MsgID, CUnpacker *pUnpacker, int ClientID)
 			{
 				if(!Server()->IsAuthed(ClientID))
 					return;
+			}
+			else if(m_pAeTour->Enabled())
+			{
+				// nobody but the organizer decides
+				if(!pPlayer->m_LastVoteTry || pPlayer->m_LastVoteTry+Server()->TickSpeed()*3 < Now)
+					AeSendTo(ClientID, "Pas de vote pendant un tournoi : demande à l'organisateur.");
+				pPlayer->m_LastVoteTry = Now;
+				return;
 			}
 			else
 			{
@@ -1052,6 +1073,14 @@ void CGameContext::OnMessage(int MsgID, CUnpacker *pUnpacker, int ClientID)
 		else if(MsgID == NETMSGTYPE_CL_SETTEAM && m_pController->IsTeamChangeAllowed())
 		{
 			CNetMsg_Cl_SetTeam *pMsg = (CNetMsg_Cl_SetTeam *)pRawMsg;
+
+			if(m_pAeTour->TeamsLocked())
+			{
+				if(!pPlayer->m_LastSetTeam || pPlayer->m_LastSetTeam+Server()->TickSpeed()*3 < Server()->Tick())
+					AeSendTo(ClientID, "Les équipes sont faites par le tournoi.");
+				pPlayer->m_LastSetTeam = Server()->Tick();
+				return;
+			}
 
 			if(pPlayer->GetTeam() == pMsg->m_Team ||
 				(Config()->m_SvSpamprotection && pPlayer->m_LastSetTeam && pPlayer->m_LastSetTeam+Server()->TickSpeed()*3 > Server()->Tick()) ||
@@ -1575,6 +1604,8 @@ void CGameContext::OnConsoleInit()
 	Console()->Register("remove_vote", "s[option]", CFGFLAG_SERVER, ConRemoveVote, this, "remove a voting option");
 	Console()->Register("clear_votes", "", CFGFLAG_SERVER, ConClearVotes, this, "Clears the voting options");
 	Console()->Register("vote", "r['yes'|'no']", CFGFLAG_SERVER, ConVote, this, "Force a vote to yes/no");
+
+	CAeTourHost::RegisterCommands(this);
 }
 
 void CGameContext::NewCommandHook(const CCommandManager::CCommand *pCommand, void *pContext)
@@ -1673,6 +1704,8 @@ void CGameContext::OnInit()
 			OnClientConnected(MAX_CLIENTS -i-1, true, false);
 	}
 #endif
+
+	m_pAeTour->OnInit(Kernel()->RequestInterface<IStorage>());
 }
 
 void CGameContext::OnShutdown()

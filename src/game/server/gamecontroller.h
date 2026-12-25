@@ -57,6 +57,7 @@ class IGameController
  	};
 	EGameState m_GameState;
 	int m_GameStateTimer;
+	int m_AeMatchTicks; // length of the finished match in a tournament
 
 	virtual bool DoWincheckMatch();		// returns true when the match is over
 	virtual void DoWincheckRound() {};
@@ -223,6 +224,15 @@ public:
 	void DoTeamChange(class CPlayer *pPlayer, int Team, bool DoChatMsg=true);
 	void ForceTeamBalance() { if(!(m_GameFlags&GAMEFLAG_SURVIVAL)) DoTeamBalance(); }
 
+	// tournament
+	void AeFinishMatch(int Seconds, bool Awards); // from every state
+	void AePause(int Seconds); // like DoPause, also during the countdown
+	void AeResume() { SetGameState(IGS_GAME_RUNNING); }
+	int AeTicksLeft() const;
+	void AeSetTeamScore(int Red, int Blue) { m_aTeamscore[TEAM_RED] = Red; m_aTeamscore[TEAM_BLUE] = Blue; }
+	int AeStateTicks() const { return m_GameStateTimer > 0 ? m_GameStateTimer : 0; }
+	bool AeSuddenDeath() const { return m_SuddenDeath != 0; }
+	void AeSetSuddenDeath() { m_SuddenDeath = 1; }
 	int AeTeamScore(int Team) const { return m_aTeamscore[Team]; }
 	int AeTeamSize(int Team) const { return m_aTeamSize[Team]; }
 	virtual class CFlag *AeFlag(int Team) const { return 0; }

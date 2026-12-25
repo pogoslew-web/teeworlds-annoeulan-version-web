@@ -29,6 +29,7 @@ public:
 	virtual void OnRelease();
 	
  	bool IsActive() const;
+	bool IsKeyActive() const { return m_Active; }
 	void ResetPlayerStats(int ClientID);
  	class CUIRect GetScoreboardRect() const { return m_TotalRect; }
 };

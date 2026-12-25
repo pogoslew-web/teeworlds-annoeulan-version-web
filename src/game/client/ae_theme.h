@@ -22,6 +22,12 @@ inline bool AeIsBright(vec4 Color) { return (Color.r*0.30f+Color.g*0.59f+Color.b
 // smooth start and end for animations, t from 0 to 1
 inline float AeSmooth(float t) { t = clamp(t, 0.0f, 1.0f); return t*t*(3.0f-2.0f*t); }
 
+// the teams of a tournament, other colours than the red and blue side
+inline vec4 AeTeamColor(int Team, float Alpha=1.0f)
+{
+	return Team == 0 ? vec4(0.95f, 0.50f, 0.12f, Alpha) : Team == 1 ? vec4(0.32f, 0.72f, 0.24f, Alpha) : Team == 2 ? vec4(0.62f, 0.40f, 0.86f, Alpha) : vec4(0.98f, 0.84f, 0.24f, Alpha);
+}
+
 // free, red, blue, contested (AEZONE_*)
 inline vec3 AeZoneColor(int State)
 {

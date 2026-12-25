@@ -1333,6 +1333,13 @@ void CServer::InitInterfaces(CConfig *pConfig, IConsole *pConsole, IGameServer *
 	m_pStorage = pStorage;
 }
 
+static void AePipeTourLine(const char *pLine, void *pUser)
+{
+	char aBuf[AE_PIPE_LINE];
+	str_format(aBuf, sizeof(aBuf), "T\t%s", pLine);
+	((CAeParentPipe *)pUser)->WriteLine(aBuf);
+}
+
 void CServer::AePipeUpdate()
 {
 	if(!m_pAePipe->IsOpen())
@@ -1368,6 +1375,7 @@ void CServer::AePipeUpdate()
 		str_format(aBuf, sizeof(aBuf), "P\t%d\t%d\t%d\t%d\t%d\t%s", i, Ingame, Team, Class, m_aClients[i].m_Score, Ingame ? m_aClients[i].m_aName : "");
 		m_pAePipe->WriteLine(aBuf);
 	}
+	GameServer()->AeTourState(AePipeTourLine, m_pAePipe);
 	m_pAePipe->WriteLine("E");
 }
 
@@ -1492,7 +1500,7 @@ int CServer::Run()
 
 #if defined(CONF_AE_SELFTEST)
 			// the automatic test runs faster than real time
-			if(getenv("AE_SELFTEST"))
+			if(getenv("AE_SELFTEST") || getenv("AE_TOURTEST"))
 				m_GameStartTime -= time_freq()/SERVER_TICK_SPEED*20;
 #endif
 			while(t > TickStartTime(m_CurrentGameTick+1))

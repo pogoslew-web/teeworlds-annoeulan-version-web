@@ -715,7 +715,25 @@ private:
 	int AeImageButton(CButtonContainer *pBC, const char *pText, const CUIRect *pRect, const char *pImageName, vec4 Color, float Size);
 	void AeSetupPage(CUIRect View);
 	void AeRunningPage(CUIRect View);
-	void AeMapList(CUIRect View, bool Setup);
+	void AeMapList(CUIRect View, int List, int Mode, char *pSelected);
+	void AePort(const CUIRect *pRect);
+	void AeRunningHead(CUIRect Head, const char *pIcon, const char *pState, vec4 Color, const char *pText);
+	void AeRunningBottom(CUIRect Bottom);
+	int AeConfirm(CUIRect View, const char *pTitle, const char *pText, const char **ppButtons, int NumButtons);
+
+	// AnnoeuLan Edition: found in menus_aetour.cpp
+	void AeTourSetupPage(CUIRect View);
+	void AeTourRunningPage(CUIRect View);
+	void AeTourConfirm(CUIRect View);
+	void AeTourCommand(const char *pFormat, int a=0, int b=0, int c=0);
+	void AeTourLobby(CUIRect View);
+	void AeTourMatch(CUIRect View);
+	void AeTourPodium(CUIRect View);
+	void AeTourRanking(CUIRect View);
+	void AeTourPeople(CUIRect View);
+	void AeTourProgram(CUIRect View);
+	void AeTourLists(CUIRect View);
+	bool AeTourTeamButtons(int Person, CUIRect *pRow);
 	void AeLabel(const CUIRect *pRect, const char *pText, float Size, CUI::EAlignment Align);
 	int AeButton(CButtonContainer *pBC, const char *pText, const CUIRect *pRect, vec4 Color, float Size, int Corners=CUI::CORNER_ALL);
 	void AeTitle(CUIRect *pView, const char *pText);

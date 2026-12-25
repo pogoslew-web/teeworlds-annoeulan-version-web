@@ -113,6 +113,7 @@ MACRO_CONFIG_INT(SvTeamdamage, sv_teamdamage, 0, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERV
 MACRO_CONFIG_INT(SvAeClasses, sv_ae_classes, 1, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Class mode in DM, TDM, CTF and ZONE (0 = classic game)")
 MACRO_CONFIG_INT(SvAeBots, sv_ae_bots, 0, 0, MAX_PLAYERS, CFGFLAG_SAVE|CFGFLAG_SERVER, "Bots fill up the game to this number of players (0 = no bots)")
 MACRO_CONFIG_INT(SvAeBotLevel, sv_ae_bot_level, 2, 1, 3, CFGFLAG_SAVE|CFGFLAG_SERVER, "Skill of the bots (1 = easy, 2 = normal, 3 = hard)")
+MACRO_CONFIG_INT(SvAeTour, sv_ae_tour, 0, 0, 1, CFGFLAG_SERVER, "Run the tournament of the file tournoi.txt (made by the server window)")
 MACRO_CONFIG_INT(SvAeZoneTime, sv_ae_zone_time, 60, 0, 600, CFGFLAG_SAVE|CFGFLAG_SERVER, "Zone mode: seconds until the zone moves to another place (0 = it stays)")
 MACRO_CONFIG_INT(SvAeInstantClass, sv_ae_instant_class, 0, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Class mode: change the class during a life (0 = with the next spawn)")
 MACRO_CONFIG_INT(SvAeMedicSelfheal, sv_ae_medic_selfheal, 0, 0, 1, CFGFLAG_SAVE|CFGFLAG_SERVER, "Class mode: medics heal themselves when they have no teammate in reach")

@@ -14,6 +14,7 @@
 #include <game/client/animstate.h>
 #include <game/client/render.h>
 
+#include "ae_tour.h"
 #include "menus.h"
 #include "controls.h"
 #include "camera.h"
@@ -906,7 +907,7 @@ void CHud::RenderSpectatorNotification()
 			const char *pText = Localize("Click on a player or a flag to follow it");
 			float FontSize = 16.0f;
 			float w = TextRender()->TextWidth(0, FontSize, pText, -1, -1.0f);
-			TextRender()->Text(0, 150 * Graphics()->ScreenAspect() - w / 2, 30, FontSize, pText, -1.0f);
+			TextRender()->Text(0, 150 * Graphics()->ScreenAspect() - w / 2, m_pClient->m_pAeTour->ShowsBanner() ? 262 : 30, FontSize, pText, -1.0f);
 		}
 	}
 }

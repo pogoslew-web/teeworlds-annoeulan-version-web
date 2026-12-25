@@ -22,6 +22,7 @@
 #include "menus.h"
 #include "stats.h"
 #include "ae_classmenu.h"
+#include "ae_tour.h"
 #include "scoreboard.h"
 #include "stats.h"
 
@@ -811,6 +812,10 @@ void CScoreboard::OnRender()
 	if(m_pClient->m_pAeClassMenu->IsActive() && !m_Active)
 		return;
 
+	// the ranking of a tournament takes the place at the end
+	if(m_pClient->m_pAeTour->ShowsPanel() && !m_Active && !m_Activate)
+		return;
+
 	// don't render scoreboard if menu or statboard is open
 	if(m_pClient->m_pMenus->IsActive() || m_pClient->m_pStats->IsActive())
 		return;
@@ -883,7 +888,10 @@ void CScoreboard::OnRender()
 		{
 			char aText[256];
 
-			if(m_pClient->m_Snap.m_pGameDataTeam->m_TeamscoreRed > m_pClient->m_Snap.m_pGameDataTeam->m_TeamscoreBlue)
+			const int Diff = m_pClient->m_Snap.m_pGameDataTeam->m_TeamscoreRed-m_pClient->m_Snap.m_pGameDataTeam->m_TeamscoreBlue;
+			if(Diff && m_pClient->m_pAeTour->SideName(Diff < 0))
+				str_format(aText, sizeof(aText), "Victoire : %s", m_pClient->m_pAeTour->SideName(Diff < 0));
+			else if(m_pClient->m_Snap.m_pGameDataTeam->m_TeamscoreRed > m_pClient->m_Snap.m_pGameDataTeam->m_TeamscoreBlue)
 				str_format(aText, sizeof(aText), Localize("%s wins!"), pRedClanName);
 			else if(m_pClient->m_Snap.m_pGameDataTeam->m_TeamscoreBlue > m_pClient->m_Snap.m_pGameDataTeam->m_TeamscoreRed)
 				str_format(aText, sizeof(aText), Localize("%s wins!"), pBlueClanName);
@@ -929,6 +937,9 @@ bool CScoreboard::IsActive() const
 
 const char *CScoreboard::GetClanName(int Team)
 {
+	if(const char *pName = m_pClient->m_pAeTour->SideName(Team))
+		return pName;
+
 	int ClanPlayers = 0;
 	const char *pClanName = 0;
 	for(int i = 0; i < MAX_CLIENTS; i++)

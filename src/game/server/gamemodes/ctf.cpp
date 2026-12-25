@@ -6,6 +6,7 @@
 
 #include <game/server/entities/character.h>
 #include <game/server/entities/flag.h>
+#include <game/server/ae_tourhost.h>
 #include <game/server/gamecontext.h>
 #include <game/server/player.h>
 #include "ctf.h"
@@ -88,6 +89,9 @@ bool CGameControllerCTF::OnEntity(int Index, vec2 Pos)
 // game
 bool CGameControllerCTF::DoWincheckMatch()
 {
+	if(GameServer()->m_pAeTour->Active())
+		return false;
+
 	// check score win condition
 	if((m_GameInfo.m_ScoreLimit > 0 && (m_aTeamscore[TEAM_RED] >= m_GameInfo.m_ScoreLimit || m_aTeamscore[TEAM_BLUE] >= m_GameInfo.m_ScoreLimit)) ||
 		(m_GameInfo.m_TimeLimit > 0 && (Server()->Tick()-m_GameStartTick) >= m_GameInfo.m_TimeLimit*Server()->TickSpeed()*60))

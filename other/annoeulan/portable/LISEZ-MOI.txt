@@ -67,6 +67,48 @@ LES BOTS
   des bots, jusqu'à 8 joueurs en tout. Un bot laisse sa place quand un joueur arrive.
   Niveaux : facile, normal, difficile. Les bots arrivent avec le premier joueur.
 
+LE TOURNOI (16 joueurs au maximum)
+  Sur le PC serveur, lance teeworlds_srv.exe et clique sur l'onglet "Tournoi".
+  1. Choisis la formule :
+       Chacun pour soi     5 cartes, environ 45 min. Points selon la place :
+                           15, 12, 10, 8, 7, 6, 5, 4, 3, 2, 1.
+       Équipes fixes       2 à 4 équipes. Toutes se rencontrent, puis une finale
+                           entre les deux premières. Environ 1 h 05 à 4 équipes.
+                           Victoire 3 points, égalité 1 point.
+       Équipes mélangées   5 cartes, environ 45 min, deux nouvelles équipes à chaque carte.
+                           3 points par gagnant, 2 points au meilleur de chaque équipe.
+  2. Choisis les cartes, la durée des matchs, avec ou sans classes, puis clique sur
+     "Ouvrir les inscriptions". Les joueurs rejoignent le serveur et s'affichent.
+  3. Équipes fixes : clique sur une couleur pour placer un joueur, ou sur "Tirer les
+     équipes au sort". Le nom d'une équipe se change en cliquant dessus.
+  4. Clique sur "Lancer le tournoi". La suite est automatique : placement des joueurs,
+     matchs, points, cartes, classement et podium.
+
+  Pendant le tournoi, tu peux :
+    Pause / Reprendre   arrêter le match, ou attendre avant le suivant.
+    Jouer / Suivant     ne pas attendre.
+    Rejouer             recommencer le match depuis zéro.
+    Forfait             l'autre équipe gagne le match.
+    Corriger            changer le score d'un match terminé (formules en équipes).
+    - et +              donner un malus ou un bonus.
+    Joueurs             changer d'équipe, mettre au repos, exclure.
+    Terminer            faire le podium avec les matchs déjà joués.
+
+  Bon à savoir :
+  - Un joueur déconnecté met le match en pause pendant 60 secondes au plus, une seule
+    fois par match. Il garde sa place et ses points s'il revient avec le même pseudo.
+  - Un joueur en retard entre au match suivant.
+  - Les noms et couleurs des équipes restent les mêmes. Rouge et bleu indiquent
+    seulement le côté du match.
+  - En cas d'égalité de points entre équipes, la différence de score décide. Elle est
+    ramenée à 10 au maximum par match, pour que chaque mode compte autant.
+  - Finale à égalité : le premier qui marque gagne. Après 5 minutes, l'équipe la mieux
+    classée avant la finale l'emporte.
+  - Il n'y a ni bots, ni votes, ni changement d'équipe par les joueurs.
+  - Tout est enregistré. Après une panne, relance teeworlds_srv.exe et clique sur
+    "Reprendre le tournoi".
+  - Fais un petit essai avec quelques joueurs avant le jour J.
+
 LES CARTES ANNOEULAN
   Givrefolie   neige et grotte glacée          DM, TDM, ZONE
   Cactorama    canyon et mines du désert       DM, TDM, ZONE

@@ -15,6 +15,7 @@
 #include "entities/pickup.h"
 #include "ae_bots.h"
 #include "ae_nav.h"
+#include "ae_tourhost.h"
 #include "gamecontext.h"
 #include "gamecontroller.h"
 #include "player.h"
@@ -114,6 +115,16 @@ int CAeBots::NumInTeam(int Team) const
 //////////////////////////////////////////////////
 // coming and going
 //////////////////////////////////////////////////
+// the test of the tournament uses them as players
+static bool TourBots()
+{
+#if defined(CONF_AE_SELFTEST)
+	return getenv("AE_TOURBOTS") != 0;
+#else
+	return false;
+#endif
+}
+
 int CAeBots::Wanted(int *pHumans) const
 {
 	int Humans = 0, Watching = 0;
@@ -128,11 +139,16 @@ int CAeBots::Wanted(int *pHumans) const
 	}
 	*pHumans = Humans;
 #if defined(CONF_AE_SELFTEST)
-	if(getenv("AE_BOTS_ALONE"))
+	if(getenv("AE_BOTS_ALONE") || TourBots())
 		Watching = 1;
 #endif
+#if defined(CONF_AE_SELFTEST)
+	// for a look at the server window
+	if(TourBots() && str_toint(getenv("AE_TOURBOTS")) > 1)
+		return min(str_toint(getenv("AE_TOURBOTS")), GameServer()->Config()->m_SvPlayerSlots)-Humans;
+#endif
 	// an empty server doesn't have to work
-	if(!Watching || GameServer()->Config()->m_SvTournamentMode)
+	if(!Watching || GameServer()->Config()->m_SvTournamentMode || (GameServer()->m_pAeTour->Enabled() && !TourBots()))
 		return 0;
 	return max(0, min(GameServer()->Config()->m_SvAeBots, GameServer()->Config()->m_SvPlayerSlots)-Humans);
 }
@@ -173,7 +189,7 @@ bool CAeBots::Add()
 			continue;
 
 		// a name that nobody has got
-		int Index = Rand(gs_NumAppearances);
+		int Index = TourBots() ? i%gs_NumAppearances : Rand(gs_NumAppearances);
 		for(int n = 0; n < gs_NumAppearances; n++, Index = (Index+1)%gs_NumAppearances)
 		{
 			bool Used = false;
@@ -243,7 +259,7 @@ void CAeBots::MakeRoom()
 
 void CAeBots::Balance()
 {
-	if(!m_NumBots || !GameServer()->m_pController->IsTeamplay())
+	if(!m_NumBots || !GameServer()->m_pController->IsTeamplay() || TourBots())
 		return;
 	const int Red = GameServer()->m_pController->AeTeamSize(TEAM_RED), Blue = GameServer()->m_pController->AeTeamSize(TEAM_BLUE);
 	if(absolute(Red-Blue) < 2)
@@ -257,7 +273,7 @@ void CAeBots::Manage()
 {
 	// an admin can move them to the spectators, there they are of no use
 	for(int i = 0; i < MAX_CLIENTS; i++)
-		if(m_apBots[i] && GameServer()->m_apPlayers[i]->GetTeam() == TEAM_SPECTATORS)
+		if(m_apBots[i] && GameServer()->m_apPlayers[i]->GetTeam() == TEAM_SPECTATORS && !TourBots())
 		{
 			Remove(i);
 			return;

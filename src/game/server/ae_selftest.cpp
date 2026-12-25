@@ -736,8 +736,11 @@ static void Scene()
 	}
 }
 
+void AeTourTestTick(CGameContext *pGS);
+
 void AeSelftestTick(CGameContext *pGS)
 {
+	AeTourTestTick(pGS);
 	if(!getenv("AE_SELFTEST") && !getenv("AE_SCENE"))
 		return;
 	if(!s_pGS)

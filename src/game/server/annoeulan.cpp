@@ -9,6 +9,7 @@
 #include "entities/projectile.h"
 #include "ae_bots.h"
 #include "ae_nav.h"
+#include "ae_tourhost.h"
 #include "gamecontext.h"
 #include "gamecontroller.h"
 #include "player.h"
@@ -164,6 +165,11 @@ void CGameContext::AeSendTo(int ClientID, const char *pText)
 	Msg.m_TargetID = -1;
 	Msg.m_pMessage = pText;
 	Server()->SendPackMsg(&Msg, MSGFLAG_VITAL|MSGFLAG_NORECORD, ClientID);
+}
+
+void CGameContext::AeTourState(void (*pfnLine)(const char *pLine, void *pUser), void *pUser) const
+{
+	m_pAeTour->WriteState(pfnLine, pUser);
 }
 
 void CGameContext::AeClientInfo(int ClientID, int *pTeam, int *pClass) const
