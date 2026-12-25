@@ -432,6 +432,10 @@ void CGameClient::OnInit()
 
 void CGameClient::OnUpdate()
 {
+#if defined(CONF_PLATFORM_WEB)
+	Input()->FreeMouse(m_pMenus->IsActive() || m_pAeClassMenu->IsActive());
+#endif
+
 	// handle mouse movement
 	float x = 0.0f, y = 0.0f;
 	Input()->MouseRelative(&x, &y);

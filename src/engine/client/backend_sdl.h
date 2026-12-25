@@ -100,6 +100,12 @@ class CCommandProcessorFragment_OpenGL
 		int m_State;
 		int m_Format;
 		int m_MemSize;
+#if defined(CONF_PLATFORM_WEB)
+		bool m_Mipmaps;
+		float m_LodBias;
+		int m_WrapU;
+		int m_WrapV;
+#endif
 	};
 	CTexture m_aTextures[CCommandBuffer::MAX_TEXTURES];
 	volatile int *m_pTextureMemoryUsage;
@@ -134,6 +140,15 @@ private:
 	void Cmd_Clear(const CCommandBuffer::CClearCommand *pCommand);
 	void Cmd_Render(const CCommandBuffer::CRenderCommand *pCommand);
 	void Cmd_Screenshot(const CCommandBuffer::CScreenshotCommand *pCommand);
+
+#if defined(CONF_PLATFORM_WEB)
+	void WebInit();
+public:
+	// puts the vertices of all pictures of the buffer into one array, sent once
+	void WebUploadVertices(CCommandBuffer *pBuffer);
+	// the size of the page can change at any time
+	static bool WebResize(int *pWidth, int *pHeight);
+#endif
 
 public:
 	CCommandProcessorFragment_OpenGL();
@@ -215,4 +230,7 @@ public:
 	virtual bool GetDesktopResolution(int Index, int *pDesktopWidth, int* pDesktopHeight);
 	virtual int WindowActive();
 	virtual int WindowOpen();
+#if defined(CONF_PLATFORM_WEB)
+	virtual void WebResize(int *pWidth, int *pHeight) { CCommandProcessorFragment_OpenGL::WebResize(pWidth, pHeight); }
+#endif
 };

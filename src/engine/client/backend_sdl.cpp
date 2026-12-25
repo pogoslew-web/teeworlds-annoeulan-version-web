@@ -1,6 +1,10 @@
 #include <base/detect.h>
 #include "SDL.h"
-#include "SDL_opengl.h"
+#if defined(CONF_PLATFORM_WEB)
+	#include <GLES3/gl3.h>
+#else
+	#include "SDL_opengl.h"
+#endif
 
 #include <base/tl/threading.h>
 
@@ -53,6 +57,9 @@ void CGraphicsBackend_Threaded::StartProcessor(ICommandProcessor *pProcessor)
 {
 	m_Shutdown = false;
 	m_pProcessor = pProcessor;
+#if defined(CONF_PLATFORM_WEB)
+	return; // no threads in the browser
+#endif
 	m_pThread = thread_init(ThreadFunc, this);
 	m_BufferDone.signal();
 }
@@ -60,6 +67,9 @@ void CGraphicsBackend_Threaded::StartProcessor(ICommandProcessor *pProcessor)
 void CGraphicsBackend_Threaded::StopProcessor()
 {
 	m_Shutdown = true;
+#if defined(CONF_PLATFORM_WEB)
+	return;
+#endif
 	m_Activity.signal();
 	thread_wait(m_pThread);
 	thread_destroy(m_pThread);
@@ -67,6 +77,10 @@ void CGraphicsBackend_Threaded::StopProcessor()
 
 void CGraphicsBackend_Threaded::RunBuffer(CCommandBuffer *pBuffer)
 {
+#if defined(CONF_PLATFORM_WEB)
+	m_pProcessor->RunBuffer(pBuffer);
+	return;
+#endif
 	WaitForIdle();
 	m_pBuffer = pBuffer;
 	m_Activity.signal();
@@ -148,6 +162,7 @@ void *CCommandProcessorFragment_OpenGL::Rescale(int Width, int Height, int NewWi
 	return pTmpData;
 }
 
+#if !defined(CONF_PLATFORM_WEB) // backend_webgl.cpp
 void CCommandProcessorFragment_OpenGL::SetState(const CCommandBuffer::CState &State)
 {
 	// clip
@@ -244,6 +259,8 @@ void CCommandProcessorFragment_OpenGL::SetState(const CCommandBuffer::CState &St
 	glOrtho(State.m_ScreenTL.x, State.m_ScreenBR.x, State.m_ScreenBR.y, State.m_ScreenTL.y, -1.0f, 1.0f);
 }
 
+#endif
+
 void CCommandProcessorFragment_OpenGL::Cmd_Init(const CInitCommand *pCommand)
 {
 	m_pTextureMemoryUsage = pCommand->m_pTextureMemoryUsage;
@@ -255,6 +272,9 @@ void CCommandProcessorFragment_OpenGL::Cmd_Init(const CInitCommand *pCommand)
 		dbg_msg("render", "*** warning *** max 3D texture size is too low - using the fallback system");
 	m_TextureArraySize = IGraphics::NUMTILES_DIMENSION * IGraphics::NUMTILES_DIMENSION / min(m_Max3DTexSize, IGraphics::NUMTILES_DIMENSION * IGraphics::NUMTILES_DIMENSION);
 	*pCommand->m_pTextureArraySize = m_TextureArraySize;
+#if defined(CONF_PLATFORM_WEB)
+	WebInit();
+#endif
 }
 
 void CCommandProcessorFragment_OpenGL::Cmd_Texture_Update(const CCommandBuffer::CTextureUpdateCommand *pCommand)
@@ -264,6 +284,10 @@ void CCommandProcessorFragment_OpenGL::Cmd_Texture_Update(const CCommandBuffer::
 		glBindTexture(GL_TEXTURE_2D, m_aTextures[pCommand->m_Slot].m_Tex2D);
 		glTexSubImage2D(GL_TEXTURE_2D, 0, pCommand->m_X, pCommand->m_Y, pCommand->m_Width, pCommand->m_Height,
 			TexFormatToOpenGLFormat(pCommand->m_Format), GL_UNSIGNED_BYTE, pCommand->m_pData);
+#if defined(CONF_PLATFORM_WEB)
+		if(m_aTextures[pCommand->m_Slot].m_Mipmaps)
+			glGenerateMipmap(GL_TEXTURE_2D);
+#endif
 	}
 	mem_free(pCommand->m_pData);
 }
@@ -345,6 +369,14 @@ void CCommandProcessorFragment_OpenGL::Cmd_Texture_Create(const CCommandBuffer::
 
 	//
 	int Oglformat = TexFormatToOpenGLFormat(pCommand->m_Format);
+#if defined(CONF_PLATFORM_WEB)
+	// WebGL wants the same format on both sides
+	int StoreOglformat = Oglformat;
+	CTexture *pTexture = &m_aTextures[pCommand->m_Slot];
+	pTexture->m_Mipmaps = (pCommand->m_Flags&CCommandBuffer::TEXFLAG_TEXTURE2D) && !(pCommand->m_Flags&CCommandBuffer::TEXFLAG_NOMIPMAPS);
+	pTexture->m_LodBias = pTexture->m_Mipmaps && pCommand->m_Flags&CCommandBuffer::TEXTFLAG_LINEARMIPMAPS ? -0.5f : 0.0f;
+	pTexture->m_WrapU = pTexture->m_WrapV = -1;
+#else
 	int StoreOglformat = TexFormatToOpenGLFormat(pCommand->m_StoreFormat);
 
 	if(pCommand->m_Flags&CCommandBuffer::TEXFLAG_COMPRESSED)
@@ -357,6 +389,7 @@ void CCommandProcessorFragment_OpenGL::Cmd_Texture_Create(const CCommandBuffer::
 			default: StoreOglformat = GL_COMPRESSED_RGBA_ARB;
 		}
 	}
+#endif
 
 	// 2D texture
 	if(pCommand->m_Flags&CCommandBuffer::TEXFLAG_TEXTURE2D)
@@ -378,12 +411,19 @@ void CCommandProcessorFragment_OpenGL::Cmd_Texture_Create(const CCommandBuffer::
 			{
 				// smooth between the mipmaps, a bit sharper than the default
 				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+#if !defined(CONF_PLATFORM_WEB) // in the shader
 				glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, -0.5f);
+#endif
 			}
 			else
 				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST);
+#if defined(CONF_PLATFORM_WEB)
+			glTexImage2D(GL_TEXTURE_2D, 0, StoreOglformat, Width, Height, 0, Oglformat, GL_UNSIGNED_BYTE, pTexData);
+			glGenerateMipmap(GL_TEXTURE_2D);
+#else
 			glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
 			glTexImage2D(GL_TEXTURE_2D, 0, StoreOglformat, Width, Height, 0, Oglformat, GL_UNSIGNED_BYTE, pTexData);
+#endif
 		}
 
 		// calculate memory usage
@@ -448,6 +488,7 @@ void CCommandProcessorFragment_OpenGL::Cmd_Texture_Create(const CCommandBuffer::
 	mem_free(pTexData);
 }
 
+#if !defined(CONF_PLATFORM_WEB) // backend_webgl.cpp
 void CCommandProcessorFragment_OpenGL::Cmd_Clear(const CCommandBuffer::CClearCommand *pCommand)
 {
 	glClearColor(pCommand->m_Color.r, pCommand->m_Color.g, pCommand->m_Color.b, 0.0f);
@@ -515,6 +556,8 @@ void CCommandProcessorFragment_OpenGL::Cmd_Screenshot(const CCommandBuffer::CScr
 	pCommand->m_pImage->m_pData = pPixelData;
 }
 
+#endif
+
 CCommandProcessorFragment_OpenGL::CCommandProcessorFragment_OpenGL()
 {
 	mem_zero(m_aTextures, sizeof(m_aTextures));
@@ -547,6 +590,9 @@ void CCommandProcessorFragment_SDL::Cmd_Init(const CInitCommand *pCommand)
 	m_pWindow = pCommand->m_pWindow;
 	SDL_GL_MakeCurrent(m_pWindow, m_GLContext);
 
+#if defined(CONF_PLATFORM_WEB)
+	return; // backend_webgl.cpp
+#else
 	// set some default settings
 	glEnable(GL_BLEND);
 	glDisable(GL_CULL_FACE);
@@ -557,6 +603,7 @@ void CCommandProcessorFragment_SDL::Cmd_Init(const CInitCommand *pCommand)
 	glAlphaFunc(GL_GREATER, 0);
 	glEnable(GL_ALPHA_TEST);
 	glDepthMask(0);
+#endif
 }
 
 void CCommandProcessorFragment_SDL::Cmd_Shutdown(const CShutdownCommand *pCommand)
@@ -567,6 +614,9 @@ void CCommandProcessorFragment_SDL::Cmd_Shutdown(const CShutdownCommand *pComman
 void CCommandProcessorFragment_SDL::Cmd_Swap(const CCommandBuffer::CSwapCommand *pCommand)
 {
 	SDL_GL_SwapWindow(m_pWindow);
+#if defined(CONF_PLATFORM_WEB)
+	return; // the browser shows the picture when the loop returns
+#endif
 
 	if(pCommand->m_Finish)
 		glFinish();
@@ -574,6 +624,10 @@ void CCommandProcessorFragment_SDL::Cmd_Swap(const CCommandBuffer::CSwapCommand 
 
 void CCommandProcessorFragment_SDL::Cmd_VSync(const CCommandBuffer::CVSyncCommand *pCommand)
 {
+#if defined(CONF_PLATFORM_WEB)
+	*pCommand->m_pRetOk = true; // always on in a browser
+	return;
+#endif
 	*pCommand->m_pRetOk = SDL_GL_SetSwapInterval(pCommand->m_VSync) == 0;
 }
 
@@ -636,6 +690,9 @@ bool CCommandProcessorFragment_SDL::RunCommand(const CCommandBuffer::CCommand *p
 
 void CCommandProcessor_SDL_OpenGL::RunBuffer(CCommandBuffer *pBuffer)
 {
+#if defined(CONF_PLATFORM_WEB)
+	m_OpenGL.WebUploadVertices(pBuffer);
+#endif
 	for(CCommandBuffer::CCommand *pCommand = pBuffer->Head(); pCommand; pCommand = pCommand->m_pNext)
 	{
 		if(m_OpenGL.RunCommand(pCommand))
@@ -729,6 +786,16 @@ int CGraphicsBackend_SDL_OpenGL::Init(const char *pName, int *pScreen, int *pWin
 		SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0);
 	}
 
+#if defined(CONF_PLATFORM_WEB)
+	SdlFlags = SDL_WINDOW_OPENGL; // the page gives the size
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+	SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 0);
+	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
+	SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
+#endif
+
 	// calculate centered position in windowed mode
 	int OffsetX = 0;
 	int OffsetY = 0;
@@ -766,9 +833,13 @@ int CGraphicsBackend_SDL_OpenGL::Init(const char *pName, int *pScreen, int *pWin
 		}
 	#endif
 
+#if defined(CONF_PLATFORM_WEB)
+	CCommandProcessorFragment_OpenGL::WebResize(pScreenWidth, pScreenHeight);
+#else
 	SDL_GL_SetSwapInterval(Flags&IGraphicsBackend::INITFLAG_VSYNC ? 1 : 0);
 
 	SDL_GL_MakeCurrent(NULL, NULL);
+#endif
 
 	// print sdl version
 	SDL_version Compiled;

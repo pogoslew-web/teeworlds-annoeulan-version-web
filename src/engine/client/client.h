@@ -285,6 +285,7 @@ public:
 
 	bool LimitFps();
 	void Run();
+	bool RunOnce();
 
 	void ConnectOnStart(const char *pAddress);
 	void DoVersionSpecificActions();

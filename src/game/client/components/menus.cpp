@@ -2468,7 +2468,12 @@ void CMenus::OnRender()
 	}
 
 	// the mouse isn't captured by the server window
-	if(m_pAeServer)
+#if defined(CONF_PLATFORM_WEB)
+	const bool FreeMouse = true;
+#else
+	const bool FreeMouse = m_pAeServer != 0;
+#endif
+	if(FreeMouse)
 	{
 		vec2 Pos(-1.0f, -1.0f);
 		Input()->MousePosition(&Pos.x, &Pos.y);

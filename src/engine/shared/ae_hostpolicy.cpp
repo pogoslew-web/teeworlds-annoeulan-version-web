@@ -27,6 +27,9 @@ void CAeHostPolicy::Init()
 {
 	if(m_Open)
 		return;
+#if defined(CONF_PLATFORM_WEB)
+	return; // see State()
+#endif
 	NETADDR Bind;
 	mem_zero(&Bind, sizeof(Bind));
 	Bind.type = NETTYPE_IPV4;
@@ -114,6 +117,9 @@ void CAeHostPolicy::Update()
 
 int CAeHostPolicy::State() const
 {
+#if defined(CONF_PLATFORM_WEB)
+	return STATE_FORBIDDEN; // a page can't host a game
+#endif
 	if(!m_Open)
 		return STATE_FREE;
 	if(Recent(m_LastLocal))

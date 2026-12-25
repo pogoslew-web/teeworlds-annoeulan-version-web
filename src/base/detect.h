@@ -25,6 +25,14 @@
 #endif
 
 /* unix family */
+/* AnnoeuLan Edition: the browser version, one thread and no sockets */
+#if defined(__EMSCRIPTEN__)
+	#define CONF_FAMILY_UNIX 1
+	#define CONF_FAMILY_STRING "unix"
+	#define CONF_PLATFORM_WEB 1
+	#define CONF_PLATFORM_STRING "web"
+#endif
+
 #if defined(__FreeBSD__) || defined(__FreeBSD_kernel__)
 	#define CONF_FAMILY_UNIX 1
 	#define CONF_FAMILY_STRING "unix"

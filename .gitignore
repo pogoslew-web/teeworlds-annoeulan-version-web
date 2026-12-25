@@ -76,3 +76,4 @@ rules.ninja
 # AnnoeuLan builds
 /build-*/
 /dist/
+/build-web/

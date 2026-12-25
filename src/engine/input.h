@@ -77,6 +77,10 @@ public:
 
 	virtual void MouseRelative(float *x, float *y) = 0;
 	virtual bool MousePosition(float *x, float *y) = 0; // 0 to 1 in the window, for the server window
+#if defined(CONF_PLATFORM_WEB)
+	// the menus follow the mouse of the page, only the game captures it
+	virtual void FreeMouse(bool Free) = 0;
+#endif
 };
 
 

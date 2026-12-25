@@ -70,7 +70,8 @@ bool CGameContext::AeFromServerPc(int ClientID)
 	Server()->GetClientAddr(ClientID, aAddr, sizeof(aAddr));
 	if(!aAddr[0])
 		return false;
-	if(str_comp_num(aAddr, "127.", 4) == 0 || str_comp(aAddr, "[::1]") == 0 || str_comp(aAddr, "::1") == 0)
+	// 127.x.y.z is a player of the browser version, on another PC (web/pont)
+	if(str_comp(aAddr, "127.0.0.1") == 0 || str_comp(aAddr, "[::1]") == 0 || str_comp(aAddr, "::1") == 0)
 		return true;
 	char aaLocal[8][32];
 	int Num = AeLocalAddresses(aaLocal, 8);

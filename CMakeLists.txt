@@ -1318,6 +1318,8 @@ set_src(BASE GLOB_RECURSE src/base
   tl/string.h
   tl/threading.h
   vmath.h
+  web_net.c
+  web_net.h
 )
 set_src(ENGINE_INTERFACE GLOB src/engine
   client.h
@@ -1442,6 +1444,7 @@ if(CLIENT)
   # Sources
   set_src(ENGINE_CLIENT GLOB src/engine/client
     backend_sdl.cpp
+    backend_webgl.cpp
     backend_sdl.h
     client.cpp
     client.h

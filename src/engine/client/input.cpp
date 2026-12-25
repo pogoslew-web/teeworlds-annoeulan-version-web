@@ -2,6 +2,10 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "SDL.h"
 
+#if defined(__EMSCRIPTEN__)
+	#include <emscripten/html5.h>
+#endif
+
 #include <base/system.h>
 #include <engine/shared/config.h>
 #include <engine/console.h>
@@ -58,7 +62,60 @@ CInput::CInput()
 	m_MouseDoubleClick = false;
 
 	m_NumEvents = 0;
+
+#if defined(CONF_PLATFORM_WEB)
+	m_WebFree = true;
+	m_WebCapture = false;
+	m_WebLocked = false;
+	m_WebEscapeTime = 0;
+#endif
 }
+
+#if defined(CONF_PLATFORM_WEB)
+void CInput::FreeMouse(bool Free)
+{
+	if(m_WebFree == Free)
+		return;
+	m_WebFree = Free;
+	WebUpdateCapture();
+}
+
+void CInput::WebUpdateCapture()
+{
+	const bool Capture = m_InputGrabbed && !m_WebFree;
+	if(m_WebCapture == Capture)
+		return;
+	m_WebCapture = Capture;
+	m_WebLocked = false;
+	SDL_SetRelativeMouseMode(Capture ? SDL_TRUE : SDL_FALSE);
+	SDL_GetRelativeMouseState(NULL, NULL);
+	// allowed for a few seconds after a click. Otherwise SDL asks again at the next click
+	if(Capture)
+		emscripten_request_pointerlock("#canvas", 0);
+}
+
+// Escape belongs to the browser: it frees the mouse and the page doesn't see the key.
+// For the player it has to open the menu as usual
+void CInput::WebUpdateEscape()
+{
+	const int64 Now = time_get();
+	if(KeyPress(KEY_ESCAPE, true))
+		m_WebEscapeTime = Now;
+	if(!m_WebCapture)
+		return;
+	EmscriptenPointerlockChangeEvent Status;
+	if(emscripten_get_pointerlock_status(&Status) != EMSCRIPTEN_RESULT_SUCCESS)
+		return;
+	if(m_WebLocked && !Status.isActive && (!m_WebEscapeTime || Now > m_WebEscapeTime+time_freq()/2))
+	{
+		m_WebEscapeTime = Now;
+		m_aInputCount[KEY_ESCAPE] = m_InputCounter;
+		AddEvent(0, KEY_ESCAPE, IInput::FLAG_PRESS);
+		AddEvent(0, KEY_ESCAPE, IInput::FLAG_RELEASE);
+	}
+	m_WebLocked = Status.isActive;
+}
+#endif
 
 CInput::~CInput()
 {
@@ -202,6 +259,10 @@ void CInput::MouseRelative(float *x, float *y)
 {
 	if(!m_InputGrabbed)
 		return;
+#if defined(CONF_PLATFORM_WEB)
+	if(m_WebFree)
+		return;
+#endif
 
 	int nx = 0, ny = 0;
 	float MouseSens = m_pConfig->m_InpMousesens/100.0f;
@@ -237,6 +298,10 @@ void CInput::MouseModeAbsolute()
 	if(m_InputGrabbed)
 	{
 		m_InputGrabbed = 0;
+#if defined(CONF_PLATFORM_WEB)
+		WebUpdateCapture();
+		return;
+#endif
 		SDL_ShowCursor(SDL_ENABLE);
 		SDL_SetRelativeMouseMode(SDL_FALSE);
 	}
@@ -268,6 +333,11 @@ void CInput::MouseModeRelative()
 	if(!m_InputGrabbed)
 	{
 		m_InputGrabbed = 1;
+#if defined(CONF_PLATFORM_WEB)
+		SDL_ShowCursor(SDL_DISABLE); // the menus draw their own one
+		WebUpdateCapture();
+		return;
+#endif
 		SDL_ShowCursor(SDL_DISABLE);
 		if(SDL_SetHintWithPriority(SDL_HINT_MOUSE_RELATIVE_MODE_WARP, m_pConfig->m_InpGrab ? "0" : "1", SDL_HINT_OVERRIDE) == SDL_FALSE)
 		{
@@ -501,6 +571,10 @@ int CInput::Update()
 
 		}
 	}
+
+#if defined(CONF_PLATFORM_WEB)
+	WebUpdateEscape();
+#endif
 
 	return 0;
 }

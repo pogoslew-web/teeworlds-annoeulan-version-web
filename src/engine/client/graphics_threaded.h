@@ -342,6 +342,9 @@ public:
 	virtual int GetWindowScreen() = 0;
 	virtual int WindowActive() = 0;
 	virtual int WindowOpen() = 0;
+#if defined(CONF_PLATFORM_WEB)
+	virtual void WebResize(int *pWidth, int *pHeight) = 0;
+#endif
 
 	virtual void RunBuffer(CCommandBuffer *pBuffer) = 0;
 	virtual bool IsIdle() const = 0;

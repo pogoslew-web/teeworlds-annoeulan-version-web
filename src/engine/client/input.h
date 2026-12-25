@@ -59,6 +59,15 @@ public:
 	virtual bool MousePosition(float *x, float *y);
 	virtual void MouseModeAbsolute();
 	virtual void MouseModeRelative();
+#if defined(CONF_PLATFORM_WEB)
+	virtual void FreeMouse(bool Free);
+	void WebUpdateCapture();
+	void WebUpdateEscape();
+	bool m_WebFree;
+	bool m_WebCapture; // the game wants the mouse
+	bool m_WebLocked; // the browser gave it
+	int64 m_WebEscapeTime;
+#endif
 	virtual int MouseDoubleClick();
 	virtual const char *GetClipboardText();
 	virtual void SetClipboardText(const char *pText);

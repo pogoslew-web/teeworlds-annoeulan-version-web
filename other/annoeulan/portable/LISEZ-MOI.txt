@@ -5,6 +5,7 @@ Mod de Teeworlds 0.7.5 pour les LAN. Rien à installer (Windows 10 et 11, 64 bit
 QUEL FICHIER LANCER ?
   teeworlds.exe        LE JEU       tout le monde
   teeworlds_srv.exe    LE SERVEUR   un seul PC
+  Teeworlds-Web.exe    LE JEU DANS LE NAVIGATEUR   sur le PC serveur seulement
   Les autres fichiers et dossiers servent au jeu : n'y touche pas.
 
 JOUER
@@ -20,6 +21,20 @@ JOUER
      Clique dessus, puis sur Rejoindre.
   Le PC serveur peut garder le Wi-Fi ou internet en même temps que le câble.
   Le jeu marche seulement sur le réseau local, jamais par internet.
+
+JOUER DANS LE NAVIGATEUR (PROTOTYPE, SANS RIEN INSTALLER)
+  Sur le PC serveur seulement :
+  1. Lance teeworlds_srv.exe et ouvre une partie comme d'habitude.
+  2. Lance Teeworlds-Web.exe et laisse sa fenêtre ouverte. Elle affiche l'adresse à
+     donner aux joueurs, par exemple http://192.168.0.1:8380/
+     Si Windows demande une autorisation réseau, coche "Privé" et "Public".
+  Les joueurs ouvrent l'adresse dans Chrome, Edge ou Firefox, écrivent leur pseudo et
+  cliquent sur Jouer. Rien n'est installé ni enregistré sur leur PC, sans internet.
+  Les réglages (touches, son, apparence) sont donc à refaire à chaque visite.
+  Joueurs du navigateur et joueurs de teeworlds.exe jouent ensemble.
+  Prends ce zip pour le serveur aussi : avec un ancien teeworlds_srv.exe, les joueurs
+  du navigateur auraient le bouton "Tuer" réservé au PC serveur.
+  Sur le PC serveur, joue avec http://localhost:8380/ pour garder ce bouton.
 
 À UNE LAN ANNOEULAN (AVEC LE PANNEAU LAN)
   Les parties se lancent depuis le PC serveur, avec le Panneau LAN. Sur les autres PC,

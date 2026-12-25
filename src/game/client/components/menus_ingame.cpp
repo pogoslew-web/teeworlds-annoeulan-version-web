@@ -212,6 +212,7 @@ void CMenus::RenderGame(CUIRect MainView)
 			}
 		}
 
+#if !defined(CONF_PLATFORM_WEB) // nothing can be kept on the PC of the player
 		// Record button
 		ButtonRow.VSplitRight(m_pClient->m_Snap.m_AeActive ? Spacing : 50.0f, &ButtonRow, 0);
 		ButtonRow.VSplitRight(ButtonWidth, &ButtonRow, &Button);
@@ -224,6 +225,7 @@ void CMenus::RenderGame(CUIRect MainView)
 			else
 				Client()->DemoRecorder_Stop();
 		}
+#endif
 
 		if(AeInGame)
 		{
@@ -252,6 +254,9 @@ bool CMenus::AeOnServerPc()
 	static char s_aChecked[64] = {0};
 	static int64 s_Time = 0;
 	static bool s_On = false;
+#if defined(CONF_PLATFORM_WEB)
+	return false; // the address is always the one of the relay, the player is on any PC
+#endif
 	const char *pAddr = Client()->ServerAddress();
 	if(str_comp(s_aChecked, pAddr) == 0 && time_get() < s_Time + 5*time_freq())
 		return s_On;

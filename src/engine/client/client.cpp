@@ -55,6 +55,9 @@
 	#include <windows.h>
 #endif
 
+#if defined(CONF_PLATFORM_WEB)
+	#include <emscripten.h>
+#endif
 #include "SDL.h"
 #ifdef main
 #undef main
@@ -1917,6 +1920,209 @@ bool CClient::LimitFps()
 	return SkipFrame;
 }
 
+#if defined(CONF_PLATFORM_WEB)
+static CClient *s_pWebClient = 0;
+
+static void WebLoop()
+{
+	if(!s_pWebClient->RunOnce())
+	{
+		// "disconnect" and a clean end: the page shows its first screen again
+		emscripten_cancel_main_loop();
+		s_pWebClient->Disconnect();
+		EM_ASM({ if(Module.aeEnd) Module.aeEnd(); });
+	}
+}
+
+// a hidden page gets no pictures any more, the connection still has to live
+extern "C" EMSCRIPTEN_KEEPALIVE void ae_web_hidden_tick()
+{
+	if(s_pWebClient)
+		s_pWebClient->RunOnce();
+}
+
+// the page is closed: the server is told at once, not after a timeout
+extern "C" EMSCRIPTEN_KEEPALIVE void ae_web_leave()
+{
+	if(s_pWebClient)
+		s_pWebClient->Disconnect();
+}
+#endif
+
+// one turn of the main loop, false to stop
+bool CClient::RunOnce()
+{
+	// AnnoeuLan Edition: the game stays in the LAN, no master servers and no version check
+
+	// handle pending connects
+	if(m_aCmdConnect[0])
+	{
+		Connect(m_aCmdConnect);
+		m_aCmdConnect[0] = 0;
+	}
+
+	// update input
+	if(Input()->Update() && GameClient()->OnCloseWindow())
+		return false;	// SDL_QUIT
+
+	// update sound
+	Sound()->Update();
+
+	// release focus
+	if(!m_pGraphics->WindowActive())
+	{
+		if(m_WindowMustRefocus == 0)
+			Input()->MouseModeAbsolute();
+		m_WindowMustRefocus = 1;
+	}
+	else if (Config()->m_DbgFocus && Input()->KeyPress(KEY_ESCAPE, true))
+	{
+		Input()->MouseModeAbsolute();
+		m_WindowMustRefocus = 1;
+	}
+
+	// refocus
+	if(m_WindowMustRefocus && m_pGraphics->WindowActive())
+	{
+		if(m_WindowMustRefocus < 3)
+		{
+			Input()->MouseModeAbsolute();
+			m_WindowMustRefocus++;
+		}
+
+		if(m_WindowMustRefocus >= 3 || Input()->KeyPress(KEY_MOUSE_1, true))
+		{
+			Input()->MouseModeRelative();
+			m_WindowMustRefocus = 0;
+
+			// update screen in case it got moved
+			int ActScreen = Graphics()->GetWindowScreen();
+			if(ActScreen >= 0 && ActScreen != Config()->m_GfxScreen)
+				Config()->m_GfxScreen = ActScreen;
+		}
+	}
+
+	// panic quit button
+	bool IsCtrlPressed = Input()->KeyIsPressed(KEY_LCTRL);
+	bool IsLShiftPressed = Input()->KeyIsPressed(KEY_LSHIFT);
+	if(IsCtrlPressed && IsLShiftPressed && Input()->KeyPress(KEY_Q, true))
+	{
+		Quit();
+		return false;
+	}
+
+	if(IsCtrlPressed && IsLShiftPressed && Input()->KeyPress(KEY_D, true))
+		Config()->m_Debug ^= 1;
+
+	if(IsCtrlPressed && IsLShiftPressed && Input()->KeyPress(KEY_G, true))
+		Config()->m_DbgGraphs ^= 1;
+
+	if(IsCtrlPressed && IsLShiftPressed && Input()->KeyPress(KEY_E, true))
+	{
+		Config()->m_ClEditor = Config()->m_ClEditor^1;
+		Input()->MouseModeRelative();
+	}
+
+	// render
+	{
+		if(Config()->m_ClEditor)
+		{
+			if(!m_EditorActive)
+			{
+				GameClient()->OnActivateEditor();
+				Input()->MouseModeRelative();
+				m_EditorActive = true;
+			}
+		}
+		else if(m_EditorActive)
+			m_EditorActive = false;
+
+		Update();
+
+		const bool SkipFrame = LimitFps();
+
+		if(!SkipFrame && (!Config()->m_GfxAsyncRender || m_pGraphics->IsIdle()))
+		{
+			m_RenderFrames++;
+
+			// update frametime
+			int64 Now = time_get();
+			m_RenderFrameTime = (Now - m_LastRenderTime) / (float)time_freq();
+
+			if(m_RenderFrameTime < m_RenderFrameTimeLow)
+				m_RenderFrameTimeLow = m_RenderFrameTime;
+			if(m_RenderFrameTime > m_RenderFrameTimeHigh)
+				m_RenderFrameTimeHigh = m_RenderFrameTime;
+			m_FpsGraph.Add(1.0f/m_RenderFrameTime, 1,1,1);
+
+			m_LastRenderTime = Now;
+
+			// when we are stress testing only render every 10th frame
+			if(!Config()->m_DbgStress || (m_RenderFrames%10) == 0 )
+			{
+				Render();
+				m_pGraphics->Swap();
+			}
+		}
+	}
+
+	AutoScreenshot_Cleanup();
+
+	// check conditions
+	if(State() == IClient::STATE_QUITING)
+		return false;
+
+	// menu tick
+	if(State() == IClient::STATE_OFFLINE)
+	{
+		int64 t = time_get();
+		while(t > TickStartTime(m_CurMenuTick+1))
+			m_CurMenuTick++;
+	}
+
+#if !defined(CONF_PLATFORM_WEB) // a page never sleeps
+	// beNice
+	if(Config()->m_ClCpuThrottle)
+		thread_sleep(Config()->m_ClCpuThrottle);
+	else if(Config()->m_DbgStress || !m_pGraphics->WindowActive())
+		thread_sleep(Config()->m_ClAeServerUi ? 100 : 5); // the server window leaves the computer to the game
+	else if(Config()->m_ClAeServerUi)
+	{
+		// 60 pictures per second are enough for buttons
+		const int Rest = 16-(int)((time_get()-m_LastRenderTime)*1000/time_freq());
+		if(Rest > 0)
+			thread_sleep(Rest);
+	}
+
+	if(Config()->m_DbgHitch)
+	{
+		thread_sleep(Config()->m_DbgHitch);
+		Config()->m_DbgHitch = 0;
+	}
+#endif
+
+	/*
+	if(ReportTime < time_get())
+	{
+		if(0 && Config()->m_Debug)
+		{
+			dbg_msg("client/report", "fps=%.02f (%.02f %.02f) netstate=%d",
+				m_Frames/(float)(ReportInterval/time_freq()),
+				1.0f/m_RenderFrameTimeHigh,
+				1.0f/m_RenderFrameTimeLow,
+				m_NetClient.State());
+		}
+		m_RenderFrameTimeLow = 1;
+		m_RenderFrameTimeHigh = 0;
+		m_RenderFrames = 0;
+		ReportTime += ReportInterval;
+	}*/
+
+	// update local time
+	m_LocalTime = (time_get()-m_LocalStartTime)/(float)time_freq();
+	return true;
+}
+
 void CClient::Run()
 {
 	m_LocalStartTime = time_get();
@@ -2005,174 +2211,13 @@ void CClient::Run()
 	// process pending commands
 	m_pConsole->StoreCommands(false);
 
-	while (1)
+#if defined(CONF_PLATFORM_WEB)
+	// the browser calls the loop for each picture. It never returns from here
+	s_pWebClient = this;
+	emscripten_set_main_loop(WebLoop, 0, true);
+#endif
+	while(RunOnce())
 	{
-		// AnnoeuLan Edition: the game stays in the LAN, no master servers and no version check
-
-		// handle pending connects
-		if(m_aCmdConnect[0])
-		{
-			Connect(m_aCmdConnect);
-			m_aCmdConnect[0] = 0;
-		}
-
-		// update input
-		if(Input()->Update() && GameClient()->OnCloseWindow())
-			break;	// SDL_QUIT
-
-		// update sound
-		Sound()->Update();
-
-		// release focus
-		if(!m_pGraphics->WindowActive())
-		{
-			if(m_WindowMustRefocus == 0)
-				Input()->MouseModeAbsolute();
-			m_WindowMustRefocus = 1;
-		}
-		else if (Config()->m_DbgFocus && Input()->KeyPress(KEY_ESCAPE, true))
-		{
-			Input()->MouseModeAbsolute();
-			m_WindowMustRefocus = 1;
-		}
-
-		// refocus
-		if(m_WindowMustRefocus && m_pGraphics->WindowActive())
-		{
-			if(m_WindowMustRefocus < 3)
-			{
-				Input()->MouseModeAbsolute();
-				m_WindowMustRefocus++;
-			}
-
-			if(m_WindowMustRefocus >= 3 || Input()->KeyPress(KEY_MOUSE_1, true))
-			{
-				Input()->MouseModeRelative();
-				m_WindowMustRefocus = 0;
-
-				// update screen in case it got moved
-				int ActScreen = Graphics()->GetWindowScreen();
-				if(ActScreen >= 0 && ActScreen != Config()->m_GfxScreen)
-					Config()->m_GfxScreen = ActScreen;
-			}
-		}
-
-		// panic quit button
-		bool IsCtrlPressed = Input()->KeyIsPressed(KEY_LCTRL);
-		bool IsLShiftPressed = Input()->KeyIsPressed(KEY_LSHIFT);
-		if(IsCtrlPressed && IsLShiftPressed && Input()->KeyPress(KEY_Q, true))
-		{
-			Quit();
-			break;
-		}
-
-		if(IsCtrlPressed && IsLShiftPressed && Input()->KeyPress(KEY_D, true))
-			Config()->m_Debug ^= 1;
-
-		if(IsCtrlPressed && IsLShiftPressed && Input()->KeyPress(KEY_G, true))
-			Config()->m_DbgGraphs ^= 1;
-
-		if(IsCtrlPressed && IsLShiftPressed && Input()->KeyPress(KEY_E, true))
-		{
-			Config()->m_ClEditor = Config()->m_ClEditor^1;
-			Input()->MouseModeRelative();
-		}
-
-		// render
-		{
-			if(Config()->m_ClEditor)
-			{
-				if(!m_EditorActive)
-				{
-					GameClient()->OnActivateEditor();
-					Input()->MouseModeRelative();
-					m_EditorActive = true;
-				}
-			}
-			else if(m_EditorActive)
-				m_EditorActive = false;
-
-			Update();
-
-			const bool SkipFrame = LimitFps();
-
-			if(!SkipFrame && (!Config()->m_GfxAsyncRender || m_pGraphics->IsIdle()))
-			{
-				m_RenderFrames++;
-
-				// update frametime
-				int64 Now = time_get();
-				m_RenderFrameTime = (Now - m_LastRenderTime) / (float)time_freq();
-
-				if(m_RenderFrameTime < m_RenderFrameTimeLow)
-					m_RenderFrameTimeLow = m_RenderFrameTime;
-				if(m_RenderFrameTime > m_RenderFrameTimeHigh)
-					m_RenderFrameTimeHigh = m_RenderFrameTime;
-				m_FpsGraph.Add(1.0f/m_RenderFrameTime, 1,1,1);
-
-				m_LastRenderTime = Now;
-
-				// when we are stress testing only render every 10th frame
-				if(!Config()->m_DbgStress || (m_RenderFrames%10) == 0 )
-				{
-					Render();
-					m_pGraphics->Swap();
-				}
-			}
-		}
-
-		AutoScreenshot_Cleanup();
-
-		// check conditions
-		if(State() == IClient::STATE_QUITING)
-			break;
-
-		// menu tick
-		if(State() == IClient::STATE_OFFLINE)
-		{
-			int64 t = time_get();
-			while(t > TickStartTime(m_CurMenuTick+1))
-				m_CurMenuTick++;
-		}
-
-		// beNice
-		if(Config()->m_ClCpuThrottle)
-			thread_sleep(Config()->m_ClCpuThrottle);
-		else if(Config()->m_DbgStress || !m_pGraphics->WindowActive())
-			thread_sleep(Config()->m_ClAeServerUi ? 100 : 5); // the server window leaves the computer to the game
-		else if(Config()->m_ClAeServerUi)
-		{
-			// 60 pictures per second are enough for buttons
-			const int Rest = 16-(int)((time_get()-m_LastRenderTime)*1000/time_freq());
-			if(Rest > 0)
-				thread_sleep(Rest);
-		}
-
-		if(Config()->m_DbgHitch)
-		{
-			thread_sleep(Config()->m_DbgHitch);
-			Config()->m_DbgHitch = 0;
-		}
-
-		/*
-		if(ReportTime < time_get())
-		{
-			if(0 && Config()->m_Debug)
-			{
-				dbg_msg("client/report", "fps=%.02f (%.02f %.02f) netstate=%d",
-					m_Frames/(float)(ReportInterval/time_freq()),
-					1.0f/m_RenderFrameTimeHigh,
-					1.0f/m_RenderFrameTimeLow,
-					m_NetClient.State());
-			}
-			m_RenderFrameTimeLow = 1;
-			m_RenderFrameTimeHigh = 0;
-			m_RenderFrames = 0;
-			ReportTime += ReportInterval;
-		}*/
-
-		// update local time
-		m_LocalTime = (time_get()-m_LocalStartTime)/(float)time_freq();
 	}
 
 	GameClient()->OnShutdown();

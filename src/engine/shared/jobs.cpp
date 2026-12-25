@@ -74,6 +74,9 @@ int CJobPool::Init(int NumThreads)
 {
 	// start threads
 	m_NumThreads = NumThreads > MAX_THREADS ? MAX_THREADS : NumThreads;
+#if defined(CONF_PLATFORM_WEB)
+	m_NumThreads = 0;
+#endif
 	for(int i = 0; i < m_NumThreads; i++)
 		m_apThreads[i] = thread_init(WorkerThread, this);
 	return 0;
@@ -97,6 +100,15 @@ int CJobPool::Add(CJob *pJob, JOBFUNC pfnFunc, void *pData)
 	m_NumPending++;
 
 	lock_unlock(m_Lock);
+
+#if defined(CONF_PLATFORM_WEB)
+	// no threads in the browser, the job is done at once
+	m_pFirstJob = m_pLastJob = 0;
+	pJob->m_Status = CJob::STATE_RUNNING;
+	pJob->m_Result = pJob->m_pfnFunc(pJob->m_pFuncData);
+	pJob->m_Status = CJob::STATE_DONE;
+	m_NumPending--;
+#endif
 	return 0;
 }
 

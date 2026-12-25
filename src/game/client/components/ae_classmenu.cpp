@@ -356,6 +356,11 @@ void CAeClassMenu::OnRender()
 		else if(!Chosen)
 			Open();
 	}
+#if defined(CONF_PLATFORM_WEB)
+	vec2 Pos(0.5f, 0.5f);
+	if(m_Active && Input()->MousePosition(&Pos.x, &Pos.y))
+		m_Mouse = vec2(Pos.x*UI()->Screen()->w, Pos.y*UI()->Screen()->h);
+#endif
 	if(!m_Active || m_pClient->m_pMenus->IsActive())
 		return;
 

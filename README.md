@@ -33,6 +33,10 @@ Sous Linux, la fenêtre s'ouvre avec `./teeworlds "cl_ae_server_ui 1"`.
 
 Le bouton « Héberger une partie » du menu du jeu ouvre la même fenêtre.
 
+**Version navigateur (prototype)** : `Teeworlds-Web.exe`, sur le PC serveur à côté du serveur de jeu,
+donne le jeu dans une page web (`http://<adresse du PC serveur>:8380/`). Les joueurs n'installent et
+n'enregistrent rien. Fonctionnement et fabrication : [web/LISEZ-MOI.md](web/LISEZ-MOI.md).
+
 **À une LAN AnnoeuLan** (avec le Panneau LAN du dépôt annoeulan-mods sur le PC serveur), les
 parties se lancent depuis le PC serveur : sur les autres PC, le bouton « Héberger une partie »
 disparaît et `teeworlds_srv.exe` refuse de démarrer (ou s'arrête). L'organisateur peut autoriser

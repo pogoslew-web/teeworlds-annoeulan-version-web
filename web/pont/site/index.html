@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teeworlds AnnoeuLan</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<canvas id="canvas" tabindex="-1"></canvas>
+<main id="accueil">
+  <form id="carte">
+    <img src="logo.png" alt="Teeworlds AnnoeuLan Edition" width="400" height="126">
+    <label for="pseudo">Ton pseudo</label>
+    <input id="pseudo" maxlength="15" autocomplete="off" spellcheck="false" required autofocus>
+    <button id="jouer" disabled>Chargement…</button>
+    <div id="barre"><div id="avance"></div></div>
+    <label class="case"><input type="checkbox" id="plein" checked> Plein écran</label>
+    <p id="message" role="status">Rien n'est installé ni enregistré sur ton PC.</p>
+  </form>
+</main>
+<script src="teeworlds.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

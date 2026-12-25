@@ -965,6 +965,11 @@ void CGraphics_Threaded::Swap()
 
 	// kick the command buffer
 	KickCommandBuffer();
+
+#if defined(CONF_PLATFORM_WEB)
+	// the size of the page may have changed
+	m_pBackend->WebResize(&m_ScreenWidth, &m_ScreenHeight);
+#endif
 }
 
 bool CGraphics_Threaded::SetVSync(bool State)

@@ -55,6 +55,10 @@
 	#include <sys/filio.h>
 #endif
 
+#if defined(CONF_PLATFORM_WEB)
+	#include "web_net.h"
+#endif
+
 #if defined(__cplusplus)
 extern "C" {
 #endif
@@ -1086,6 +1090,13 @@ NETSOCKET net_udp_create(NETADDR bindaddr, int use_random_port)
 	int broadcast = 1;
 	int recvsize = 65536;
 
+#if defined(CONF_PLATFORM_WEB)
+	/* the number of the WebSocket, not a file descriptor */
+	sock.type = NETTYPE_IPV4;
+	sock.ipv4sock = web_net_create();
+	return sock;
+#endif
+
 	if(bindaddr.type&NETTYPE_IPV4)
 	{
 		struct sockaddr_in addr;
@@ -1179,6 +1190,18 @@ int net_udp_send(NETSOCKET sock, const NETADDR *addr, const void *data, int size
 {
 	int d = -1;
 
+#if defined(CONF_PLATFORM_WEB)
+	/* there is only the server PC on the other side, a broadcast goes there too */
+	if(sock.ipv4sock > 0 && addr->type&NETTYPE_IPV4)
+	{
+		web_net_send(sock.ipv4sock, addr->port, data, size);
+		network_stats.sent_bytes += size;
+		network_stats.sent_packets++;
+		return size;
+	}
+	return d;
+#endif
+
 	if(addr->type&NETTYPE_IPV4)
 	{
 		if(sock.ipv4sock >= 0)
@@ -1258,6 +1281,27 @@ int net_udp_recv(NETSOCKET sock, NETADDR *addr, void *data, int maxsize)
 	socklen_t fromlen;// = sizeof(sockaddrbuf);
 	int bytes = 0;
 
+#if defined(CONF_PLATFORM_WEB)
+	if(sock.ipv4sock > 0)
+	{
+		int port = 0;
+		bytes = web_net_recv(sock.ipv4sock, &port, data, maxsize);
+		if(bytes > 0)
+		{
+			/* every server has this address, the port makes the difference */
+			mem_zero(addr, sizeof(*addr));
+			addr->type = NETTYPE_IPV4;
+			addr->ip[0] = 127;
+			addr->ip[3] = 1;
+			addr->port = port;
+			network_stats.recv_bytes += bytes;
+			network_stats.recv_packets++;
+			return bytes;
+		}
+	}
+	return -1;
+#endif
+
 	if(sock.ipv4sock >= 0)
 	{
 		fromlen = sizeof(struct sockaddr_in);
@@ -1284,6 +1328,11 @@ int net_udp_recv(NETSOCKET sock, NETADDR *addr, void *data, int maxsize)
 
 int net_udp_close(NETSOCKET sock)
 {
+#if defined(CONF_PLATFORM_WEB)
+	if(sock.ipv4sock > 0)
+		web_net_close(sock.ipv4sock);
+	return 0;
+#endif
 	return priv_net_close_all_sockets(sock);
 }
 
@@ -1811,6 +1860,11 @@ int net_socket_read_wait(NETSOCKET sock, int time)
 	struct timeval tv;
 	fd_set readfds;
 	int sockid;
+
+#if defined(CONF_PLATFORM_WEB)
+	/* a page never waits */
+	return sock.ipv4sock > 0 && web_net_pending(sock.ipv4sock);
+#endif
 
 	tv.tv_sec = 0;
 	tv.tv_usec = 1000*time;

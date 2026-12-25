@@ -157,12 +157,18 @@ void CMenus::RenderStartMenu(CUIRect MainView)
 
 	Menu.HSplitTop(Space, 0, &Menu);
 	Menu.HSplitTop(36.0f, &Row, &Menu);
+#if defined(CONF_PLATFORM_WEB)
+	// nothing can be kept on the PC of the player: no demos, no editor
+	const float Third = Row.w;
+#else
 	const float Third = (Row.w-2*Space)/3;
+#endif
 	Row.VSplitLeft(Third, &Button, &Row);
 	static CButtonContainer s_SettingsButton;
 	if(AeButton(&s_SettingsButton, Localize("Settings"), &Button, AE_COLOR_BUTTON, 16.0f) || CheckHotKey(KEY_S))
 		NewPage = PAGE_SETTINGS;
 
+#if !defined(CONF_PLATFORM_WEB)
 	Row.VSplitLeft(Space, 0, &Row);
 	Row.VSplitLeft(Third, &Button, &Row);
 	static CButtonContainer s_DemoButton;
@@ -188,6 +194,7 @@ void CMenus::RenderStartMenu(CUIRect MainView)
 		EditorHotkeyWasPressed = false;
 		EditorHotKeyChecktime = Client()->LocalTime();
 	}
+#endif
 
 	Menu.HSplitTop(Space, 0, &Menu);
 	static CButtonContainer s_QuitButton;

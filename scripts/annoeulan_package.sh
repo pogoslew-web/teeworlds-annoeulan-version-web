@@ -1,9 +1,10 @@
 #!/bin/sh
 # Makes the portable Windows zip.
-# Usage: scripts/annoeulan_package.sh <mingw build directory> <output directory>
+# Usage: scripts/annoeulan_package.sh <mingw build directory> <output directory> <Teeworlds-Web.exe>
 # The libraries have to be in other/sdl and other/freetype,
 # see https://github.com/teeworlds/teeworlds-libs
 set -e
+WEB=$(realpath "$3")
 cd "$(dirname "$0")/.."
 BUILD=$(cd "$1" && pwd)
 mkdir -p "$2"
@@ -21,6 +22,7 @@ cp "$BUILD/teeworlds.exe" "$BUILD/teeworlds_srv.exe" "$OUT/$NAME/"
 sed -n 's/^#define AE_BUILD \([0-9]*\).*/\1/p' src/game/version.h > "$OUT/$NAME/data/annoeulan-version.txt"
 [ -s "$OUT/$NAME/data/annoeulan-version.txt" ] || { echo "AE_BUILD missing in src/game/version.h"; exit 1; }
 x86_64-w64-mingw32-strip "$OUT/$NAME/teeworlds.exe" "$OUT/$NAME/teeworlds_srv.exe"
+cp "$WEB" "$OUT/$NAME/Teeworlds-Web.exe"
 cp other/sdl/windows/lib64/SDL2.dll other/freetype/windows/lib64/freetype.dll "$OUT/$NAME/"
 cp datasrc/fonts/Nunito-LICENSE "$OUT/$NAME/data/licences/Nunito.txt"
 cp license.txt "$OUT/$NAME/data/licences/teeworlds.txt"
