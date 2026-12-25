@@ -13,6 +13,10 @@ static const vec4 AE_COLOR_GREEN(0.17f, 0.62f, 0.25f, 0.95f);
 static const vec4 AE_COLOR_RED(0.76f, 0.18f, 0.16f, 0.92f);
 static const vec4 AE_COLOR_DARKTEXT(0.07f, 0.09f, 0.14f, 1.0f);
 
+// Light on the premultiplied textures: colours with little alpha are nearly additive, so light and
+// objects go in one batch. The alpha can't be 0, the renderer skips such pixels
+static const float AE_LIGHT_ALPHA = 0.20f;
+
 // background of a page, takes the value of cl_menu_alpha
 inline vec4 AePanelColor(int MenuAlpha) { return vec4(0.05f, 0.11f, 0.20f, 0.60f+0.4f*clamp(MenuAlpha/75.0f, 0.0f, 1.0f)); }
 

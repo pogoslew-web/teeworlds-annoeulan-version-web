@@ -16,6 +16,7 @@
 
 #include <game/client/components/flow.h>
 #include <game/client/components/skins.h>
+#include <game/client/components/ae_effects.h>
 #include <game/client/components/effects.h>
 #include <game/client/components/sounds.h>
 #include <game/client/components/controls.h>
@@ -152,12 +153,12 @@ static CAeKick AeKick(int Weapon)
 {
 	switch(Weapon)
 	{
-	case WEAPON_SNIPER: {const CAeKick k = {16.0f, 0.04f, 0.30f, 46.0f, vec3(1.0f, 0.78f, 0.30f)}; return k;}
-	case WEAPON_MEDIC: {const CAeKick k = {4.0f, 0.0f, 0.12f, 24.0f, vec3(0.45f, 1.0f, 0.55f)}; return k;}
+	case WEAPON_SNIPER: {const CAeKick k = {16.0f, 0.04f, 0.30f, 76.0f, vec3(1.0f, 0.72f, 0.28f)}; return k;}
+	case WEAPON_MEDIC: {const CAeKick k = {4.0f, 0.0f, 0.12f, 32.0f, vec3(0.25f, 1.0f, 0.62f)}; return k;}
 	case WEAPON_ENGINEER: {const CAeKick k = {10.0f, 0.0f, 0.15f, 0.0f, vec3(1.0f, 1.0f, 1.0f)}; return k;}
-	case WEAPON_SUPPORT: {const CAeKick k = {12.0f, 0.08f, 0.24f, 38.0f, vec3(0.85f, 0.82f, 0.75f)}; return k;}
-	case WEAPON_CHEMIST: {const CAeKick k = {10.0f, 0.05f, 0.20f, 34.0f, vec3(0.55f, 0.95f, 0.25f)}; return k;}
-	case WEAPON_ASSAULT: {const CAeKick k = {14.0f, 0.06f, 0.26f, 40.0f, vec3(0.45f, 0.80f, 1.0f)}; return k;}
+	case WEAPON_SUPPORT: {const CAeKick k = {12.0f, 0.08f, 0.24f, 60.0f, vec3(1.0f, 0.74f, 0.36f)}; return k;}
+	case WEAPON_CHEMIST: {const CAeKick k = {10.0f, 0.05f, 0.20f, 50.0f, vec3(0.55f, 1.0f, 0.18f)}; return k;}
+	case WEAPON_ASSAULT: {const CAeKick k = {14.0f, 0.06f, 0.26f, 66.0f, vec3(0.38f, 0.74f, 1.0f)}; return k;}
 	}
 	const CAeKick k = {10.0f, 0.0f, 0.10f, 0.0f, vec3(1.0f, 1.0f, 1.0f)}; // like the original
 	return k;
@@ -445,26 +446,46 @@ void CPlayers::RenderPlayer(
 			p.y += g_pData->m_Weapons.m_aId[iw].m_Offsety;
 			RenderTools()->DrawSprite(p.x, p.y, g_pData->m_Weapons.m_aId[iw].m_VisualSize);
 
-			// flash at the end of the barrel
-			const float Flash = AttackTime/0.10f;
-			if(AeIsClassWeapon(iw) && Kick.m_FlashSize > 0.0f && Flash >= 0.0f && Flash < 1.0f)
+			if(AeIsClassWeapon(iw))
 			{
-				const float Reach = g_pData->m_Weapons.m_aId[iw].m_Offsetx+g_pData->m_Weapons.m_aId[iw].m_Muzzleoffsetx-Recoil*Kick.m_Way;
-				const vec2 Muzzle = Position + Dir*Reach + vec2(0.0f, g_pData->m_Weapons.m_aId[iw].m_Offsety);
-				const float Size = Kick.m_FlashSize*(0.6f+0.4f*Flash);
-				Graphics()->QuadsEnd();
-				Graphics()->TextureSet(g_pData->m_aImages[IMAGE_PARTICLES].m_Id);
-				Graphics()->QuadsBegin();
-				RenderTools()->SelectSprite(SPRITE_PART_SPLAT01+Player.m_AttackTick%3);
-				Graphics()->QuadsSetRotation(Player.m_AttackTick);
-				// the textures are drawn with premultiplied alpha
-				const float Alpha = 1.0f-Flash*Flash;
-				Graphics()->SetColor(Kick.m_FlashColor.r*Alpha, Kick.m_FlashColor.g*Alpha, Kick.m_FlashColor.b*Alpha, Alpha);
-				IGraphics::CQuadItem Outer(Muzzle.x, Muzzle.y, Size, Size);
-				Graphics()->QuadsDraw(&Outer, 1);
-				Graphics()->SetColor(Alpha, Alpha, Alpha, Alpha);
-				IGraphics::CQuadItem Inner(Muzzle.x, Muzzle.y, Size*0.5f, Size*0.5f);
-				Graphics()->QuadsDraw(&Inner, 1);
+				// the lamps, lenses and tanks shine. Same texture, same batch
+				const CAeLight *pLights;
+				const int NumLights = CAeEffects::WeaponLights(iw-WEAPON_SNIPER, &pLights);
+				const float LightTime = Client()->LocalTime()+ClientID*1.7f;
+				vec2 Along = Dir;
+				if(Upright)
+					Along = vec2(Direction.x < 0 ? -1.0f : 1.0f, 0.0f);
+				const vec2 Down = vec2(-Along.y, Along.x)*(Direction.x < 0 ? -1.0f : 1.0f);
+				RenderTools()->SelectSprite(SPRITE_AE_GLOW);
+				for(int i = 0; i < NumLights; i++)
+				{
+					const float a = 0.75f*CAeEffects::Pulse(&pLights[i], LightTime);
+					const vec2 LightPos = p+Along*pLights[i].m_X+Down*pLights[i].m_Y;
+					Graphics()->SetColor(pLights[i].m_Color.r*a, pLights[i].m_Color.g*a, pLights[i].m_Color.b*a, a*AE_LIGHT_ALPHA);
+					IGraphics::CQuadItem Light(LightPos.x, LightPos.y, pLights[i].m_Size, pLights[i].m_Size);
+					Graphics()->QuadsDraw(&Light, 1);
+				}
+
+				// flash at the end of the barrel
+				const float Flash = AttackTime/0.11f;
+				if(Kick.m_FlashSize > 0.0f && Flash >= 0.0f && Flash < 1.0f)
+				{
+					const float Reach = g_pData->m_Weapons.m_aId[iw].m_Offsetx+g_pData->m_Weapons.m_aId[iw].m_Muzzleoffsetx-Recoil*Kick.m_Way;
+					const vec2 Muzzle = Position + Dir*Reach + vec2(0.0f, g_pData->m_Weapons.m_aId[iw].m_Offsety);
+					const float Size = Kick.m_FlashSize*(0.65f+0.35f*Flash);
+					const float a = 1.0f-Flash*Flash;
+					if(!m_pClient->m_SuppressEvents)
+						m_pClient->m_pAeEffects->Shot(ClientID, Player.m_AttackTick, iw, Muzzle, Dir);
+
+					RenderTools()->SelectSprite(SPRITE_AE_FLASH);
+					Graphics()->QuadsSetRotation(angle(Dir)+(Player.m_AttackTick%5-2)*0.12f);
+					Graphics()->SetColor(Kick.m_FlashColor.r*a, Kick.m_FlashColor.g*a, Kick.m_FlashColor.b*a, 0.35f*a);
+					IGraphics::CQuadItem Outer(Muzzle.x+Dir.x*Size*0.18f, Muzzle.y+Dir.y*Size*0.18f, Size*1.35f, Size);
+					Graphics()->QuadsDraw(&Outer, 1);
+					Graphics()->SetColor(a, a, a, a);
+					IGraphics::CQuadItem Inner(Muzzle.x+Dir.x*Size*0.10f, Muzzle.y+Dir.y*Size*0.10f, Size*0.7f, Size*0.5f);
+					Graphics()->QuadsDraw(&Inner, 1);
+				}
 				Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
 			}
 		}

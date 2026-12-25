@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Generates datasrc/annoeulan.png and datasrc/ui/gui_logo.png from the concept
-art in other/annoeulan. Needs Pillow and numpy. Usage: annoeulan_assets.py"""
-import math, os
+"""Generates datasrc/annoeulan.png from the drawings in annoeulan_art.py and
+datasrc/ui/gui_logo.png from the concept art in other/annoeulan.
+Needs Pillow, numpy and Chromium, which renders the drawings.
+Usage: annoeulan_assets.py [path of Chromium]"""
+import math, os, struct, subprocess, sys, tempfile, zlib
 from collections import deque
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageFilter
+import annoeulan_art as art
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "other", "annoeulan")
-CELL = 32
-ARMES = Image.open(os.path.join(SRC, "armes_de_classes.jpg")).convert("RGB")
-RESUME = Image.open(os.path.join(SRC, "resume_du_projet.jpg")).convert("RGB")
+CELL = 64 # the grid of 32x32 cells in datasrc/content.py
 BANNER = Image.open(os.path.join(SRC, "banniere.jpg")).convert("RGB")
 
 
@@ -93,158 +94,142 @@ def premul_resize(im, size):
 	return Image.fromarray(np.dstack([rgb, al]).clip(0, 255).astype("uint8"), "RGBA")
 
 
-def rot(im, angle):
-	pad = Image.new("RGBA", (im.width+20, im.height+20))
-	pad.paste(im, (10, 10))
-	return trim(pad.rotate(angle, Image.BICUBIC, expand=True))
+def save_fast(im, path):
+	"""PNG without line filters: a bit bigger, but the game reads it in half the time"""
+	def chunk(kind, data):
+		return struct.pack(">I", len(data))+kind+data+struct.pack(">I", zlib.crc32(kind+data))
+	pixels = np.asarray(im.convert("RGBA"))
+	lines = np.concatenate([np.zeros((im.height, 1), np.uint8), pixels.reshape(im.height, -1)], axis=1)
+	with open(path, "wb") as f:
+		f.write(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR", struct.pack(">IIBBBBB", im.width, im.height, 8, 6, 0, 0, 0))+
+			chunk(b"IDAT", zlib.compress(lines.tobytes(), 9))+chunk(b"IEND", b""))
 
 
-atlas = Image.new("RGBA", (32*CELL, 32*CELL))
+CHROMIUM = sys.argv[1] if len(sys.argv) > 1 else "chromium"
+page = []
 
 
-def put(im, x, y, w, h, pad=3, stretch=False):
-	bw, bh = w*CELL-2*pad, h*CELL-2*pad
-	s = min(bw/im.width, bh/im.height)
-	size = (bw, bh) if stretch else (max(1, round(im.width*s)), max(1, round(im.height*s)))
-	im = premul_resize(im, size)
-	atlas.paste(im, (x*CELL+pad+(bw-size[0])//2, y*CELL+pad+(bh-size[1])//2))
+def put(d, x, y, w, h, pad=6, **more):
+	page.append(art.place(d, x*CELL, y*CELL, w*CELL, h*CELL, pad, **more))
 
 
-def canvas(w, h, s=4):
-	im = Image.new("RGBA", (w*CELL*s, h*CELL*s))
-	return im, ImageDraw.Draw(im)
+def raw(svg, x, y, w, h, vw, vh):
+	page.append('<svg x="%d" y="%d" width="%d" height="%d" viewBox="0 0 %g %g">%s</svg>' % (x*CELL, y*CELL, w*CELL, h*CELL, vw, vh, svg))
 
 
-DARK = (16, 16, 20, 255)
+# --- weapons and objects ---------------------------------------------------
+put(art.sniper(), 0, 0, 8, 3)
+put(art.medic(), 8, 0, 6, 4)
+put(art.remote(), 14, 0, 3, 4, angle=16)
+put(art.support(), 17, 0, 6, 4)
+put(art.chemist(), 23, 0, 6, 4)
+put(art.assault(), 0, 4, 6, 4)
+put(art.turret_head(), 6, 4, 5, 4)
+put(art.turret_legs(), 11, 4, 5, 2.45, pad=4, align=1)
+put(art.mine(), 16, 4, 3, 2.72, pad=4, align=1)
+put(art.crate(), 19, 4, 4, 4)
+put(art.hammer(), 23, 4, 4, 3)
+put(art.pistol(), 27, 4, 4, 2)
+put(art.blob(), 0, 8, 3, 2)
+put(art.puddle(), 3, 8, 6, 2, pad=3, stretch=True)
+put(art.cross_shape(), 9, 8, 2, 2)
+put(art.bullet(), 0, 10, 2, 2)
+put(art.cross_shape(), 2, 10, 2, 2)
+put(art.turret(), 4, 10, 2, 2)
+put(art.mine(), 6, 10, 2, 2)
+put(art.drop(), 8, 10, 2, 2)
 
-# --- weapons ---------------------------------------------------------------
-sniper = cut(ARMES, (28, 260, 474, 418), holes=[(107, 110), (128, 108)], erase=[(308, 80, 446, 158)])
-medic = cut(ARMES, (524, 283, 722, 416), holes=[(63, 76)])
-turret = cut(ARMES, (1000, 254, 1197, 432), holes=())
-remote = cut(ARMES, (1282, 295, 1398, 438))
-launcher = cut(ARMES, (30, 602, 242, 738))
-toxic = cut(ARMES, (524, 582, 748, 738), solid_ellipse=(210, 85, 9.5, 26))
-cannon = cut(ARMES, (984, 600, 1190, 734), solid_ellipse=(177, 48, 18.5, 41))
-hammer = rot(cut(ARMES, (822, 858, 945, 980)), -47)
-pistol = rot(cut(ARMES, (1165, 865, 1268, 970)), -15)
-mine = cut(RESUME, (512, 1024, 612, 1124))
-crate = cut(RESUME, (36, 1012, 172, 1146))
-
-put(sniper, 0, 0, 8, 3)
-put(medic, 8, 0, 6, 4)
-put(remote, 14, 0, 3, 4)
-put(rot(launcher, -8), 17, 0, 6, 4)
-put(toxic, 23, 0, 6, 4)
-put(rot(cannon, -8), 0, 4, 6, 4)
-# the turret is split so that the head can aim on its own
-neck = int(turret.height*.655)
-head = turret.crop((0, 0, turret.width, neck))
-legs = turret.crop((0, neck-int(turret.height*.03), turret.width, turret.height))
-put(head, 6, 4, 5, 4)
-put(trim(legs), 11, 4, 5, 3)
-put(mine, 16, 4, 3, 3)
-put(crate, 19, 4, 4, 4)
-put(hammer, 23, 4, 4, 3)
-put(pistol, 27, 4, 4, 2)
-
-# --- effects ---------------------------------------------------------------
-put(cut(ARMES, (816, 606, 912, 680), by_saturation=True), 0, 8, 3, 2)
-put(cut(ARMES, (782, 680, 954, 742), by_saturation=True), 3, 8, 6, 2, stretch=True)
+# --- light effects, white, the game gives them their colour -----------------
 
 
-def cross(d, cx, cy, r, t, fill):
-	d.rounded_rectangle((cx-r, cy-t, cx+r, cy+t), t*.35, fill=fill)
-	d.rounded_rectangle((cx-t, cy-r, cx+t, cy+r), t*.35, fill=fill)
+def fade(i, stops, more=""):
+	return '<radialGradient id="%s" %s>%s</radialGradient>' % (i, more, "".join('<stop offset="%g" stop-color="#fff" stop-opacity="%g"/>' % s for s in stops))
 
 
-def heal_cross(size=256):
-	im = Image.new("RGBA", (size, size))
-	d = ImageDraw.Draw(im)
-	c = size/2
-	cross(d, c, c, size*.46, size*.20, (60, 214, 150, 255))
-	cross(d, c, c, size*.38, size*.12, (240, 255, 248, 255))
-	return im
+soft = [(k/16, max(0, (math.exp(-(k/16)**2*4.2)-math.exp(-4.2))/(1-math.exp(-4.2)))) for k in range(17)]
+raw('<defs>%s</defs><circle cx="50" cy="50" r="48" fill="url(#glow)"/>' % fade("glow", soft), 24, 13, 4, 4, 100, 100)
+raw('<defs>%s</defs><circle cx="50" cy="50" r="48" fill="url(#ring)"/>' % fade("ring", ((0, 0), (.45, 0), (.70, .10), (.82, .42), (.88, 1), (.915, .9), (.95, .25), (1, 0))), 28, 13, 4, 4, 100, 100)
+rays = "".join('<path d="M50 50L%.2f %.2fL%.2f %.2fZ"/>' % (50+60*math.cos(a-w), 50+60*math.sin(a-w), 50+60*math.cos(a+w), 50+60*math.sin(a+w))
+	for a, w in ((k*math.pi/7, (.10, .055)[k % 2]) for k in range(14)))
+raw('<defs>%s</defs><g fill="url(#rays)">%s</g>' % (fade("rays", ((0, .9), (.25, .62), (.6, .26), (1, 0)), 'gradientUnits="userSpaceOnUse" cx="50" cy="50" r="48"'), rays), 25, 8, 4, 4, 100, 100)
+star = "".join('<path d="M50 50m%.2f %.2fL%.2f %.2fL%.2f %.2fZ"/>' % (7*math.cos(a-1.4), 7*math.sin(a-1.4), 50+r*math.cos(a), 50+r*math.sin(a), 50+7*math.cos(a+1.4), 50+7*math.sin(a+1.4))
+	for a, r in ((k*math.pi/5+(.12, -.1, .05)[k % 3], (47, 27, 39, 24)[k % 4]) for k in range(10)))
+raw('<defs>%s%s</defs><circle cx="50" cy="50" r="34" fill="url(#fglow)"/><g fill="url(#flash)">%s</g>' % (fade("fglow", [(o, a*.8) for o, a in soft]),
+	fade("flash", ((0, 1), (.5, .95), (1, .25)), 'gradientUnits="userSpaceOnUse" cx="50" cy="50" r="48"'), star), 15, 10, 3, 3, 100, 100)
+raw('<defs>%s</defs><ellipse cx="96" cy="32" rx="92" ry="24" fill="url(#spark)"/><path d="M8 32Q96 22 184 32Q96 42 8 32Z" fill="#fff"/>' % fade("spark", [(o, a*.65) for o, a in soft]), 18, 10, 3, 1, 192, 64)
+raw('<defs><linearGradient id="beam" x2="0" y2="1">%s</linearGradient></defs><rect y="3" width="192" height="58" fill="url(#beam)"/>' % "".join(
+	'<stop offset="%g" stop-color="#fff" stop-opacity="%g"/>' % ((k+16)/32, soft[abs(k)][1]) for k in range(-16, 17)), 18, 11, 3, 1, 192, 64)
+raw('<defs>%s</defs><ellipse cx="128" cy="32" rx="126" ry="28" fill="url(#flare)"/><path d="M4 32Q128 27 252 32Q128 37 4 32Z" fill="#fff"/>' % fade("flare", [(o, a**2) for o, a in soft]), 25, 12, 4, 1, 256, 64)
+raw('<path d="M14 34L28 12L50 24L46 46L26 52Z" fill="#8b93a4" stroke="#0b0d14" stroke-width="6" stroke-linejoin="round"/><path d="M22 32L30 19L41 25" stroke="#fff" stroke-width="4" fill="none" opacity=".8"/>', 18, 12, 1, 1, 64, 64)
+raw('<defs>%s</defs><ellipse cx="64" cy="32" rx="62" ry="26" fill="url(#shadow)"/>' % fade("shadow", soft), 19, 12, 2, 1, 128, 64)
+raw('<defs>%s</defs><circle cx="64" cy="64" r="52" fill="url(#bubble)"/><circle cx="64" cy="64" r="51" fill="none" stroke="#fff" stroke-width="6" opacity=".9"/><ellipse cx="44" cy="40" rx="15" ry="9" fill="#fff" transform="rotate(-40 44 40)"/><path d="M92 88q-10 12 -24 14" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".7"/>' % fade("bubble", ((0, .10), (.6, .18), (1, .55))), 29, 8, 2, 2, 128, 128)
+# smoke: soft balls which are lighter at the top
+for n, (x, balls) in enumerate(((21, ((96, 96, 54), (60, 84, 38), (130, 78, 42), (70, 126, 40), (128, 124, 42), (98, 58, 36))),
+		(29, ((92, 100, 52), (56, 104, 34), (136, 106, 36), (74, 66, 40), (120, 68, 44), (100, 138, 36))))):
+	raw('<defs><filter id="s%d" x="-20%%" y="-20%%" width="140%%" height="140%%"><feGaussianBlur stdDeviation="5"/></filter><linearGradient id="sg%d" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#a9afbd"/></linearGradient></defs><g filter="url(#s%d)" opacity=".9">%s</g>' % (
+		n, n, n, "".join('<circle cx="%d" cy="%d" r="%d" fill="url(#sg%d)"/>' % (b+(n,)) for b in balls)), x, 10, 3, 3, 192, 192)
+
+# the shock wave: a crescent with thin lines behind it
+def crescent(r, thick, angle):
+	a = math.radians(angle)
+	x0, y0, inner = r*math.cos(a), r*math.sin(a), r*1.0
+	return 'M%.1f %.1fA%.1f %.1f 0 0 1 %.1f %.1fA%.1f %.1f 0 0 0 %.1f %.1fZ' % (x0, 128-y0, inner, inner, x0, 128+y0, inner+thick*2.4, inner+thick*2.4, x0, 128-y0)
 
 
-put(heal_cross(), 9, 8, 2, 2, pad=2)
-
-im, d = canvas(2, 4)
-for r, t, col in ((1.0, .13, (92, 190, 255, 235)), (.86, .07, (205, 240, 255, 255)), (.70, .05, (120, 205, 255, 150))):
-	R = 62*4*r
-	box = (-R*1.02+4*2, 64*4-R, R*.98, 64*4+R)
-	d.arc(box, -62, 62, fill=col, width=int(R*t))
-put(im, 11, 8, 2, 4, pad=0)
+raw('<defs><filter id="wb" x="-50%%" y="-20%%" width="200%%" height="140%%"><feGaussianBlur stdDeviation="6"/></filter></defs><g transform="translate(0 0)">'
+	'<path d="%s" fill="#3aa0ff" filter="url(#wb)" opacity=".95"/><path d="%s" fill="#8fd2ff"/><path d="%s" fill="#fff"/><path d="%s" fill="#bfe6ff" opacity=".55"/><path d="%s" fill="#bfe6ff" opacity=".35"/></g>' % (
+	crescent(112, 26, 66), crescent(112, 20, 64), crescent(114, 9, 56), crescent(88, 8, 56), crescent(66, 6, 52)), 11, 8, 2, 4, 128, 256)
 
 # --- cursors ---------------------------------------------------------------
-RED, GREEN, ORANGE, YELLOW, LIME, BLUE = (240, 52, 60, 255), (70, 220, 140, 255), (255, 145, 40, 255), (255, 205, 50, 255), (130, 225, 40, 255), (85, 175, 255, 255)
-COLORS = (RED, GREEN, ORANGE, YELLOW, LIME, BLUE)
-for i, col in enumerate(COLORS):
-	im, d = canvas(2, 2)
-	c = 128
-	for grow, colour in ((13, DARK), (0, col)):
-		if i == 0:  # scope: ring and fine cross with an open centre
-			d.ellipse((22-grow, 22-grow, 234+grow, 234+grow), outline=colour, width=16+2*grow)
-			for a, b in (((34, c), (96, c)), ((160, c), (222, c)), ((c, 34), (c, 96)), ((c, 160), (c, 222))):
-				d.line((a, b), fill=colour, width=10+2*grow)
-			d.ellipse((c-8-grow/2, c-8-grow/2, c+8+grow/2, c+8+grow/2), fill=colour)
-		elif i == 1:
-			cross(d, c, c, 50+grow, 16+grow, colour)
-			d.arc((26-grow, 26-grow, 230+grow, 230+grow), 20-grow/2.2, 70+grow/2.2, colour, 22+2*grow)
-			d.arc((26-grow, 26-grow, 230+grow, 230+grow), 110-grow/2.2, 160+grow/2.2, colour, 22+2*grow)
-			d.arc((26-grow, 26-grow, 230+grow, 230+grow), 200-grow/2.2, 250+grow/2.2, colour, 22+2*grow)
-			d.arc((26-grow, 26-grow, 230+grow, 230+grow), 290-grow/2.2, 340+grow/2.2, colour, 22+2*grow)
-		else:
-			# the push cannon has a wave to both sides, the others 3 to 5 arcs
-			n = {2: 4, 3: 3, 4: 5, 5: 2}[i]
-			for k in range(n):
-				s = 360/n*k-90+{2: 45, 5: 90}.get(i, 0)
-				d.arc((26-grow, 26-grow, 230+grow, 230+grow), s-110/n-grow/2.2, s+110/n+grow/2.2, colour, 24+2*grow)
-				if i == 5:
-					d.arc((68-grow, 68-grow, 188+grow, 188+grow), s-40-grow/1.2, s+40+grow/1.2, colour, 18+2*grow)
-			d.ellipse((c-15-grow, c-15-grow, c+15+grow, c+15+grow), fill=colour)
-	put(im, 13+2*i, 8, 2, 2, pad=1)
-
-# --- ammo icons ------------------------------------------------------------
-im, d = canvas(2, 2)
-for g, cbody, ctip in ((12, DARK, DARK), (0, (242, 176, 46, 255), (255, 214, 96, 255))):
-	d.rounded_rectangle((86-g, 96-g, 170+g, 222+g), 10, fill=cbody)
-	d.pieslice((86-g, 24-g, 170+g, 170+g), 180, 360, fill=ctip)
-d.rectangle((86, 186, 170, 198), fill=(150, 98, 20, 255))
-put(im, 0, 10, 2, 2, pad=1)
-put(heal_cross(), 2, 10, 2, 2)
-put(turret, 4, 10, 2, 2)
-put(mine, 6, 10, 2, 2)
-im, d = canvas(2, 2)
-for g, col in ((12, (28, 70, 14, 255)), (0, (120, 214, 36, 255))):
-	d.ellipse((60-g, 96-g, 196+g, 232+g), fill=col)
-	d.polygon(((128, 14-g*1.5), (66-g, 140), (190+g, 140)), fill=col)
-d.ellipse((92, 140, 122, 184), fill=(214, 255, 150, 255))
-put(im, 8, 10, 2, 2, pad=1)
-im, d = canvas(2, 2)
-for g, col in ((10, (14, 40, 78, 255)), (0, (100, 195, 255, 255))):
-	for k, r in enumerate((60, 120, 180)):
-		d.arc((30-r, 128-r, 30+r, 128+r), -40-g/4, 40+g/4, fill=col, width=26+2*g)
-put(im, 13, 10, 2, 2, pad=1)
-
-# --- HUD tiles and class symbols -------------------------------------------
+COLORS = ("#ff3a42", "#3fe89a", "#ff9430", "#ffd23a", "#8cf02e", "#5cb8ff")
 
 
-def rounded(im, radius):
-	im = im.resize((im.width*4, im.height*4), Image.LANCZOS).convert("RGBA")
-	mask = Image.new("L", im.size)
-	ImageDraw.Draw(mask).rounded_rectangle((0, 0, im.width-1, im.height-1), radius*4, fill=255)
-	im.putalpha(mask)
-	return im
+def arc(r, a0, a1):
+	a0, a1 = math.radians(a0), math.radians(a1)
+	return "M%.2f %.2fA%g %g 0 0 1 %.2f %.2f" % (50+r*math.cos(a0), 50+r*math.sin(a0), r, r, 50+r*math.cos(a1), 50+r*math.sin(a1))
 
 
-TILES = ((51, 867, 138, 939), (163, 867, 254, 939), (278, 867, 371, 939), (395, 867, 491, 939), (521, 867, 621, 939), (650, 867, 746, 939))
-for i, box in enumerate(TILES):
-	put(rounded(ARMES.crop(box), 11), 4*i, 13, 4, 3, pad=2, stretch=True)
-BADGES = ((36, 202, 85, 248), (524, 202, 573, 248), (993, 202, 1042, 248), (38, 530, 88, 575), (524, 530, 573, 575), (992, 530, 1041, 575))
-for i, box in enumerate(BADGES):
-	put(rounded(ARMES.crop(box), 11), 2*i, 16, 2, 2, pad=2, stretch=True)
+for i, colour in enumerate(COLORS):
+	if i == 0: # scope: ring and fine cross with an open centre
+		lines = (("M50 11A39 39 0 1 1 49.99 11", 6), ("M50 14V36M50 64V86M14 50H36M64 50H86", 4))
+	elif i == 1:
+		lines = ((" ".join(arc(38, k*90+20, k*90+70) for k in range(4)), 8), ("M50 32V68M32 50H68", 11))
+	else:
+		n = {2: 4, 3: 3, 4: 5, 5: 2}[i]
+		start = [360/n*k-90+{2: 45, 5: 90}.get(i, 0) for k in range(n)]
+		lines = ((" ".join(arc(38, s-110/n, s+110/n) for s in start), 8.5),)
+		if i == 5: # the push cannon has a wave to both sides
+			lines += ((" ".join(arc(23, s-40, s+40) for s in start), 7),)
+	s = ""
+	for grow, c in ((8, art.OUT), (0, colour)):
+		for path, width in lines:
+			s += '<path d="%s" fill="none" stroke="%s" stroke-width="%g" stroke-linecap="round"/>' % (path, c, width+grow)
+		if i != 1:
+			s += '<circle cx="50" cy="50" r="%g" fill="%s"/>' % ((3.4 if i == 0 else 6)+grow/2, c)
+	raw(s, 13+2*i, 8, 2, 2, 100, 100)
+raw('<g fill="none" stroke-linecap="round"><g stroke="%s" stroke-width="20"><path d="M30 34q12 16 0 32M52 22q22 28 0 56M74 12q30 38 0 76"/></g><g stroke="#64c3ff" stroke-width="11"><path d="M30 34q12 16 0 32M52 22q22 28 0 56M74 12q30 38 0 76"/></g></g>' % art.OUT, 13, 10, 2, 2, 100, 100)
 
-atlas.save(os.path.join(ROOT, "datasrc", "annoeulan.png"), optimize=True)
+# --- HUD tiles, class symbols and the big pictures of the class menu --------
+WEAPONS = (art.sniper, art.medic, art.turret, art.support, art.chemist, art.assault)
+for i, weapon in enumerate(WEAPONS):
+	c = art.CLASS_COLOURS[i]
+	x, y = 4*i*CELL, 13*CELL
+	page.append('<defs><radialGradient id="tile%d" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="%s"/><stop offset=".6" stop-color="%s"/><stop offset="1" stop-color="%s"/></radialGradient></defs>' % (i, *c)+
+		'<rect x="%d" y="%d" width="248" height="184" rx="34" fill="url(#tile%d)"/><rect x="%d" y="%d" width="238" height="174" rx="30" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="4"/>' % (x+4, y+4, i, x+9, y+9))
+	put(weapon(), 4*i, 13, 4, 3, pad=13, angle=(-24, -8, 0, -8, -6, -6)[i])
+	put(art.badge(i), 2*i, 16, 2, 2, pad=2)
+	put(weapon(), 10*(i % 3), 18+7*(i//3), 10, 7, pad=10)
+
+with tempfile.TemporaryDirectory() as tmp:
+	html, png = os.path.join(tmp, "atlas.html"), os.path.join(tmp, "atlas.png")
+	size = 32*CELL
+	with open(html, "w") as f:
+		f.write('<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" style="display:block">%s</svg>' % (size, size, "".join(page)))
+	subprocess.run([CHROMIUM, "--headless", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1", "--default-background-color=00000000",
+		"--window-size=%d,%d" % (size, size), "--screenshot="+png, "file://"+html], check=True, stderr=subprocess.DEVNULL)
+	atlas = Image.open(png).convert("RGBA")
+	assert atlas.size == (size, size)
+	save_fast(atlas, os.path.join(ROOT, "datasrc", "annoeulan.png"))
 
 # --- logo ------------------------------------------------------------------
 logo = cut(BANNER, (40, 200, 985, 506), limit=62, scale=2, holes=[(285, 210), (310, 209), (378, 196), (478, 190), (635, 198), (770, 222), (775, 221), (408, 197), (300, 212), (285, 212)])

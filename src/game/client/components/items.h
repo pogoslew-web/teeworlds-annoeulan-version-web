@@ -7,6 +7,9 @@
 class CItems : public CComponent
 {
 	void RenderProjectile(const CNetObj_Projectile *pCurrent, int ItemID);
+	void AeGlow(vec2 Pos, float Size, vec3 Color, float Strength);
+	void AeShadow(vec2 Pos, float Width);
+	void AeBeam(vec2 From, vec2 To, float Width0, float Width1, vec3 Color, float Strength, float Alpha);
 	void RenderAeTurret(const CNetObj_AeTurret *pPrev, const CNetObj_AeTurret *pCurrent);
 	void RenderAeMine(const CNetObj_AeMine *pPrev, const CNetObj_AeMine *pCurrent, int ItemID);
 	void RenderAeCloud(const CNetObj_AeCloud *pCurrent, int ItemID);

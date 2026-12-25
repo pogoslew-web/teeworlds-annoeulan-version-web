@@ -328,6 +328,7 @@ public:
 	class CStats *m_pStats;
 	class CItems *m_pItems;
 	class CAeClassMenu *m_pAeClassMenu;
+	class CAeEffects *m_pAeEffects;
 	class CAeTour *m_pAeTour;
 	class CMapLayers *m_pMapLayersBackGround;
 	class CMapLayers *m_pMapLayersForeGround;

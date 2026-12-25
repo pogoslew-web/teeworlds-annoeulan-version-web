@@ -24,6 +24,7 @@
 #include "gameclient.h"
 
 #include "components/ae_classmenu.h"
+#include "components/ae_effects.h"
 #include "components/ae_tour.h"
 #include "components/binds.h"
 #include "components/broadcast.h"
@@ -113,6 +114,7 @@ static CScoreboard gs_Scoreboard;
 static CSounds gs_Sounds;
 static CEmoticon gs_Emoticon;
 static CAeClassMenu gs_AeClassMenu;
+static CAeEffects gs_AeEffects;
 static CAeTour gs_AeTour;
 static CDamageInd gsDamageInd;
 static CVoting gs_Voting;
@@ -250,6 +252,7 @@ void CGameClient::OnConsoleInit()
 	m_pMapLayersForeGround = &::gs_MapLayersForeGround;
 	m_pStats = &::gs_Stats;
 	m_pAeClassMenu = &::gs_AeClassMenu;
+	m_pAeEffects = &::gs_AeEffects;
 	m_pAeTour = &::gs_AeTour;
 
 	// make a list of all the systems, make sure to add them in the corrent render order
@@ -271,6 +274,7 @@ void CGameClient::OnConsoleInit()
 	m_All.Add(&gs_Players);
 	m_All.Add(&gs_MapLayersForeGround);
 	m_All.Add(&m_pParticles->m_RenderExplosions);
+	m_All.Add(m_pAeEffects);
 	m_All.Add(&gs_NamePlates);
 	m_All.Add(&m_pParticles->m_RenderGeneral);
 	m_All.Add(m_pDamageind);
@@ -1124,6 +1128,7 @@ void CGameClient::ProcessEvents()
 		{
 			CNetEvent_SoundWorld *ev = (CNetEvent_SoundWorld *)pData;
 			m_pSounds->PlayAt(CSounds::CHN_WORLD, ev->m_SoundID, 1.0f, vec2(ev->m_X, ev->m_Y));
+			m_pAeEffects->WorldSound(ev->m_SoundID, vec2(ev->m_X, ev->m_Y));
 		}
 	}
 }

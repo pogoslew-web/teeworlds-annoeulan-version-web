@@ -17,7 +17,6 @@ public:
 	virtual void OnRender();
 
 	void BulletTrail(vec2 Pos);
-	void AeToxicDrop(vec2 Pos, vec2 Vel, float Amount); // class mode
 	void SmokeTrail(vec2 Pos, vec2 Vel);
 	void SkidTrail(vec2 Pos, vec2 Vel);
 	void Explosion(vec2 Pos);

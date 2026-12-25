@@ -1468,6 +1468,8 @@ if(CLIENT)
     component.h
     components/ae_classmenu.cpp
     components/ae_classmenu.h
+    components/ae_effects.cpp
+    components/ae_effects.h
     components/ae_tour.cpp
     components/ae_tour.h
     components/binds.cpp

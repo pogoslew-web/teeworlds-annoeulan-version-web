@@ -327,6 +327,14 @@ void CCommandProcessorFragment_OpenGL::Cmd_Texture_Create(const CCommandBuffer::
 		unsigned char *pTexels = (unsigned char *)pTexData;
 		for(int i = 0; i < Width * Height; ++i)
 		{
+			// most pixels are fully visible or fully transparent, this makes the start of the game faster
+			if(pTexels[i*4+3] == 255)
+				continue;
+			if(pTexels[i*4+3] == 0)
+			{
+				pTexels[i*4+0] = pTexels[i*4+1] = pTexels[i*4+2] = 0;
+				continue;
+			}
 			const float a = (pTexels[i*4+3]/255.0f);
 			pTexels[i*4+0] = (unsigned char)(pTexels[i*4+0] * a);
 			pTexels[i*4+1] = (unsigned char)(pTexels[i*4+1] * a);
@@ -367,7 +375,11 @@ void CCommandProcessorFragment_OpenGL::Cmd_Texture_Create(const CCommandBuffer::
 		{
 			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 			if(pCommand->m_Flags&CCommandBuffer::TEXTFLAG_LINEARMIPMAPS)
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+			{
+				// smooth between the mipmaps, a bit sharper than the default
+				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+				glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, -0.5f);
+			}
 			else
 				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST);
 			glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);

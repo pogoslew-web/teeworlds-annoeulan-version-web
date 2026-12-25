@@ -104,6 +104,8 @@ Où est quoi
 - `src/game/server/ae_bots.cpp`, `ae_nav.cpp` : les bots et leurs chemins ;
   `gamemodes/zone.cpp` : le mode ZONE ; `src/game/ae_zone.h` : forme de la zone.
 - `src/game/client/components/ae_classmenu.cpp` : menu des classes.
+- `src/game/client/components/ae_effects.cpp` : lueurs, étincelles, fumée et débris des
+  armes ; 768 particules au plus, dessinées en une seule fois.
 - `src/game/client/components/menus_aeserver.cpp` : fenêtre du serveur ; elle pilote
   `teeworlds_srv` par un tube privé (`src/engine/shared/ae_process.cpp`).
 - `src/game/ae_tournament.cpp` : règles, points et fichier du tournoi ;
@@ -113,7 +115,9 @@ Où est quoi
   `menus_start.cpp` : accueil ; `menus_aelan.cpp` : parties de la LAN.
 - `scripts/annoeulan_maps.py` : fabrique les trois cartes du mod.
 - `scripts/annoeulan_sounds.py` : fabrique les sons.
-- `scripts/annoeulan_assets.py` : découpe les dessins depuis `other/annoeulan/`.
+- `scripts/annoeulan_art.py` : dessins vectoriels des armes, objets et icônes.
+- `scripts/annoeulan_assets.py` : en fait la planche `datasrc/annoeulan.png` (2048×2048,
+  avec les images de lumière) ; demande Chromium, Pillow et numpy.
 - `scripts/annoeulan_test.sh` : tests automatiques (classes, bots, zone, récompenses,
   tournois complets avec une panne au milieu).
 - `scripts/annoeulan_package.sh` : zip portable Windows.

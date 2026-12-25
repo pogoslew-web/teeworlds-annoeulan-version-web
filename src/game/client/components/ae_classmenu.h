@@ -20,6 +20,7 @@ class CAeClassMenu : public CComponent
 	bool Available() const;
 	bool Full(int Class) const;
 	void Select(int Class);
+	void RenderWeapon(int Class, vec2 Center, float Scale, float Time, float Lift);
 
 public:
 	CAeClassMenu();
