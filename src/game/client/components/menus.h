@@ -715,6 +715,7 @@ private:
 	int AeImageButton(CButtonContainer *pBC, const char *pText, const CUIRect *pRect, const char *pImageName, vec4 Color, float Size);
 	void AeSetupPage(CUIRect View);
 	void AeRunningPage(CUIRect View);
+	void AeMapFilters(CUIRect *pView, int Mode);
 	void AeMapList(CUIRect View, int List, int Mode, char *pSelected);
 	void AePort(const CUIRect *pRect);
 	void AeRunningHead(CUIRect Head, const char *pIcon, const char *pState, vec4 Color, const char *pText);

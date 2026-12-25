@@ -37,6 +37,7 @@
 #if defined(CONF_FAMILY_WINDOWS)
 	#define WIN32_LEAN_AND_MEAN
 	#include <windows.h>
+	#include <mmsystem.h>
 #endif
 
 /*static const char *StrLtrim(const char *pStr)
@@ -1570,7 +1571,13 @@ int CServer::Run()
 			}
 
 			// wait for incomming data
-			m_NetServer.Wait(5);
+			// but never miss the beginning of the next tick
+			int WaitTime = 5;
+#if defined(CONF_AE_SELFTEST)
+			if(!getenv("AE_SELFTEST") && !getenv("AE_TOURTEST"))
+#endif
+				WaitTime = clamp((int)(((TickStartTime(m_CurrentGameTick+1)-time_get())*1000+time_freq()-1)/time_freq()), 1, 5);
+			m_NetServer.Wait(WaitTime);
 		}
 	}
 	// disconnect all clients on shutdown
@@ -1956,6 +1963,11 @@ int main(int argc, const char **argv) // ignore_convention
 			break;
 		}
 	}
+
+#if defined(CONF_FAMILY_WINDOWS)
+	// otherwise Windows can wait 15 ms instead of one, the ticks would come too late
+	timeBeginPeriod(1);
+#endif
 
 	if(secure_random_init() != 0)
 	{

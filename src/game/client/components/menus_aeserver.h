@@ -41,9 +41,24 @@ struct CAeServerMode
 
 extern const CAeServerMode gs_aAeServerModes[NUM_MODES];
 
+enum
+{
+	NUM_MAP_THEMES=5, // the last one is unknown
+
+	MAP_FILTER_ORIGIN=0,
+	MAP_FILTER_SIZE,
+	MAP_FILTER_THEME,
+	MAP_FILTER_TYPE,
+	NUM_MAP_FILTERS,
+};
+
 struct CAeServerMap
 {
-	char m_aName[64];
+	char m_aName[64]; // of the file
+	char m_aTitle[80]; // for people
+	bool m_Custom;
+	int m_Theme;
+	int m_Size; // 0 = small, 2 = big
 	bool m_Loaded;
 	bool m_Valid;
 	bool m_Flags; // has both flag stands
@@ -52,7 +67,7 @@ struct CAeServerMap
 	int m_CardID;
 	int m_RotationID;
 
-	bool operator<(const CAeServerMap &Other) const { return str_comp_nocase(m_aName, Other.m_aName) < 0; }
+	bool operator<(const CAeServerMap &Other) const { return str_comp_nocase(m_aTitle, Other.m_aTitle) < 0; }
 };
 
 struct CAeServerPlayer
@@ -101,6 +116,7 @@ struct CAeServerWindow
 	// maps
 	CAeServerMap m_aMaps[MAX_MAPS];
 	int m_NumMaps;
+	int m_aMapFilter[NUM_MAP_FILTERS]; // 0 = all
 	int m_NextLoad;
 
 	// running server

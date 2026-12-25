@@ -254,7 +254,8 @@ void CSkins::OnInit()
 		char aBuf[64];
 		str_format(aBuf, sizeof(aBuf), "skins/%s", ms_apSkinPartNames[p]);
 		m_ScanningPart = p;
-		Storage()->ListDirectory(IStorage::TYPE_ALL, aBuf, SkinPartScan, this);
+		if(!Config()->m_ClAeServerUi) // nobody is shown in the server window
+			Storage()->ListDirectory(IStorage::TYPE_ALL, aBuf, SkinPartScan, this);
 
 		// add dummy skin part
 		if(!m_aaSkinParts[p].size())
@@ -288,7 +289,8 @@ void CSkins::OnInit()
 
 	// load skins
 	m_aSkins.clear();
-	Storage()->ListDirectory(IStorage::TYPE_ALL, "skins", SkinScan, this);
+	if(!Config()->m_ClAeServerUi)
+		Storage()->ListDirectory(IStorage::TYPE_ALL, "skins", SkinScan, this);
 	m_pClient->m_pMenus->RenderLoading(5);
 
 	// add dummy skin

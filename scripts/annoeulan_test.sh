@@ -31,6 +31,11 @@ run tdm ctf5 0 1
 run ctf ctf5 0 1
 run lms lms1 1 1
 run lts lms1 1 1
+# every map is good for every mode without flags
+run dm ctf5 1 4
+run tdm ctf6 1 4
+run lms ctf2 1 1
+run lts ctf7 1 1
 
 # whole tournaments: the server crashes in the middle and goes on
 tour() # formula, teams, matches
@@ -54,4 +59,4 @@ tour 1 2 0
 tour 2 4 5
 wait
 grep "SELFTEST FAIL\|SELFTEST RESULT\|runtime error\|AddressSanitizer" test_*.log
-[ "$(grep -l 'exit code 0$' test_*.log | wc -l)" = 24 ] && echo "ALL OK" || { echo "FAILED"; exit 1; }
+[ "$(grep -l 'exit code 0$' test_*.log | wc -l)" = 28 ] && echo "ALL OK" || { echo "FAILED"; exit 1; }

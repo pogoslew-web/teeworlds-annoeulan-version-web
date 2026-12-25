@@ -119,11 +119,22 @@ LE TOURNOI (16 joueurs au maximum)
     "Reprendre le tournoi".
   - Fais un petit essai avec quelques joueurs avant le jour J.
 
-LES CARTES ANNOEULAN
+LES CARTES
+  Toutes les cartes se jouent dans tous les modes. Seule la capture du drapeau (CTF)
+  demande une carte avec deux drapeaux.
+  Filtres au-dessus de la liste : originales ou custom, taille, décor, arènes ou cartes
+  avec drapeaux.
+
+  Les trois cartes AnnoeuLan (custom), et les modes pour lesquels elles sont faites :
   Givrefolie   neige et grotte glacée          DM, TDM, ZONE
   Cactorama    canyon et mines du désert       DM, TDM, ZONE
   Lianapolis   deux temples dans la jungle     CTF, ZONE
-  Les cartes d'origine de Teeworlds sont toujours là.
+
+  Les cartes d'origine de Teeworlds ont maintenant un nom (le fichier ne change pas) :
+  dm1 Verdurette     dm7 Luciolia       ctf1 Herbeval     ctf5 Nuagîles
+  dm2 Taupinia       dm8 Crevaglace     ctf2 Glacefort    ctf6 Piranhia
+  dm3 Frimabourg     dm9 Mygalia        ctf3 Sablenuit    ctf7 Prairivale
+  dm6 Sablopuits     lms1 Survival      ctf4 Ravinelle    ctf8 Lunaliane
 
 LA FENÊTRE DU SERVEUR
   Avant la partie : mode de jeu, première carte, cartes suivantes (cases cochées), nom,
@@ -132,6 +143,7 @@ LA FENÊTRE DU SERVEUR
   Pendant la partie : adresse du serveur, joueurs connectés, changement de carte,
   bots, nouvelle partie, exclusion d'un joueur, arrêt.
   D'autres cartes Teeworlds 0.7 peuvent être ajoutées dans "data\maps".
+  Elles apparaissent avec la marque "custom".
   Les joueurs peuvent aussi voter pour changer de carte ou de mode (Échap, Voter).
 
 BON À SAVOIR

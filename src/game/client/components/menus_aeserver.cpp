@@ -27,6 +27,7 @@
 
 #include "menus.h"
 #include "menus_aeserver.h"
+#include <game/ae_maps.h>
 
 static const char *s_pServerConfig = "serveur.cfg";
 static const char *s_apBotLevels[3] = {"facile", "normal", "difficile"};
@@ -46,8 +47,19 @@ static const int s_aModeOrder[NUM_MODES] = {0, 1, 2, 5, 3, 4};
 
 bool AeFitsMode(int Mode, bool Flags)
 {
-	// the zone finds its places on every map
-	return str_comp(gs_aAeServerModes[Mode].m_pType, "zone") == 0 || Flags == (str_comp(gs_aAeServerModes[Mode].m_pType, "ctf") == 0);
+	// every map is good for every mode, only the flags need their stands
+	return Flags || str_comp(gs_aAeServerModes[Mode].m_pType, "ctf") != 0;
+}
+
+// made for this mode, these maps come first
+static bool AeMadeForMode(int Mode, const CAeServerMap *pMap)
+{
+	const char *pType = gs_aAeServerModes[Mode].m_pType;
+	if(str_comp(pType, "zone") == 0)
+		return true;
+	if(str_comp(pType, "lms") == 0 || str_comp(pType, "lts") == 0)
+		return str_startswith(pMap->m_aName, "lms") != 0;
+	return pMap->m_Flags == (str_comp(pType, "ctf") == 0);
 }
 
 //////////////////////////////////////////////////
@@ -312,7 +324,7 @@ static bool AeSaveChoices(CAeServerWindow *p, IStorage *pStorage, const CAeTourn
 		for(int i = 0; i < p->m_NumMaps; i++)
 			if(InRotation(p->m_aaRotation[Mode], p->m_aMaps[i].m_aName))
 			{
-				str_format(aBuf, sizeof(aBuf), "add_vote \"Carte %s\" \"change_map %s\"", p->m_aMaps[i].m_aName, p->m_aMaps[i].m_aName);
+				str_format(aBuf, sizeof(aBuf), "add_vote \"Carte %s\" \"change_map %s\"", str_length(p->m_aMaps[i].m_aTitle) < 50 ? p->m_aMaps[i].m_aTitle : p->m_aMaps[i].m_aName, p->m_aMaps[i].m_aName);
 				WriteLine(File, aBuf);
 			}
 	}
@@ -363,6 +375,9 @@ static int AeMapScan(const char *pName, int IsDir, int DirType, void *pUser)
 		if(str_comp(p->m_aMaps[i].m_aName, Map.m_aName) == 0)
 			return 0;
 
+	AeMapName(Map.m_aTitle, sizeof(Map.m_aTitle), Map.m_aName);
+	Map.m_Custom = AeMapIsCustom(Map.m_aName);
+
 	// keep the list sorted
 	int Pos = p->m_NumMaps++;
 	for(; Pos > 0 && Map < p->m_aMaps[Pos-1]; Pos--)
@@ -377,7 +392,7 @@ struct CAeMapColors
 	vec3 m_SkyTop, m_SkyBottom, m_Ground, m_Surface;
 };
 
-static CAeMapColors AeMapColors(IEngineMap *pFile)
+static CAeMapColors AeMapColors(IEngineMap *pFile, int *pTheme)
 {
 	static const struct { const char *m_pImage; CAeMapColors m_Colors; } s_aThemes[] = {
 		{"grass_main", {vec3(0.42f, 0.62f, 0.85f), vec3(0.72f, 0.85f, 0.96f), vec3(0.50f, 0.33f, 0.18f), vec3(0.42f, 0.74f, 0.16f)}},
@@ -409,6 +424,7 @@ static CAeMapColors AeMapColors(IEngineMap *pFile)
 				BestCount = aCount[t];
 			}
 	}
+	*pTheme = BestCount ? Best : (int)NUM_MAP_THEMES-1;
 	return s_aThemes[Best].m_Colors;
 }
 
@@ -438,12 +454,14 @@ static void AeLoadMap(CAeServerMap *pMap, IStorage *pStorage, IGraphics *pGraphi
 		// leave out the solid border
 		int x0 = w, y0 = h, x1 = -1, y1 = -1;
 		bool Red = false, Blue = false;
+		int Room = 0;
 		for(int y = 0; y < h; y++)
 			for(int x = 0; x < w; x++)
 			{
 				const int Index = pTiles[y*w+x].m_Index;
 				if(Index == TILE_SOLID || Index == TILE_NOHOOK)
 					continue;
+				Room++;
 				x0 = min(x0, x); x1 = max(x1, x);
 				y0 = min(y0, y); y1 = max(y1, y);
 				Red |= Index == ENTITY_OFFSET+ENTITY_FLAGSTAND_RED;
@@ -453,11 +471,12 @@ static void AeLoadMap(CAeServerMap *pMap, IStorage *pStorage, IGraphics *pGraphi
 		{
 			pMap->m_Valid = true;
 			pMap->m_Flags = Red && Blue;
+			pMap->m_Size = Room < 2600 ? 0 : Room < 6000 ? 1 : 2;
 			x0 = max(x0-2, 0); x1 = min(x1+2, w-1);
 			y0 = max(y0-2, 0); y1 = min(y1+2, h-1);
 			const int mw = x1-x0+1, mh = y1-y0+1;
 			pMap->m_Aspect = mw/(float)mh;
-			const CAeMapColors Colors = AeMapColors(pFile);
+			const CAeMapColors Colors = AeMapColors(pFile, &pMap->m_Theme);
 			// two pixels for a tile, big maps are made smaller
 			const float Scale = min(2.0f, 512.0f/max(mw, mh));
 			const int tw = max(1, (int)(mw*Scale)), th = max(1, (int)(mh*Scale));
@@ -545,7 +564,7 @@ static void AeCheckMaps(CAeServerWindow *p)
 			const CAeServerMap *pMap = &p->m_aMaps[i];
 			if(!pMap->m_Valid || !AeFitsMode(m, pMap->m_Flags))
 				continue;
-			if(!pFirst)
+			if(!pFirst || str_comp(pMap->m_aName, gs_aAeServerModes[m].m_pMap) == 0)
 				pFirst = pMap;
 			Found |= str_comp(pMap->m_aName, p->m_aaMap[m]) == 0;
 			if(InRotation(p->m_aaRotation[m], pMap->m_aName) && str_length(aRotation)+str_length(pMap->m_aName)+2 < MAX_ROTATION)
@@ -745,7 +764,7 @@ static void AeUpdate(CAeServerWindow *p, IStorage *pStorage)
 	else if(str_comp(p->m_aFailure, "port") == 0)
 		str_format(p->m_aMessage, sizeof(p->m_aMessage), "Le port %d est déjà pris : un autre serveur tourne sur ce PC. Ferme-le ou change de port.", p->m_StartedPort);
 	else if(str_comp(p->m_aFailure, "map") == 0)
-		str_format(p->m_aMessage, sizeof(p->m_aMessage), "La carte %s ne peut pas être chargée. Choisis-en une autre.", p->m_aCurrentMap);
+		str_format(p->m_aMessage, sizeof(p->m_aMessage), "La carte %s ne peut pas être chargée. Choisis-en une autre.", CAeMapName(p->m_aCurrentMap).Get());
 	else
 		str_format(p->m_aMessage, sizeof(p->m_aMessage), "Le serveur s'est arrêté tout seul (code %d). Relance-le.", p->m_Process.ExitCode());
 	p->m_Stopping = false;
@@ -924,12 +943,80 @@ bool CMenus::AeBots(const CUIRect *pRect, int *pBots, int *pLevel, int Max)
 	return Bots != *pBots || Level != *pLevel;
 }
 
+static const char *s_aapFilterNames[NUM_MAP_FILTERS][NUM_MAP_THEMES+1] = {
+	{"Toutes", "Originales", "Custom"},
+	{"Taille : toutes", "Petites", "Moyennes", "Grandes"},
+	{"Décor : tous", "Prairie", "Neige", "Désert", "Jungle", "Autre décor"},
+	{"Type : tous", "Arènes", "Avec drapeaux"},
+};
+
+// Ignore: a filter which doesn't count
+static bool AeFilterMap(const CAeServerWindow *p, const CAeServerMap *pMap, int Mode, int Ignore = -1)
+{
+	if(!pMap->m_Valid || !AeFitsMode(Mode, pMap->m_Flags))
+		return false;
+	const int aValues[NUM_MAP_FILTERS] = {pMap->m_Custom, pMap->m_Size, pMap->m_Theme, pMap->m_Flags};
+	for(int i = 0; i < NUM_MAP_FILTERS; i++)
+		if(i != Ignore && p->m_aMapFilter[i] && p->m_aMapFilter[i]-1 != aValues[i])
+			return false;
+	return true;
+}
+
+void CMenus::AeMapFilters(CUIRect *pView, int Mode)
+{
+	CAeServerWindow *p = m_pAeServer;
+	static CButtonContainer s_aOrigin[3], s_aOthers[NUM_MAP_FILTERS];
+	CUIRect Row, Button;
+	char aBuf[64];
+	// only maps with flags are left, the type is clear
+	const bool Flags = !AeFitsMode(Mode, false);
+	if(Flags)
+		p->m_aMapFilter[MAP_FILTER_TYPE] = 0;
+
+	pView->HSplitTop(23.0f, &Row, pView);
+	pView->HSplitTop(4.0f, 0, pView);
+	const float w = Row.w/3;
+	for(int i = 0; i < 3; i++)
+	{
+		int Num = 0;
+		for(int m = 0; m < p->m_NumMaps; m++)
+			Num += AeFilterMap(p, &p->m_aMaps[m], Mode, MAP_FILTER_ORIGIN) && (!i || p->m_aMaps[m].m_Custom == (i == 2));
+		str_format(aBuf, sizeof(aBuf), "%s (%d)", s_aapFilterNames[MAP_FILTER_ORIGIN][i], Num);
+		Row.VSplitLeft(w, &Button, &Row);
+		if(AeButton(&s_aOrigin[i], aBuf, &Button, p->m_aMapFilter[MAP_FILTER_ORIGIN] == i ? AE_COLOR_ACCENT : AE_COLOR_BUTTON, 13.0f, i == 0 ? CUI::CORNER_L : i == 2 ? CUI::CORNER_R : 0))
+			p->m_aMapFilter[MAP_FILTER_ORIGIN] = i;
+	}
+
+	// a click goes on to the next one which has a map
+	pView->HSplitTop(21.0f, &Row, pView);
+	pView->HSplitTop(4.0f, 0, pView);
+	const int Num = Flags ? 2 : 3;
+	const float Width = (Row.w-4.0f*(Num-1))/Num;
+	for(int f = 1; f <= Num; f++)
+	{
+		Row.VSplitLeft(Width, &Button, &Row);
+		Row.VSplitLeft(4.0f, 0, &Row);
+		int *pValue = &p->m_aMapFilter[f];
+		if(!AeButton(&s_aOthers[f], s_aapFilterNames[f][*pValue], &Button, *pValue ? AE_COLOR_ACCENT : AE_COLOR_BUTTON, 12.0f))
+			continue;
+		bool Found = false;
+		while(!Found)
+		{
+			*pValue = *pValue < NUM_MAP_THEMES && s_aapFilterNames[f][*pValue+1] ? *pValue+1 : 0;
+			Found = *pValue == 0;
+			for(int m = 0; m < p->m_NumMaps && !Found; m++)
+				Found = AeFilterMap(p, &p->m_aMaps[m], Mode);
+		}
+	}
+}
+
 // List: 0 = running server, 1 = free game with the maps that follow, 2 = tournament
 void CMenus::AeMapList(CUIRect View, int List, int Mode, char *pSelected)
 {
 	CAeServerWindow *p = m_pAeServer;
 	const bool Setup = List == 1;
 	const int Columns = 3;
+	AeMapFilters(&View, Mode);
 	const float Space = 6.0f;
 
 	static CScrollRegion s_aRegions[3];
@@ -945,10 +1032,11 @@ void CMenus::AeMapList(CUIRect View, int List, int Mode, char *pSelected)
 	const float h = w*0.62f+22.0f;
 
 	int Num = 0;
-	for(int i = 0; i < p->m_NumMaps; i++)
+	for(int k = 0; k < 2*p->m_NumMaps; k++)
 	{
-		CAeServerMap *pMap = &p->m_aMaps[i];
-		if(!pMap->m_Valid || !AeFitsMode(Mode, pMap->m_Flags))
+		CAeServerMap *pMap = &p->m_aMaps[k%p->m_NumMaps];
+		// first the maps which are made for the mode
+		if(!AeFilterMap(p, pMap, Mode) || AeMadeForMode(Mode, pMap) != (k < p->m_NumMaps))
 			continue;
 		CUIRect Card = {View.x+(Num%Columns)*(w+Space), View.y+(Num/Columns)*(h+Space), w, h};
 		Num++;
@@ -965,6 +1053,16 @@ void CMenus::AeMapList(CUIRect View, int List, int Mode, char *pSelected)
 		Card.Margin(3.0f, &Picture);
 		Picture.HSplitBottom(20.0f, &Picture, &Label);
 		AeMapPicture(&Picture, pMap->m_Texture, pMap->m_Aspect);
+		if(pMap->m_Custom)
+		{
+			CUIRect Tag = {Picture.x+Picture.w-49.0f, Picture.y+3.0f, 46.0f, 13.0f};
+			RenderTools()->DrawUIRect(&Tag, AE_COLOR_ACCENT, CUI::CORNER_ALL, 4.0f);
+			TextRender()->TextColor(0.05f, 0.05f, 0.05f, 1.0f);
+			TextRender()->TextOutlineColor(1.0f, 1.0f, 1.0f, 0.25f);
+			AeLabel(&Tag, "CUSTOM", 9.0f, CUI::ALIGN_CENTER);
+			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+			TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
+		}
 		if(UI()->DoButtonLogic(&pMap->m_CardID, &Card))
 			str_copy(pSelected, pMap->m_aName, sizeof(p->m_aWantedMap));
 
@@ -994,11 +1092,19 @@ void CMenus::AeMapList(CUIRect View, int List, int Mode, char *pSelected)
 			TextRender()->TextColor(0.05f, 0.05f, 0.05f, 1.0f);
 			TextRender()->TextOutlineColor(1.0f, 1.0f, 1.0f, 0.25f);
 		}
-		AeLabel(&Label, pMap->m_aName, 12.0f, CUI::ALIGN_LEFT);
+		AeLabel(&Label, CAeMapName(pMap->m_aName, false), 12.0f, CUI::ALIGN_LEFT);
 		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 		TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
 	}
 	pRegion->End();
+	if(!Num)
+	{
+		static CButtonContainer s_ClearButton;
+		CUIRect Text = {View.x, View.y+30.0f, View.w, 22.0f}, Button = {View.x+View.w/2-90.0f, View.y+60.0f, 180.0f, 28.0f};
+		AeLabel(&Text, "Aucune carte avec ces filtres.", 14.0f, CUI::ALIGN_CENTER);
+		if(AeButton(&s_ClearButton, "Enlever les filtres", &Button, AE_COLOR_BUTTON, 14.0f))
+			mem_zero(p->m_aMapFilter, sizeof(p->m_aMapFilter));
+	}
 }
 
 void CMenus::AePort(const CUIRect *pRect)
@@ -1076,7 +1182,12 @@ void CMenus::AeSetupPage(CUIRect View)
 	// maps
 	AePanel(&Left);
 	Left.Margin(8.0f, &Left);
-	AeTitle(&Left, "Clique sur la première carte, coche celles qui suivent");
+	{
+		const char *pFile = p->m_aaMap[p->m_Mode];
+		char aBuf[256];
+		str_format(aBuf, sizeof(aBuf), AeMapIsCustom(pFile) ? "Première carte : %s. Coche les suivantes" : "Première carte : %s (%s). Coche les suivantes", CAeMapName(pFile).Get(), pFile);
+		AeTitle(&Left, aBuf);
+	}
 	AeMapList(Left, 1, p->m_Mode, p->m_aaMap[p->m_Mode]);
 
 	// settings
@@ -1280,7 +1391,7 @@ void CMenus::AeRunningPage(CUIRect View)
 	View.HSplitTop(66.0f, &Head, &View);
 	const char *pState = p->m_Stopping ? "Arrêt du serveur..." : p->m_Online ? "Serveur en ligne" : "Démarrage du serveur...";
 	str_format(aBuf, sizeof(aBuf), "%s - %s%s - carte %s", gs_aAeServerModes[p->m_StartedMode].m_pIcon, gs_aAeServerModes[p->m_StartedMode].m_pName,
-		p->m_StartedClasses ? ", avec classes" : "", p->m_aCurrentMap);
+		p->m_StartedClasses ? ", avec classes" : "", CAeMapName(p->m_aCurrentMap).Get());
 	AeRunningHead(Head, gs_aAeServerModes[p->m_StartedMode].m_pIcon, pState, p->m_Online && !p->m_Stopping ? vec4(0.45f, 1.0f, 0.45f, 1.0f) : vec4(1.0f, 1.0f, 1.0f, 1.0f), aBuf);
 
 	View.HSplitTop(8.0f, 0, &View);

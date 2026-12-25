@@ -36,6 +36,24 @@ Le bouton « Héberger une partie » du menu du jeu ouvre la même fenêtre.
 Trois cartes sont faites pour le mod : **Givrefolie** (neige, DM, TDM, ZONE), **Cactorama**
 (désert, DM, TDM, ZONE) et **Lianapolis** (jungle, CTF, ZONE). Elles s'ouvrent dans l'éditeur du jeu.
 
+**Choix des cartes** : toutes les cartes se jouent dans tous les modes. Seule la capture du
+drapeau demande une carte avec deux drapeaux. La liste a des filtres : originales ou custom,
+taille, décor, arènes ou cartes avec drapeaux.
+
+Le jeu montre un vrai nom pour les cartes de Teeworlds. Toute autre carte de `data/maps`
+porte la marque « custom ». Les fichiers gardent leur nom : il faut toujours écrire `dm1`
+dans une configuration ou une commande.
+
+| Fichier | Nom | Fichier | Nom | Fichier | Nom | Fichier | Nom |
+|---|---|---|---|---|---|---|---|
+| `dm1` | Verdurette | `dm7` | Luciolia | `ctf1` | Herbeval | `ctf5` | Nuagîles |
+| `dm2` | Taupinia | `dm8` | Crevaglace | `ctf2` | Glacefort | `ctf6` | Piranhia |
+| `dm3` | Frimabourg | `dm9` | Mygalia | `ctf3` | Sablenuit | `ctf7` | Prairivale |
+| `dm6` | Sablopuits | `lms1` | Survival | `ctf4` | Ravinelle | `ctf8` | Lunaliane |
+
+**Réseau** : le serveur envoie les positions 50 fois par seconde (25 dans le jeu d'origine).
+Pour revenir à 25 : `sv_high_bandwidth 0`.
+
 **Garder la zone** (`sv_gametype zone`) : une équipe seule dans la zone gagne un point par
 seconde, personne ne marque si les deux y sont. Le serveur trouve lui-même des places
 équitables sur n'importe quelle carte.

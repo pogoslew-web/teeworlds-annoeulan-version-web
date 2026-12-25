@@ -2140,6 +2140,13 @@ void CClient::Run()
 			thread_sleep(Config()->m_ClCpuThrottle);
 		else if(Config()->m_DbgStress || !m_pGraphics->WindowActive())
 			thread_sleep(Config()->m_ClAeServerUi ? 100 : 5); // the server window leaves the computer to the game
+		else if(Config()->m_ClAeServerUi)
+		{
+			// 60 pictures per second are enough for buttons
+			const int Rest = 16-(int)((time_get()-m_LastRenderTime)*1000/time_freq());
+			if(Rest > 0)
+				thread_sleep(Rest);
+		}
 
 		if(Config()->m_DbgHitch)
 		{
@@ -2699,8 +2706,7 @@ int main(int argc, const char **argv) // ignore_convention
 		pConfig->m_GfxScreenWidth = 1100;
 		pConfig->m_GfxScreenHeight = 680;
 		pConfig->m_GfxVsync = 0;
-		pConfig->m_GfxLimitFps = 1;
-		pConfig->m_GfxMaxFps = 60;
+		pConfig->m_GfxLimitFps = 0; // the loop sleeps between two pictures
 		pConfig->m_SndInit = 0;
 		pConfig->m_SndEnable = 0;
 		pConfig->m_ClShowWelcome = 0;

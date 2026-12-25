@@ -5,6 +5,7 @@
 #include <base/math.h>
 
 #include <engine/shared/config.h>
+#include <game/ae_maps.h>
 #include <engine/client/contacts.h>
 #include <engine/serverbrowser.h>
 
@@ -183,7 +184,8 @@ void CServerBrowserFilter::CServerFilter::Filter()
 				}
 
 				// match against map
-				if(str_find_nocase(m_pServerBrowserFilter->m_ppServerlist[i]->m_Info.m_aMap, Config()->m_BrFilterString))
+				const char *pMap = m_pServerBrowserFilter->m_ppServerlist[i]->m_Info.m_aMap;
+				if(str_find_nocase(pMap, Config()->m_BrFilterString) || str_find_nocase(CAeMapName(pMap), Config()->m_BrFilterString))
 				{
 					MatchFound = 1;
 					m_pServerBrowserFilter->m_ppServerlist[i]->m_Info.m_QuickSearchHit |= IServerBrowser::QUICK_MAPNAME;

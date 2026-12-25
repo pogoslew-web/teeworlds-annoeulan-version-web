@@ -14,7 +14,8 @@ public:
 		int m_CountryCode;
 		char m_aCountryCodeString[8];
 		bool m_Blocked;
-		IGraphics::CTextureHandle m_Texture;
+		mutable bool m_Loaded; // the picture is loaded when it is shown for the first time
+		mutable IGraphics::CTextureHandle m_Texture;
 
 		bool operator<(const CCountryFlag &Other) const { return str_comp(m_aCountryCodeString, Other.m_aCountryCodeString) < 0; }
 	};
@@ -25,6 +26,7 @@ public:
 	int Num() const;
 	const CCountryFlag *GetByCountryCode(int CountryCode) const;
 	const CCountryFlag *GetByIndex(int Index, bool SkipBlocked = false) const;
+	IGraphics::CTextureHandle Texture(const CCountryFlag *pFlag) const;
 	void Render(int CountryCode, const vec4 *pColor, float x, float y, float w, float h, bool AllowBlocked=false);
 
 private:

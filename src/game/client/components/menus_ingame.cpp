@@ -13,6 +13,7 @@
 
 #include <generated/protocol.h>
 #include <generated/client_data.h>
+#include <game/ae_maps.h>
 
 #include <game/client/ae_theme.h>
 #include <game/client/animstate.h>
@@ -452,7 +453,7 @@ void CMenus::RenderServerInfo(CUIRect MainView)
 
 	GameInfo.HSplitTop(ButtonHeight, &Label, &GameInfo);
 	Label.y += 2.0f;
-	str_format(aBuf, sizeof(aBuf), "%s: %s", Localize("Map"), CurrentServerInfo.m_aMap);
+	str_format(aBuf, sizeof(aBuf), "%s: %s", Localize("Map"), CAeMapName(CurrentServerInfo.m_aMap).Get());
 	UI()->DoLabel(&Label, aBuf, ButtonHeight*ms_FontmodHeight*0.8f, CUI::ALIGN_LEFT);
 
 	GameInfo.HSplitTop(ButtonHeight, &Label, &GameInfo);

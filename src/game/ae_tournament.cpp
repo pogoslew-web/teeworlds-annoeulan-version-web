@@ -4,6 +4,7 @@
 #include <engine/storage.h>
 #include <engine/shared/linereader.h>
 
+#include "ae_maps.h"
 #include "ae_tournament.h"
 
 static const char *s_apDefaultTeams[CAeTournament::MAX_TEAMS] = {"Renards", "Cactus", "Pieuvres", "Abeilles"};
@@ -879,12 +880,12 @@ void CAeTournament::Report(FLine pfnLine, void *pUser) const
 		else
 			str_format(aPart, sizeof(aPart), "%d.", m+1);
 		if(m_Formula == FORMULA_SOLO)
-			str_format(aBuf, sizeof(aBuf), "%s %s", aPart, p->m_aMap);
+			str_format(aBuf, sizeof(aBuf), "%s %s", aPart, CAeMapName(p->m_aMap).Get());
 		else
 		{
 			SideName(m, 0, aaSides[0], sizeof(aaSides[0]));
 			SideName(m, 1, aaSides[1], sizeof(aaSides[1]));
-			str_format(aBuf, sizeof(aBuf), "%s %s, %s : %s %d - %d %s%s", aPart, p->m_aMap, s_apModes[p->m_Mode], aaSides[0], p->m_aScore[0], p->m_aScore[1], aaSides[1], p->m_Forfeit >= 0 ? " (forfait)" : "");
+			str_format(aBuf, sizeof(aBuf), "%s %s, %s : %s %d - %d %s%s", aPart, CAeMapName(p->m_aMap).Get(), s_apModes[p->m_Mode], aaSides[0], p->m_aScore[0], p->m_aScore[1], aaSides[1], p->m_Forfeit >= 0 ? " (forfait)" : "");
 		}
 		pfnLine(aBuf, pUser);
 

@@ -10,6 +10,7 @@
 #include <engine/shared/config.h>
 
 #include <generated/client_data.h>
+#include <game/ae_maps.h>
 
 #include <game/client/ae_theme.h>
 #include <game/client/animstate.h>
@@ -311,7 +312,7 @@ void CMenus::RenderAeLan(CUIRect View)
 			}
 			AeLabel(&Name, pInfo->m_aName, 18.0f, CUI::ALIGN_LEFT);
 			TextRender()->TextColor(Text.r, Text.g, Text.b, 0.8f);
-			str_format(aBuf, sizeof(aBuf), "%s - carte %s", AeModeName(pInfo->m_aGameType), pInfo->m_aMap);
+			str_format(aBuf, sizeof(aBuf), "%s - carte %s", AeModeName(pInfo->m_aGameType), CAeMapName(pInfo->m_aMap).Get());
 			AeLabel(&Line, aBuf, 13.0f, CUI::ALIGN_LEFT);
 
 			Players.HMargin(7.0f, &Players);
@@ -341,7 +342,7 @@ void CMenus::RenderAeLan(CUIRect View)
 			AeLabel(&Row, "Carte téléchargée à la connexion", 12.0f, CUI::ALIGN_CENTER);
 		Detail.HSplitTop(6.0f, 0, &Detail);
 		Detail.HSplitTop(24.0f, &Row, &Detail);
-		AeLabel(&Row, pInfo->m_aMap, 18.0f, CUI::ALIGN_LEFT);
+		AeLabel(&Row, CAeMapName(pInfo->m_aMap), 18.0f, CUI::ALIGN_LEFT);
 		str_format(aBuf, sizeof(aBuf), "Joueurs : %d", pInfo->m_NumClients);
 		AeTitle(&Detail, aBuf);
 		Detail.HSplitTop(4.0f, 0, &Detail);

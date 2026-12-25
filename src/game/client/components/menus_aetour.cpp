@@ -18,6 +18,7 @@
 #include <game/client/ui.h>
 
 #include "menus.h"
+#include <game/ae_maps.h>
 #include "menus_aeserver.h"
 
 typedef CAeTournament T;
@@ -257,7 +258,7 @@ void CMenus::AeTourSetupPage(CUIRect View)
 		RenderTools()->DrawUIRect(&Row, Selected ? AE_COLOR_ACCENT : Hot ? vec4(0.24f, 0.38f, 0.58f, 0.95f) : AE_COLOR_FIELD, CUI::CORNER_ALL, 5.0f);
 		CUIRect Click = Row;
 		Row.VSplitLeft(8.0f, 0, &Row);
-		Row.VSplitLeft(82.0f, &Label, &Row);
+		Row.VSplitLeft(126.0f, &Label, &Row);
 		if(!Solo)
 		{
 			// the buttons are above the row
@@ -289,7 +290,7 @@ void CMenus::AeTourSetupPage(CUIRect View)
 		else
 			str_format(aBuf, sizeof(aBuf), "Match %d", m+1);
 		AeLabel(&Label, aBuf, 13.0f, CUI::ALIGN_LEFT);
-		AeLabel(&Row, pMatch->m_aMap, 13.0f, CUI::ALIGN_LEFT);
+		AeLabel(&Row, CAeMapName(pMatch->m_aMap), 13.0f, CUI::ALIGN_LEFT);
 		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 		TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
 	}
@@ -631,7 +632,7 @@ void CMenus::AeTourEditPoints(CUIRect View)
 	const T::CMatch *pMatch = &Tour.m_aMatches[Match];
 	CUIRect Row, Button, Label;
 	char aBuf[256];
-	str_format(aBuf, sizeof(aBuf), "Match %d, %s : corrige les scores du jeu", Match+1, pMatch->m_aMap);
+	str_format(aBuf, sizeof(aBuf), "Match %d, %s : corrige les scores du jeu", Match+1, CAeMapName(pMatch->m_aMap).Get());
 	AeTitle(&View, aBuf);
 	View.HSplitBottom(28.0f, &View, &Row);
 	View.HSplitBottom(6.0f, &View, 0);
@@ -766,8 +767,8 @@ void CMenus::AeTourProgram(CUIRect View)
 		Icon.Margin(1.0f, &Icon);
 		DoGameIcon(gs_aAeServerModes[ModeOf(pMatch)].m_pIcon, &Icon);
 		Row.VSplitLeft(5.0f, 0, &Row);
-		Row.VSplitLeft(82.0f, &Label, &Row);
-		AeLabel(&Label, pMatch->m_aMap, 12.0f, CUI::ALIGN_LEFT);
+		Row.VSplitLeft(126.0f, &Label, &Row);
+		AeLabel(&Label, CAeMapName(pMatch->m_aMap), 12.0f, CUI::ALIGN_LEFT);
 		Row.VSplitLeft(6.0f, 0, &Row);
 
 		const bool Editable = pMatch->m_Done;
@@ -968,7 +969,7 @@ void CMenus::AeTourMatch(CUIRect View)
 	str_append(aBuf, " : ", sizeof(aBuf));
 	str_append(aBuf, gs_aAeServerModes[ModeOf(pMatch)].m_pName, sizeof(aBuf));
 	str_append(aBuf, ", ", sizeof(aBuf));
-	str_append(aBuf, pMatch->m_aMap, sizeof(aBuf));
+	str_append(aBuf, CAeMapName(pMatch->m_aMap), sizeof(aBuf));
 	AeTitle(&Left, aBuf);
 
 	// score and time

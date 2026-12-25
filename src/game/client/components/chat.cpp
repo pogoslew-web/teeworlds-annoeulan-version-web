@@ -10,6 +10,7 @@
 
 #include <generated/protocol.h>
 #include <generated/client_data.h>
+#include <game/ae_maps.h>
 
 #include <game/client/gameclient.h>
 #include <game/client/localization.h>
@@ -96,7 +97,7 @@ void CChat::OnMapLoad()
 		{
 			// display map rotation marker in chat
 			char aBuf[256];
-			str_format(aBuf, sizeof(aBuf), Localize("Map changed to '%s'"), Client()->GetCurrentMapName());
+			str_format(aBuf, sizeof(aBuf), Localize("Map changed to '%s'"), CAeMapName(Client()->GetCurrentMapName()).Get());
 			AddLine(aBuf, CLIENT_MSG, CHAT_ALL);
 		}
 	}

@@ -17,6 +17,7 @@
 #include <game/client/ui.h>
 
 #include <generated/client_data.h>
+#include <game/ae_maps.h>
 
 #include "maplayers.h"
 #include "menus.h"
@@ -578,7 +579,7 @@ float CMenus::RenderDemoDetails(CUIRect View)
 
 		View.HSplitTop(Spacing, 0, &View);
 		View.HSplitTop(ButtonHeight, &Button, &View);
-		DoInfoBox(&Button, Localize("Map"), m_lDemos[m_DemolistSelectedIndex].m_Info.m_aMapName);
+		DoInfoBox(&Button, Localize("Map"), CAeMapName(m_lDemos[m_DemolistSelectedIndex].m_Info.m_aMapName));
 
 		View.HSplitTop(Spacing, 0, &View);
 		View.HSplitTop(ButtonHeight, &Button, &View);

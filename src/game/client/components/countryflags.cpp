@@ -74,21 +74,7 @@ void CCountryFlags::LoadCountryflagsIndexfile()
 					CCountryFlag CountryFlag;
 					CountryFlag.m_CountryCode = CountryCode;
 					str_copy(CountryFlag.m_aCountryCodeString, pCountryName, sizeof(CountryFlag.m_aCountryCodeString));
-					if(Config()->m_ClLoadCountryFlags)
-					{
-						// load the graphic file
-						CImageInfo Info;
-						str_format(aBuf, sizeof(aBuf), "countryflags/%s.png", pCountryName);
-						if(!Graphics()->LoadPNG(&Info, aBuf, IStorage::TYPE_ALL))
-						{
-							char aMsg[64];
-							str_format(aMsg, sizeof(aMsg), "failed to load '%s'", aBuf);
-							Console()->Print(IConsole::OUTPUT_LEVEL_ADDINFO, "countryflags", aMsg);
-							continue;
-						}
-						CountryFlag.m_Texture = Graphics()->LoadTextureRaw(Info.m_Width, Info.m_Height, Info.m_Format, Info.m_pData, Info.m_Format, 0);
-						mem_free(Info.m_pData);
-					}
+					CountryFlag.m_Loaded = false;
 					// blocked?
 					CountryFlag.m_Blocked = false;
 					const json_value Check = rStart[i]["blocked"];
@@ -99,7 +85,7 @@ void CCountryFlags::LoadCountryflagsIndexfile()
 					// print message
 					if(Config()->m_Debug)
 					{
-						str_format(aBuf, sizeof(aBuf), "loaded country flag '%s'", pCountryName);
+						str_format(aBuf, sizeof(aBuf), "found country flag '%s'", pCountryName);
 						Console()->Print(IConsole::OUTPUT_LEVEL_ADDINFO, "countryflags", aBuf);
 					}
 				}
@@ -147,6 +133,7 @@ void CCountryFlags::OnInit()
 		CCountryFlag DummyEntry;
 		DummyEntry.m_CountryCode = -1;
 		DummyEntry.m_Blocked = false;
+		DummyEntry.m_Loaded = true;
 		mem_zero(DummyEntry.m_aCountryCodeString, sizeof(DummyEntry.m_aCountryCodeString));
 		m_aCountryFlags.add(DummyEntry);
 	}
@@ -175,14 +162,33 @@ const CCountryFlags::CCountryFlag *CCountryFlags::GetByIndex(int Index, bool Ski
 	return &m_aCountryFlags[max(0, Index%m_aCountryFlags.size())];
 }
 
+IGraphics::CTextureHandle CCountryFlags::Texture(const CCountryFlag *pFlag) const
+{
+	// there are 250 files, nearly all of them are never needed
+	if(!pFlag->m_Loaded && Config()->m_ClLoadCountryFlags)
+	{
+		pFlag->m_Loaded = true;
+		char aBuf[64];
+		str_format(aBuf, sizeof(aBuf), "countryflags/%s.png", pFlag->m_aCountryCodeString);
+		CImageInfo Info;
+		if(Graphics()->LoadPNG(&Info, aBuf, IStorage::TYPE_ALL))
+		{
+			pFlag->m_Texture = Graphics()->LoadTextureRaw(Info.m_Width, Info.m_Height, Info.m_Format, Info.m_pData, Info.m_Format, 0);
+			mem_free(Info.m_pData);
+		}
+	}
+	return pFlag->m_Texture;
+}
+
 void CCountryFlags::Render(int CountryCode, const vec4 *pColor, float x, float y, float w, float h, bool AllowBlocked)
 {
 	const CCountryFlag *pFlag = GetByCountryCode(CountryCode);
 	if(!AllowBlocked && pFlag->m_Blocked)
 		pFlag = GetByCountryCode(-1);
-	if(pFlag->m_Texture.IsValid())
+	const IGraphics::CTextureHandle Handle = Texture(pFlag);
+	if(Handle.IsValid())
 	{
-		Graphics()->TextureSet(pFlag->m_Texture);
+		Graphics()->TextureSet(Handle);
 		Graphics()->QuadsBegin();
 		Graphics()->SetColor(pColor->r*pColor->a, pColor->g*pColor->a, pColor->b*pColor->a, pColor->a);
 		IGraphics::CQuadItem QuadItem(x, y, w, h);

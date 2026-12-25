@@ -15,6 +15,7 @@
 #include <engine/client/contacts.h>
 
 #include <generated/client_data.h>
+#include <game/ae_maps.h>
 #include <generated/protocol.h>
 
 #include <game/client/ae_theme.h>
@@ -535,8 +536,10 @@ int CMenus::DoBrowserEntry(const void *pID, CUIRect View, const CServerInfo *pEn
 		}
 		else if(ID == COL_BROWSER_MAP)
 		{
+			const CAeMapName MapName(pEntry->m_aMap);
+			const char *pMap = MapName;
 			CTextCursor Cursor;
-			float tw = TextRender()->TextWidth(0, 12.0f, pEntry->m_aMap, -1, -1.0f);
+			float tw = TextRender()->TextWidth(0, 12.0f, pMap, -1, -1.0f);
 			if(tw < Button.w)
 				TextRender()->SetCursor(&Cursor, Button.x, Button.y, 12.0f, TEXTFLAG_RENDER);
 			else
@@ -550,10 +553,10 @@ int CMenus::DoBrowserEntry(const void *pID, CUIRect View, const CServerInfo *pEn
 			if(Config()->m_BrFilterString[0] && (pEntry->m_QuickSearchHit&IServerBrowser::QUICK_MAPNAME))
 			{
 				// highlight the part that matches
-				const char *pStr = str_find_nocase(pEntry->m_aMap, Config()->m_BrFilterString);
+				const char *pStr = str_find_nocase(pMap, Config()->m_BrFilterString);
 				if(pStr)
 				{
-					TextRender()->TextEx(&Cursor, pEntry->m_aMap, (int)(pStr-pEntry->m_aMap));
+					TextRender()->TextEx(&Cursor, pMap, (int)(pStr-pMap));
 					TextRender()->TextColor(TextHighlightColor.r, TextHighlightColor.g, TextHighlightColor.b, TextAlpha);
 					TextRender()->TextEx(&Cursor, pStr, str_length(Config()->m_BrFilterString));
 					TextRender()->TextColor(TextBaseColor.r, TextBaseColor.g, TextBaseColor.b, TextAlpha);
@@ -561,10 +564,10 @@ int CMenus::DoBrowserEntry(const void *pID, CUIRect View, const CServerInfo *pEn
 					TextRender()->TextEx(&Cursor, pStr+str_length(Config()->m_BrFilterString), -1);
 				}
 				else
-					TextRender()->TextEx(&Cursor, pEntry->m_aMap, -1);
+					TextRender()->TextEx(&Cursor, pMap, -1);
 			}
 			else
-				TextRender()->TextEx(&Cursor, pEntry->m_aMap, -1);
+				TextRender()->TextEx(&Cursor, pMap, -1);
 		}
 		else if(ID == COL_BROWSER_PLAYERS)
 		{
@@ -1642,9 +1645,9 @@ void CMenus::RenderServerbrowserFriendTab(CUIRect View)
 					Rect.HSplitTop(HeaderHeight, &Button, &Rect);
 					Button.VSplitLeft(2.0f, 0, &Button);
 					if(m_lFriendList[i][f].m_IsPlayer)
-						str_format(aBuf, sizeof(aBuf), Localize("Playing '%s' on '%s'", "Playing '(gametype)' on '(map)'"), m_lFriendList[i][f].m_pServerInfo->m_aGameType, m_lFriendList[i][f].m_pServerInfo->m_aMap);
+						str_format(aBuf, sizeof(aBuf), Localize("Playing '%s' on '%s'", "Playing '(gametype)' on '(map)'"), m_lFriendList[i][f].m_pServerInfo->m_aGameType, CAeMapName(m_lFriendList[i][f].m_pServerInfo->m_aMap).Get());
 					else
-						str_format(aBuf, sizeof(aBuf), Localize("Watching '%s' on '%s'", "Watching '(gametype)' on '(map)'"), m_lFriendList[i][f].m_pServerInfo->m_aGameType, m_lFriendList[i][f].m_pServerInfo->m_aMap);
+						str_format(aBuf, sizeof(aBuf), Localize("Watching '%s' on '%s'", "Watching '(gametype)' on '(map)'"), m_lFriendList[i][f].m_pServerInfo->m_aGameType, CAeMapName(m_lFriendList[i][f].m_pServerInfo->m_aMap).Get());
 					Button.HMargin(2.0f, &Button);
 					UI()->DoLabel(&Button, aBuf, FontSize - 2, CUI::ALIGN_LEFT);
 				}
@@ -2071,7 +2074,7 @@ void CMenus::RenderDetailInfo(CUIRect View, const CServerInfo *pInfo)
 
 		// map
 		RightColumn.HSplitTop(15.0f, &Row, &RightColumn);
-		UI()->DoLabel(&Row, pInfo->m_aMap, FontSize, CUI::ALIGN_LEFT, Row.w, false);
+		UI()->DoLabel(&Row, CAeMapName(pInfo->m_aMap), FontSize, CUI::ALIGN_LEFT, Row.w, false);
 
 		// game type
 		RightColumn.HSplitTop(15.0f, &Row, &RightColumn);
