@@ -14,7 +14,7 @@ const int CBinds::s_aaDefaultBindKeys[][2] = {
 	{KEY_F3, 0}, {KEY_F4, 0},
 	{'r', 0},
 	{'c', 0},
-	{'m', 0},
+	{'n', 0}, // menu: M is the big map, Escape also leaves the browser's full screen
 };
 const char CBinds::s_aaDefaultBindValues[][32] = {
 	"toggle_local_console", "toggle_remote_console", "+scoreboard", "+stats", "+show_chat", "screenshot", "snd_toggle",

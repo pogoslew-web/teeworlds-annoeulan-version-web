@@ -10,7 +10,7 @@ navigateur du joueur  --WebSocket, port 8380-->  Teeworlds-Web.exe  --UDP, sur l
 ## Le plus simple
 
 `telechargement/Teeworlds-Web.zip` : décompresser n'importe où, puis double-cliquer sur `Teeworlds Web.exe`. Il ouvre la page
-et fait le pont, sans WAMP ni autre programme. Le Panneau LAN (dépôt `annoeulan-mods`, Serveurs 2.13.0 et plus) trouve aussi
+et fait le pont, sans WAMP ni autre programme. Le Panneau LAN (dépôt `site-test-annoeulan`, dossier `panel-lan`) trouve aussi
 ce dossier tout seul et peut lancer le jeu à sa place. Les joueurs ouvrent `http://<adresse du PC serveur>/teeworlds`.
 Ports des parties : 8304 à 8310.
 
@@ -36,8 +36,9 @@ Il faut un clavier, une souris et un navigateur à jour avec WebGL 2 (Chrome, Ed
 - Pas de « Héberger une partie », de démos, d'éditeur ni de captures d'écran.
 - Échap est réservé par le navigateur : il ouvre bien le menu, mais quitte aussi le plein écran. Le clic
   suivant y revient. Avec F11, le plein écran reste.
-- Touche **M** : ouvre et ferme le menu sans quitter le plein écran. Elle se change dans Options > Contrôles >
-  Divers > Menu (commande `toggle_menu`). Dans le chat ou un champ de texte, M s'écrit normalement.
+- Touche **N** : ouvre et ferme le menu sans quitter le plein écran (M sert à la grande carte). Elle se change
+  dans Options > Contrôles > Divers > Menu (commande `toggle_menu`). Dans le chat ou un champ de texte, N s'écrit
+  normalement.
 - Ctrl+W ferme l'onglet : le navigateur demande d'abord une confirmation.
 
 ## Sécurité
@@ -59,7 +60,7 @@ cd web/pont && go test ./...
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../build-web/Teeworlds-Web.exe .
 ```
 
-Zip du Panneau LAN (`<mingw>` : compilation Windows du jeu) :
+Dossier `teeworlds-web` du Panneau LAN (`<mingw>` : compilation Windows du jeu) :
 
 ```bash
 scripts/annoeulan_panneau.sh <mingw> dist

@@ -21,34 +21,16 @@ Marteau et pistolet sont toujours disponibles. La classe se choisit dans le menu
 nouvelle classe est active à la réapparition suivante (ou tout de suite avec
 `sv_ae_instant_class 1`).
 
-**[Télécharger le jeu pour Windows (zip)](telechargement/Teeworlds-AnnoeuLan-windows.zip)**
+**[Télécharger Teeworlds Web (zip)](telechargement/Teeworlds-Web.zip)** : le jeu dans le navigateur. Sur le PC serveur,
+décompresser puis double-cliquer sur `Teeworlds Web.exe` (sans WAMP). Les joueurs n'installent rien : ils ouvrent
+`http://<adresse du PC serveur>:8380/`. Le Panneau LAN (dépôt site-test-annoeulan) le trouve aussi tout seul.
 
-Pour les joueurs : [fiche à imprimer (PDF)](other/annoeulan/portable/Fiche-joueur-AnnoeuLan.pdf).
+Pour les joueurs : [fiche à imprimer (PDF)](other/annoeulan/Fiche-joueur-AnnoeuLan.pdf).
 
-Dans le zip Windows, `teeworlds.exe` est le jeu et `teeworlds_srv.exe` le serveur.
-Un double-clic sur le serveur ouvre une fenêtre dans le style du jeu : mode, cartes,
-réglages, puis joueurs connectés, changement de carte et arrêt. Avec des paramètres
-(`teeworlds_srv.exe -f serveur.cfg`), c'est le serveur habituel en ligne de commande.
-Sous Linux, la fenêtre s'ouvre avec `./teeworlds "cl_ae_server_ui 1"`.
+Menu : Échap, ou **N** pour ne pas quitter le plein écran du navigateur (M ouvre la grande carte) ; touches réglables
+dans Options > Contrôles. Fonctionnement et fabrication : [web/LISEZ-MOI.md](web/LISEZ-MOI.md).
 
-Le bouton « Héberger une partie » du menu du jeu ouvre la même fenêtre.
-
-**Pour le PC serveur, trois archives indépendantes.** Chacune marche seule ; sur le même PC, elles se trouvent toutes seules.
-
-| Archive | Contenu | Installer |
-|---|---|---|
-| [Teeworlds-Web.zip](telechargement/Teeworlds-Web.zip) | le jeu dans le navigateur | décompresser, double-clic sur `Teeworlds Web.exe` (sans WAMP) |
-| [Panneau-LAN.zip](telechargement/Panneau-LAN.zip) | panneau et serveurs de jeux | décompresser, `installer-wamp.bat` |
-| [Site-AnnoeuLan-Mods.zip](telechargement/Site-AnnoeuLan-Mods.zip) | le site des joueurs | décompresser, `installer-wamp.bat` (WAMP nécessaire) |
-
-Les joueurs n'installent rien : ils ouvrent `http://<adresse du PC serveur>/teeworlds`. Les anciennes archives sont dans
-`telechargement/ancien/`. Fabrication : `serveurs/source/archives.sh` du dépôt annoeulan-mods.
-
-**Version navigateur (prototype)** : `Teeworlds-Web.exe`, sur le PC serveur à côté du serveur de jeu,
-donne le jeu dans une page web (`http://<adresse du PC serveur>:8380/`). Les joueurs n'installent et
-n'enregistrent rien. Fonctionnement et fabrication : [web/LISEZ-MOI.md](web/LISEZ-MOI.md).
-
-**À une LAN AnnoeuLan** (avec le Panneau LAN du dépôt annoeulan-mods sur le PC serveur), les
+**À une LAN AnnoeuLan** (avec le Panneau LAN du dépôt site-test-annoeulan sur le PC serveur), les
 parties se lancent depuis le PC serveur : sur les autres PC, le bouton « Héberger une partie »
 disparaît et `teeworlds_srv.exe` refuse de démarrer (ou s'arrête). Le jeu demande la règle au panneau sur le réseau local
 (UDP, port 8302 : « AELAN? », réponse « AELAN1 host=0 »). Sans panneau sur le
@@ -160,19 +142,19 @@ Où est quoi
   avec les images de lumière) et `datasrc/annoeulan2.png` (armes du jeu de base) ; demande Chromium, Pillow et numpy.
 - `scripts/annoeulan_test.sh` : tests automatiques (classes, bots, zone, récompenses,
   tournois complets avec une panne au milieu).
-- `scripts/annoeulan_package.sh` : zip portable Windows.
+- `scripts/annoeulan_panneau.sh` : dossier `teeworlds-web` du Panneau LAN (serveur de jeu et page).
 
 Police des menus : [Nunito](datasrc/fonts/Nunito-LICENSE) (licence SIL OFL).
 
-Construire le zip Windows (sous Linux, avec mingw-w64)
-------------------------------------------------------
+Construire le serveur de jeu pour Windows (sous Linux, avec mingw-w64)
+----------------------------------------------------------------------
 
 Copier `sdl` et `freetype` de
 [teeworlds-libs](https://github.com/teeworlds/teeworlds-libs) dans `other/`, puis :
 
     cmake -G Ninja -S . -B build-win -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/mingw64.toolchain
     ninja -C build-win
-    scripts/annoeulan_package.sh build-win dist
+    scripts/annoeulan_panneau.sh build-win dist
 
 Le mod se compile avec CMake ; les anciens fichiers `bam` n'ont pas été adaptés.
 

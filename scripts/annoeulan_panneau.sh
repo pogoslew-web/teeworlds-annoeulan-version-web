@@ -1,6 +1,6 @@
 #!/bin/sh
-# Makes the "teeworlds-web" folder of the Panneau LAN: the game server and the page of the browser game.
-# The panel (annoeulan-mods/serveurs) opens the page itself: no other program, no client program.
+# Makes the "teeworlds-web" folder: the game server of the browser game, and its page.
+# In site-test-annoeulan: teeworlds-web goes to panel-lan/serveurs, page to "annoeulan-games/teeworlds web/page".
 # Usage: scripts/annoeulan_panneau.sh <mingw build directory> <output directory>
 # web/fabriquer.py has to be run before.
 set -e
@@ -19,13 +19,10 @@ chmod -x "$D/page/teeworlds.wasm"
 cp "$BUILD/teeworlds_srv.exe" "$D/teeworlds_partie.exe"
 x86_64-w64-mingw32-strip "$D/teeworlds_partie.exe"
 cp -r datasrc/maps datasrc/mapres "$D/data/" # mapres: for the map pictures of the panel
-cp other/annoeulan/portable/storage.cfg "$D/data/"
+cp web/storage.cfg "$D/data/"
 cp license.txt "$D/data/licences/teeworlds.txt"
 echo "Fichiers du serveur de jeu." > "$D/utilisateur/LISEZ-MOI.txt"
 echo "Teeworlds web, lancé par « Teeworlds Web » ou par le Panneau LAN. Rien à ouvrir ici." > "$D/LISEZ-MOI.txt"
 cd "$D"
 sed -i 's/$/\r/' data/storage.cfg utilisateur/LISEZ-MOI.txt LISEZ-MOI.txt
 sed -i '1s/^/\xef\xbb\xbf/' LISEZ-MOI.txt
-cd ..
-rm -f Teeworlds-Web-PanneauLAN.zip
-zip -q -r Teeworlds-Web-PanneauLAN.zip "$NAME"
