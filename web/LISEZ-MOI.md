@@ -9,7 +9,8 @@ navigateur du joueur  --WebSocket, port 8380-->  Teeworlds-Web.exe  --UDP, sur l
 
 ## Le plus simple
 
-`telechargement/Teeworlds-Web.zip` : copier le dossier « teeworlds web » dans `www/annoeulan-games`. Le Panneau LAN (dépôt
+`telechargement/Teeworlds-Web.zip` : copier le dossier « teeworlds web » (page, serveur de la partie `teeworlds-web`, fiches)
+dans `www/annoeulan-games`. Le Panneau LAN (dépôt
 `site-test-annoeulan`, dossier `panel-lan`) le trouve tout seul, ouvre les parties et fait le pont. Les joueurs ouvrent `http://<adresse du PC serveur>/teeworlds`.
 Ports des parties : 8304 à 8310.
 

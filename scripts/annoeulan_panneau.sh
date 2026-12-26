@@ -1,6 +1,7 @@
 #!/bin/sh
 # Makes the "teeworlds-web" folder: the game server of the browser game, and its page.
-# In site-test-annoeulan: teeworlds-web goes to panel-lan/serveurs, page to "annoeulan-games/teeworlds web/page".
+# It goes into the "teeworlds web" folder of telechargement/Teeworlds-Web.zip, next to page/ and the fiches:
+# that folder is dropped in www/annoeulan-games, where the Panneau LAN finds it.
 # Usage: scripts/annoeulan_panneau.sh <mingw build directory> <output directory>
 # web/fabriquer.py has to be run before.
 set -e
@@ -22,7 +23,7 @@ cp -r datasrc/maps datasrc/mapres "$D/data/" # mapres: for the map pictures of t
 cp web/storage.cfg "$D/data/"
 cp license.txt "$D/data/licences/teeworlds.txt"
 echo "Fichiers du serveur de jeu." > "$D/utilisateur/LISEZ-MOI.txt"
-echo "Teeworlds web, lancé par « Teeworlds Web » ou par le Panneau LAN. Rien à ouvrir ici." > "$D/LISEZ-MOI.txt"
+echo "Serveur de la partie Teeworlds Web, lancé par le Panneau LAN. Rien à ouvrir ici." > "$D/LISEZ-MOI.txt"
 cd "$D"
 sed -i 's/$/\r/' data/storage.cfg utilisateur/LISEZ-MOI.txt LISEZ-MOI.txt
 sed -i '1s/^/\xef\xbb\xbf/' LISEZ-MOI.txt
