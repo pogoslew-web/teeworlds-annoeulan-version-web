@@ -9,9 +9,8 @@ navigateur du joueur  --WebSocket, port 8380-->  Teeworlds-Web.exe  --UDP, sur l
 
 ## Le plus simple
 
-`telechargement/Teeworlds-Web.zip` : décompresser n'importe où, puis double-cliquer sur `Teeworlds Web.exe`. Il ouvre la page
-et fait le pont, sans WAMP ni autre programme. Le Panneau LAN (dépôt `site-test-annoeulan`, dossier `panel-lan`) trouve aussi
-ce dossier tout seul et peut lancer le jeu à sa place. Les joueurs ouvrent `http://<adresse du PC serveur>/teeworlds`.
+`telechargement/Teeworlds-Web.zip` : copier le dossier « teeworlds web » dans `www/annoeulan-games`. Le Panneau LAN (dépôt
+`site-test-annoeulan`, dossier `panel-lan`) le trouve tout seul, ouvre les parties et fait le pont. Les joueurs ouvrent `http://<adresse du PC serveur>/teeworlds`.
 Ports des parties : 8304 à 8310.
 
 Le serveur de jeu n'écoute que sur ce PC : seule la page est ouverte au réseau, et `teeworlds.exe` ne voit pas
@@ -27,7 +26,7 @@ Il faut un clavier, une souris et un navigateur à jour avec WebGL 2 (Chrome, Ed
 
 ## Ce qui change par rapport au .exe
 
-- Rien n'est installé chez le joueur et le jeu ne garde rien : les réglages sont à refaire à chaque visite, et la
+- Rien n'est installé chez le joueur. Les réglages sont à refaire à chaque visite, sauf la touche des classes, et la
   page (15 Mo) est chargée à chaque fois. Le pseudo vient de la page `/teeworlds` (`#pseudo=…`), qui le demande une
   seule fois et le garde dans le navigateur ; l'onglet du jeu le garde aussi tant qu'il est ouvert (F5).
 - Pseudo connu : la partie démarre toute seule. Changement de mode : le joueur reste connecté. Serveur redémarré :

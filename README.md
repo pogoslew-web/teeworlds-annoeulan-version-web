@@ -21,9 +21,9 @@ Marteau et pistolet sont toujours disponibles. La classe se choisit dans le menu
 nouvelle classe est active à la réapparition suivante (ou tout de suite avec
 `sv_ae_instant_class 1`).
 
-**[Télécharger Teeworlds Web (zip)](telechargement/Teeworlds-Web.zip)** : le jeu dans le navigateur. Sur le PC serveur,
-décompresser puis double-cliquer sur `Teeworlds Web.exe` (sans WAMP). Les joueurs n'installent rien : ils ouvrent
-`http://<adresse du PC serveur>:8380/`. Le Panneau LAN (dépôt site-test-annoeulan) le trouve aussi tout seul.
+**[Télécharger Teeworlds Web (zip)](telechargement/Teeworlds-Web.zip)** : le jeu dans le navigateur, sans aucun programme.
+Copier le dossier « teeworlds web » dans `www/annoeulan-games` du PC serveur. Les joueurs n'installent rien : ils jouent
+depuis le site. Le Panneau LAN (dépôt site-test-annoeulan) le trouve tout seul et ouvre les parties.
 
 Pour les joueurs : [fiche à imprimer (PDF)](other/annoeulan/Fiche-joueur-AnnoeuLan.pdf).
 

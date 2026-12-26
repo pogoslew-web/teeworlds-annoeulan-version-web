@@ -1,25 +1,44 @@
 "use strict";
 // La page de départ : charge le jeu, demande le pseudo, puis lance le jeu dans la page.
-// Rien n'est enregistré : ni cookie, ni stockage, ni cache (voir aussi les en-têtes du pont).
+// Seule la touche du menu des classes est retenue dans ce navigateur : ni cookie, ni cache (voir aussi les en-têtes du pont).
 const $ = id => document.getElementById(id);
 let jeu = null, enJeu = false, partie = 0;
 
-// Le pseudo vient du site (http://<PC serveur>/teeworlds ajoute #pseudo=…). Ensuite il reste dans le nom de cet
+// Le pseudo vient du site (annoeulan-games/teeworlds web/ ajoute #pseudo=…&retour=…). Ensuite il reste dans le nom de cet
 // onglet, oublié à sa fermeture : ni F5 ni la fin d'une partie ne le redemandent.
-let garde = {nom: "", site: false, auto: false};
+let garde = {nom: "", site: false, auto: false, retour: ""};
+// la page qui amène aux parties : un chemin de ce serveur, rien d'autre
+const chemin = r => typeof r === "string" && /^\/(?![\/\\])/.test(r) ? r : "/teeworlds/";
 try {
 	const g = JSON.parse(window.name);
 	if (g && typeof g.nom === "string")
-		garde = {nom: g.nom, site: !!g.site, auto: !!g.auto};
+		garde = {nom: g.nom, site: !!g.site, auto: !!g.auto, retour: chemin(g.retour)};
 } catch {}
-const venu = new URLSearchParams(location.hash.slice(1)).get("pseudo");
+const ancre = new URLSearchParams(location.hash.slice(1)), venu = ancre.get("pseudo");
 if (venu) {
-	garde = {nom: venu, site: true, auto: true};
+	garde = {nom: venu, site: true, auto: true, retour: chemin(ancre.get("retour"))};
 	history.replaceState(null, "", location.pathname+location.search);
 }
 function garder(plus) {
 	Object.assign(garde, plus);
 	window.name = JSON.stringify(garde);
+}
+
+// la touche choisie dans le jeu pour changer de classe
+const CLE = "annoeulan-touche-classe", TOUCHE = /^(?:(?:shift|ctrl|alt)\+)?[^\s"';\\#]{1,20}$/;
+function touche() {
+	try {
+		const t = localStorage.getItem(CLE) || "";
+		return TOUCHE.test(t) ? t : "";
+	} catch { return ""; }
+}
+function retenirTouche(t) {
+	try {
+		if (t !== "c" && TOUCHE.test(t))
+			localStorage.setItem(CLE, t);
+		else
+			localStorage.removeItem(CLE);
+	} catch {}
 }
 
 function erreur(texte) {
@@ -69,6 +88,7 @@ async function charger() {
 			print: t => console.log(t),
 			printErr: t => console.warn(t),
 			aeEnd: quitter,
+			aeClassKey: retenirTouche,
 			onAbort: () => { enJeu = false; $("accueil").hidden = false; erreur("Le jeu s'est arrêté. Recharge la page (F5)."); },
 		});
 	} catch (e) {
@@ -99,7 +119,7 @@ $("carte").addEventListener("submit", e => {
 	// pseudo changé ici : le site le retient aussi, pour les prochaines fois
 	if (garde.site && pseudo() !== garde.nom) {
 		garder({nom: pseudo()});
-		location.href = "http://"+location.hostname+"/teeworlds/?partie="+(partie || location.port)+"#pseudo="+encodeURIComponent(pseudo());
+		location.href = "http://"+location.hostname+chemin(garde.retour)+"?partie="+(partie || location.port)+"#pseudo="+encodeURIComponent(pseudo());
 		return;
 	}
 	lancer();
@@ -119,6 +139,8 @@ function lancer() {
 			'player_name "'+nom.replace(/\\/g, "\\\\").replace(/"/g, '\\"')+'"',
 			"gfx_fullscreen 0", "gfx_vsync 1", "gfx_limitfps 0", "gfx_fsaa_samples 0", "gfx_highdpi 0",
 			"cl_auto_demo_record 0", "cl_auto_screenshot 0", "cl_languagefile languages/french.json", "snd_buffer_size 1024", "cl_show_welcome 0", "inp_grab 1", "joystick_enable 0"];
+		if (touche())
+			args.push("unbind c", 'bind "'+touche()+'" class_menu');
 		if (partie)
 			args.push("connect 127.0.0.1:"+partie);
 		try {
