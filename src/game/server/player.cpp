@@ -199,6 +199,18 @@ void CPlayer::Snap(int SnappingClient)
 			pAePlayer->m_Status = pChr->AeStatus();
 	}
 
+	// mini-map: where the teammates are, also out of the screen. The enemies are never sent
+	if(SnappingClient != -1 && SnappingClient != m_ClientID && m_Team != TEAM_SPECTATORS && GameServer()->m_pController->IsTeamplay() &&
+		GameServer()->m_apPlayers[SnappingClient]->GetTeam() == m_Team && GameServer()->AeIsAeClient(SnappingClient) && GetCharacter() && GetCharacter()->IsAlive())
+	{
+		CNetObj_AeMate *pMate = static_cast<CNetObj_AeMate *>(Server()->SnapNewItem(NETOBJTYPE_AEMATE, m_ClientID, sizeof(CNetObj_AeMate)));
+		if(pMate)
+		{
+			pMate->m_X = round_to_int(GetCharacter()->GetPos().x);
+			pMate->m_Y = round_to_int(GetCharacter()->GetPos().y);
+		}
+	}
+
 	if(m_ClientID == SnappingClient && (m_Team == TEAM_SPECTATORS || m_DeadSpecMode))
 	{
 		CNetObj_SpectatorInfo *pSpectatorInfo = static_cast<CNetObj_SpectatorInfo *>(Server()->SnapNewItem(NETOBJTYPE_SPECTATORINFO, m_ClientID, sizeof(CNetObj_SpectatorInfo)));

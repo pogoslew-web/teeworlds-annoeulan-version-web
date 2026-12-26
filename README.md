@@ -27,7 +27,10 @@ décompresser puis double-cliquer sur `Teeworlds Web.exe` (sans WAMP). Les joueu
 
 Pour les joueurs : [fiche à imprimer (PDF)](other/annoeulan/Fiche-joueur-AnnoeuLan.pdf).
 
-Menu : Échap, ou **N** pour ne pas quitter le plein écran du navigateur (M ouvre la grande carte) ; touches réglables
+Mini-carte en haut à droite : toi et tes coéquipiers, jamais les ennemis (le serveur n'envoie que les alliés).
+Garder **M** enfoncée l'agrandit au milieu de l'écran, avec les noms. Elle se cache dans Options > Général
+(« Mini-carte »). La touche pour changer de classe (**C**) est affichée en jeu et se change dans le menu des
+classes. Menu : Échap, ou **N** pour ne pas quitter le plein écran du navigateur. Toutes ces touches se règlent
 dans Options > Contrôles. Fonctionnement et fabrication : [web/LISEZ-MOI.md](web/LISEZ-MOI.md).
 
 **À une LAN AnnoeuLan** (avec le Panneau LAN du dépôt site-test-annoeulan sur le PC serveur), les

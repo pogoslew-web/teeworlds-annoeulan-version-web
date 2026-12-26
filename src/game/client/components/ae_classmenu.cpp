@@ -21,12 +21,67 @@
 #include "menus.h"
 #include "motd.h"
 
+#if defined(CONF_PLATFORM_WEB)
+	#include <emscripten.h>
+#endif
+
 CAeClassMenu::CAeClassMenu()
 {
 	m_AutoOpened = false;
 	m_KeepClass = false;
 	m_Selected = -1;
 	m_Active = false;
+	m_aKey[0] = 0;
+	m_aKeyShown[0] = 0;
+	m_KeyTime = -1.0f;
+	m_KeyHover = false;
+	m_KeyWait = false;
+	m_aKeyNote[0] = 0;
+}
+
+// the binds can also change in the settings
+void CAeClassMenu::UpdateKey()
+{
+	m_KeyTime = Client()->LocalTime();
+	char aKey[64];
+	aKey[0] = 0;
+	int KeyID, Modifier;
+	m_pClient->m_pBinds->GetKeyID("class_menu", KeyID, Modifier);
+	if(KeyID < KEY_LAST)
+		m_pClient->m_pBinds->GetKey("class_menu", aKey, sizeof(aKey), KeyID, Modifier);
+	if(str_comp(aKey, m_aKey) == 0)
+		return;
+	str_copy(m_aKey, aKey, sizeof(m_aKey));
+	str_copy(m_aKeyShown, aKey, sizeof(m_aKeyShown));
+	if(aKey[0] >= 'a' && aKey[0] <= 'z' && !aKey[1])
+		m_aKeyShown[0] += 'A'-'a';
+#if defined(CONF_PLATFORM_WEB)
+	EM_ASM({ if(Module.aeClassKey) Module.aeClassKey(UTF8ToString($0)); }, m_aKey); // the page remembers it
+#endif
+}
+
+bool CAeClassMenu::SetKey(int Key)
+{
+	CBinds *pBinds = m_pClient->m_pBinds;
+	const char *pOld = pBinds->Get(Key, CBinds::MODIFIER_NONE);
+	// keys which this menu or the browser needs
+	if((Key >= KEY_1 && Key < KEY_1+NUM_AE_CLASSES) || Key == KEY_RETURN || Key == KEY_MOUSE_1 || Key == KEY_F5 || Key == KEY_F11 || Key == KEY_F12)
+	{
+		str_format(m_aKeyNote, sizeof(m_aKeyNote), "La touche %s ne peut pas servir ici : choisis-en une autre", Input()->KeyName(Key));
+		return false;
+	}
+	if(pOld[0] && str_comp(pOld, "class_menu") != 0)
+	{
+		str_format(m_aKeyNote, sizeof(m_aKeyNote), "La touche %s sert déjà à autre chose : choisis-en une autre", Input()->KeyName(Key));
+		return false;
+	}
+	for(int i = 0; i < KEY_LAST; i++)
+		for(int m = 0; m < CBinds::MODIFIER_COUNT; m++)
+			if(str_comp(pBinds->Get(i, m), "class_menu") == 0)
+				pBinds->Bind(i, m, "");
+	pBinds->Bind(Key, CBinds::MODIFIER_NONE, "class_menu");
+	UpdateKey();
+	return true;
 }
 
 void CAeClassMenu::ConClassMenu(IConsole::IResult *pResult, void *pUserData)
@@ -71,6 +126,9 @@ void CAeClassMenu::Open()
 	m_Active = true;
 	m_Selected = -1;
 	m_OpenTime = Client()->LocalTime();
+	m_KeyWait = false;
+	m_KeyHover = false;
+	m_aKeyNote[0] = 0;
 	mem_zero(m_aHover, sizeof(m_aHover));
 	m_Mouse = vec2(UI()->Screen()->w/2, UI()->Screen()->h/2);
 }
@@ -132,6 +190,22 @@ bool CAeClassMenu::OnInput(IInput::CEvent Event)
 	// releases always go on to the binds, otherwise keys would get stuck
 	if(!m_Active || !(Event.m_Flags&IInput::FLAG_PRESS))
 		return false;
+
+	if(m_KeyWait)
+	{
+		if(Event.m_Key == KEY_ESCAPE || SetKey(Event.m_Key))
+		{
+			m_KeyWait = false;
+			m_aKeyNote[0] = 0;
+		}
+		return true;
+	}
+	if(Event.m_Key == KEY_MOUSE_1 && m_KeyHover)
+	{
+		m_KeyWait = true;
+		m_aKeyNote[0] = 0;
+		return true;
+	}
 
 	if(Event.m_Key == KEY_ESCAPE)
 	{
@@ -337,6 +411,9 @@ void CAeClassMenu::RenderWeapon(int Class, vec2 Center, float Scale, float Time,
 
 void CAeClassMenu::OnRender()
 {
+	if(m_KeyTime < 0.0f || Client()->LocalTime() > m_KeyTime+1.0f)
+		UpdateKey();
+
 	// the ranking of a tournament comes first
 	if(!Available() || m_pClient->m_pAeTour->ShowsPanel())
 	{
@@ -483,14 +560,38 @@ void CAeClassMenu::OnRender()
 	}
 
 	// help
-	char aKey[64], aBuf[256];
-	m_pClient->m_pBinds->GetKey("class_menu", aKey, sizeof(aKey));
+	char aBuf[256];
+	Label.x = Box.x+14.0f;
+	Label.w = Box.w-28.0f-250.0f;
 	Label.y = Box.y+Box.h-32.0f;
 	Label.h = 24.0f;
 	const char *pWhen = !Chosen ? "tu entres en jeu dès ton choix" :
-		pLocal->m_Flags&AEPLAYERFLAG_INSTANT ? "changement immédiat" : "la nouvelle classe est active à ta prochaine réapparition";
-	str_format(aBuf, sizeof(aBuf), "Clique ou touches 1 à 6 : %s (menu : %s)", pWhen, aKey);
-	UI()->DoLabel(&Label, aBuf, 12.0f, CUI::ALIGN_CENTER);
+		pLocal->m_Flags&AEPLAYERFLAG_INSTANT ? "changement immédiat" : "active à ta prochaine réapparition";
+	str_format(aBuf, sizeof(aBuf), "Clique ou touches 1 à 6 : %s", pWhen);
+	if(m_aKeyNote[0])
+		TextRender()->TextColor(1.0f, 0.62f, 0.55f, 1.0f);
+	UI()->DoLabel(&Label, m_aKeyNote[0] ? m_aKeyNote : aBuf, 12.0f, CUI::ALIGN_LEFT);
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+
+	// key of this menu
+	CUIRect Button = {Box.x+Box.w-14.0f-240.0f, Label.y-4.0f, 240.0f, 24.0f};
+	m_KeyHover = m_Mouse.x >= Button.x && m_Mouse.x < Button.x+Button.w && m_Mouse.y >= Button.y && m_Mouse.y < Button.y+Button.h;
+	RenderTools()->DrawUIRect(&Button, m_KeyWait ? AE_COLOR_ACCENT : m_KeyHover ? vec4(0.24f, 0.38f, 0.58f, 1.0f) : vec4(0.14f, 0.24f, 0.40f, 1.0f), CUI::CORNER_ALL, 5.0f);
+	if(m_KeyWait)
+		str_copy(aBuf, "Appuie sur une touche…", sizeof(aBuf));
+	else if(m_aKey[0])
+		str_format(aBuf, sizeof(aBuf), "Touche de ce menu : %s  -  changer", m_aKeyShown);
+	else
+		str_copy(aBuf, "Choisir la touche de ce menu", sizeof(aBuf));
+	if(m_KeyWait)
+	{
+		TextRender()->TextColor(0.05f, 0.09f, 0.16f, 1.0f);
+		TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.0f);
+	}
+	Button.y += 3.0f;
+	UI()->DoLabel(&Button, aBuf, 12.0f, CUI::ALIGN_CENTER);
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+	TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.3f);
 
 	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_CURSOR].m_Id);
 	Graphics()->WrapClamp();

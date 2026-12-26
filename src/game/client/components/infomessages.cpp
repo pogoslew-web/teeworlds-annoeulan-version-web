@@ -8,6 +8,7 @@
 
 #include <game/client/gameclient.h>
 #include <game/client/animstate.h>
+#include "ae_minimap.h"
 #include "infomessages.h"
 
 #include "chat.h"
@@ -150,7 +151,7 @@ void CInfoMessages::OnRender()
 
 	Graphics()->MapScreen(0, 0, Width*1.5f, Height*1.5f);
 	float StartX = Width*1.5f-10.0f;
-	float y = 20.0f;
+	float y = 20.0f+m_pClient->m_pAeMinimap->Bottom()*6.0f; // below the mini-map
 
 	for(int i = 1; i <= MAX_INFOMSGS; i++)
 	{

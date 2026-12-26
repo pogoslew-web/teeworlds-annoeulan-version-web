@@ -25,6 +25,7 @@
 
 #include "components/ae_classmenu.h"
 #include "components/ae_effects.h"
+#include "components/ae_minimap.h"
 #include "components/ae_tour.h"
 #include "components/binds.h"
 #include "components/broadcast.h"
@@ -116,6 +117,7 @@ static CEmoticon gs_Emoticon;
 static CAeClassMenu gs_AeClassMenu;
 static CAeEffects gs_AeEffects;
 static CAeTour gs_AeTour;
+static CAeMinimap gs_AeMinimap;
 static CDamageInd gsDamageInd;
 static CVoting gs_Voting;
 static CSpectator gs_Spectator;
@@ -254,6 +256,7 @@ void CGameClient::OnConsoleInit()
 	m_pAeClassMenu = &::gs_AeClassMenu;
 	m_pAeEffects = &::gs_AeEffects;
 	m_pAeTour = &::gs_AeTour;
+	m_pAeMinimap = &::gs_AeMinimap;
 
 	// make a list of all the systems, make sure to add them in the corrent render order
 	m_All.Add(m_pSkins);
@@ -278,6 +281,7 @@ void CGameClient::OnConsoleInit()
 	m_All.Add(&gs_NamePlates);
 	m_All.Add(&m_pParticles->m_RenderGeneral);
 	m_All.Add(m_pDamageind);
+	m_All.Add(m_pAeMinimap);
 	m_All.Add(&gs_Hud);
 	m_All.Add(&gs_Spectator);
 	m_All.Add(&gs_Emoticon);
@@ -1246,6 +1250,8 @@ void CGameClient::OnNewSnapshot()
 				m_Snap.m_apAePlayers[Item.m_ID] = (const CNetObj_AePlayer *)pData;
 				m_Snap.m_AeActive = true;
 			}
+			else if(Item.m_Type == NETOBJTYPE_AEMATE && Item.m_ID < MAX_CLIENTS)
+				m_Snap.m_apAeMates[Item.m_ID] = (const CNetObj_AeMate *)pData;
 			else if(Item.m_Type == NETOBJTYPE_AEZONE)
 				m_Snap.m_pAeZone = (const CNetObj_AeZone *)pData;
 			else if(Item.m_Type == NETOBJTYPE_AEAWARD && Item.m_ID < NUM_AEAWARDS)

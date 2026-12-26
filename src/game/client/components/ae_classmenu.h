@@ -14,6 +14,17 @@ class CAeClassMenu : public CComponent
 	float m_OpenTime;
 	float m_aHover[6];
 
+	// key of this menu, it can be changed here
+	char m_aKey[64];
+	char m_aKeyShown[64];
+	float m_KeyTime; // last look at the binds
+	bool m_KeyHover;
+	bool m_KeyWait; // the next key which is pressed becomes the key
+	char m_aKeyNote[128];
+
+	void UpdateKey();
+	bool SetKey(int Key);
+
 	static void ConClassMenu(IConsole::IResult *pResult, void *pUserData);
 	static void ConClass(IConsole::IResult *pResult, void *pUserData);
 
@@ -27,6 +38,7 @@ public:
 
 	void Open();
 	bool IsActive() const { return m_Active; }
+	const char *Key() const { return m_aKeyShown; } // empty without a key
 
 	virtual void OnReset();
 	virtual void OnConsoleInit();

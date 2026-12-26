@@ -153,6 +153,7 @@ public:
 
 		// class mode, only available if it's active on the server
 		const CNetObj_AePlayer *m_apAePlayers[MAX_CLIENTS];
+		const CNetObj_AeMate *m_apAeMates[MAX_CLIENTS];
 		const CNetObj_AeZone *m_pAeZone;
 		const CNetObj_AeAward *m_apAeAwards[NUM_AEAWARDS];
 		bool m_AeActive;
@@ -330,6 +331,7 @@ public:
 	class CAeClassMenu *m_pAeClassMenu;
 	class CAeEffects *m_pAeEffects;
 	class CAeTour *m_pAeTour;
+	class CAeMinimap *m_pAeMinimap;
 	class CMapLayers *m_pMapLayersBackGround;
 	class CMapLayers *m_pMapLayersForeGround;
 };

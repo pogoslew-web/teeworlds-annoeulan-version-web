@@ -178,7 +178,12 @@ void CItems::RenderPickup(const CNetObj_Pickup *pPrev, const CNetObj_Pickup *pCu
 		SPRITE_AE_CRATE
 		};
 	if(pCurrent->m_Type == PICKUP_AMMO)
+	{
+		Graphics()->TextureSet(g_pData->m_aImages[IMAGE_ANNOEULAN].m_Id);
+		Graphics()->QuadsBegin();
 		AeGlow(Pos, 118.0f, vec3(1.0f, 0.72f, 0.20f), 0.34f+0.12f*sinf(Client()->LocalTime()*3.0f+Pos.x));
+		Graphics()->QuadsEnd();
+	}
 	CDataSprite Sprite = g_pData->m_aSprites[c[pCurrent->m_Type]];
 	Graphics()->TextureSet(Sprite.m_pSet->m_pImage->m_Id);
 	Graphics()->QuadsBegin();

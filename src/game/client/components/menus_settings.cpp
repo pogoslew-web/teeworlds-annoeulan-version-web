@@ -856,7 +856,7 @@ void CMenus::RenderSettingsGeneral(CUIRect MainView)
 	BottomView.HSplitTop(20.f, 0, &BottomView);
 
 	// render game menu backgrounds
-	int NumOptions = max(Config()->m_ClNameplates ? 6 : 3, Config()->m_ClShowsocial ? 6 : 5);
+	int NumOptions = max(Config()->m_ClNameplates ? 6 : 3, (Config()->m_ClShowsocial ? 6 : 5)+Config()->m_ClShowhud);
 	float ButtonHeight = 20.0f;
 	float Spacing = 2.0f;
 	float BackgroundHeight = (float)(NumOptions+1)*ButtonHeight+(float)NumOptions*Spacing;
@@ -952,6 +952,16 @@ void CMenus::RenderSettingsGeneral(CUIRect MainView)
 	static int s_Showhud = 0;
 	if(DoButton_CheckBox(&s_Showhud, Localize("Show ingame HUD"), Config()->m_ClShowhud, &Button))
 		Config()->m_ClShowhud ^= 1;
+
+	if(Config()->m_ClShowhud)
+	{
+		GameRight.HSplitTop(Spacing, 0, &GameRight);
+		GameRight.HSplitTop(ButtonHeight, &Button, &GameRight);
+		Button.VSplitLeft(ButtonHeight, 0, &Button);
+		static int s_AeMinimap = 0;
+		if(DoButton_CheckBox(&s_AeMinimap, "Mini-carte (toi et ton équipe)", Config()->m_ClAeMinimap, &Button))
+			Config()->m_ClAeMinimap ^= 1;
+	}
 
 	GameRight.HSplitTop(Spacing, 0, &GameRight);
 	GameRight.HSplitTop(ButtonHeight, &Button, &GameRight);
@@ -1079,6 +1089,7 @@ void CMenus::RenderSettingsGeneral(CUIRect MainView)
 		Config()->m_ClMouseDeadzone = 300;
 		Config()->m_ClAutoswitchWeapons = 1;
 		Config()->m_ClShowhud = 1;
+		Config()->m_ClAeMinimap = 1;
 		Config()->m_ClFilterchat = 0;
 		Config()->m_ClNameplates = 1;
 		Config()->m_ClNameplatesAlways = 1;

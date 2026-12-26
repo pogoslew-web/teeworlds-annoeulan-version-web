@@ -55,6 +55,7 @@ static CKeyInfo gs_aKeys[] =
 	{ "Add demo marker", "add_demomarker", 0, 0},
 	{ "Toggle sounds", "snd_toggle", 0, 0},
 	{ "Toggle dynamic camera", "toggle cl_dynamic_camera 1 0", 0, 0},
+	{ "Grande carte", "+ae_map", 0, 0},
 	{ "Menu", "toggle_menu", 0, 0}, // also Escape; Escape leaves the full screen of a browser
 };
 

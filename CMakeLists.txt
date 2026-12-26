@@ -1476,6 +1476,8 @@ if(CLIENT)
     components/ae_classmenu.h
     components/ae_effects.cpp
     components/ae_effects.h
+    components/ae_minimap.cpp
+    components/ae_minimap.h
     components/ae_tour.cpp
     components/ae_tour.h
     components/binds.cpp

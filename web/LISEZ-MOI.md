@@ -39,6 +39,8 @@ Il faut un clavier, une souris et un navigateur à jour avec WebGL 2 (Chrome, Ed
 - Touche **N** : ouvre et ferme le menu sans quitter le plein écran (M sert à la grande carte). Elle se change
   dans Options > Contrôles > Divers > Menu (commande `toggle_menu`). Dans le chat ou un champ de texte, N s'écrit
   normalement.
+- Mini-carte (toi et tes coéquipiers) en haut à droite ; **M** enfoncée : grande carte. Touche des classes (**C**)
+  affichée en jeu, à changer dans le menu des classes.
 - Ctrl+W ferme l'onglet : le navigateur demande d'abord une confirmation.
 
 ## Sécurité

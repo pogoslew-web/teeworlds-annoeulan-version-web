@@ -24,6 +24,7 @@ MACRO_CONFIG_INT(ClAirjumpindicator, cl_airjumpindicator, 1, 0, 1, CFGFLAG_CLIEN
 MACRO_CONFIG_INT(ClWarningTeambalance, cl_warning_teambalance, 1, 0, 1, CFGFLAG_CLIENT|CFGFLAG_SAVE, "Warn about team balance")
 
 MACRO_CONFIG_INT(ClDynamicCamera, cl_dynamic_camera, 0, 0, 1, CFGFLAG_CLIENT|CFGFLAG_SAVE, "Switches camera mode. 0=static camera, 1=dynamic camera")
+MACRO_CONFIG_INT(ClAeMinimap, cl_ae_minimap, 1, 0, 1, CFGFLAG_CLIENT|CFGFLAG_SAVE, "Show the mini-map (you and your teammates)")
 MACRO_CONFIG_INT(ClAeScope, cl_ae_scope, 1, 0, 1, CFGFLAG_CLIENT|CFGFLAG_SAVE, "Class mode: the camera follows the crosshair of the sniper rifle")
 MACRO_CONFIG_INT(ClAeClass, cl_ae_class, 0, 0, 5, CFGFLAG_CLIENT|CFGFLAG_SAVE, "Class mode: last class that was selected")
 MACRO_CONFIG_INT(ClMouseDeadzone, cl_mouse_deadzone, 300, 0, 0, CFGFLAG_CLIENT|CFGFLAG_SAVE, "Zone that doesn't trigger the dynamic camera")

@@ -14,10 +14,12 @@
 #include <game/client/animstate.h>
 #include <game/client/render.h>
 
+#include "ae_minimap.h"
 #include "ae_tour.h"
 #include "menus.h"
 #include "controls.h"
 #include "camera.h"
+#include "ae_classmenu.h"
 #include "hud.h"
 #include "voting.h"
 #include "binds.h"
@@ -435,7 +437,7 @@ void CHud::RenderFps()
 		m_AverageFPS = (m_AverageFPS*(1.0f-(1.0f/m_AverageFPS))) + (FPS*(1.0f/m_AverageFPS));
 		char aBuf[32];
 		str_format(aBuf, sizeof(aBuf), "%d", (int)m_AverageFPS);
-		TextRender()->Text(0, m_Width-10-TextRender()->TextWidth(0,12,aBuf,-1, -1.0f), 5, 12, aBuf, -1.0f);
+		TextRender()->Text(0, m_Width-10-m_pClient->m_pAeMinimap->Left()-TextRender()->TextWidth(0,12,aBuf,-1, -1.0f), 5, 12, aBuf, -1.0f);
 	}
 }
 
@@ -754,6 +756,22 @@ void CHud::RenderAeEquipment(const CNetObj_Character *pCharacter, int ClientID)
 	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 	if(aBuf[0])
 		TextRender()->Text(0, TextX+2.0f, y+9.5f, 5.5f, aBuf, -1.0f);
+
+	// how to change
+	const char *pKey = m_pClient->m_pAeClassMenu->Key();
+	if(pKey[0])
+	{
+		const float KeyX = NameBox.x+NameBox.w+3.0f, KeyW = max(TextRender()->TextWidth(0, 6.5f, pKey, -1, -1.0f)+5.0f, 10.0f);
+		const CUIRect KeyBox = {KeyX, y+4.0f, KeyW, 10.0f}, KeyTop = {KeyX, y+4.0f, KeyW, 8.8f};
+		RenderTools()->DrawUIRect(&KeyBox, vec4(0.55f, 0.60f, 0.68f, 1.0f), CUI::CORNER_ALL, 2.0f);
+		RenderTools()->DrawUIRect(&KeyTop, vec4(0.93f, 0.95f, 0.98f, 1.0f), CUI::CORNER_ALL, 2.0f);
+		TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.0f);
+		TextRender()->TextColor(0.07f, 0.12f, 0.21f, 1.0f);
+		TextRender()->Text(0, KeyX+(KeyW-TextRender()->TextWidth(0, 6.5f, pKey, -1, -1.0f))/2, y+4.0f, 6.5f, pKey, -1.0f);
+		TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.8f);
+		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+		TextRender()->Text(0, KeyX+KeyW+2.0f, y+5.0f, 5.5f, "changer de classe", -1.0f);
+	}
 
 	if(pInfo->m_Flags&AEPLAYERFLAG_POISONED)
 	{

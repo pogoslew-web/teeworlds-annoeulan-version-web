@@ -326,6 +326,12 @@ Objects = [
 		NetIntRange("m_ClientID", 0, 'MAX_CLIENTS-1'),
 		NetIntAny("m_Value"),
 	]),
+
+	# mini-map: only sent to the players of the same team, the snapshot id is the client id
+	NetObject("AeMate", [
+		NetIntAny("m_X"),
+		NetIntAny("m_Y"),
+	]),
 ]
 
 Messages = [
