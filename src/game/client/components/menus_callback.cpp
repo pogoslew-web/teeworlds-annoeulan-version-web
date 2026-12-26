@@ -55,6 +55,7 @@ static CKeyInfo gs_aKeys[] =
 	{ "Add demo marker", "add_demomarker", 0, 0},
 	{ "Toggle sounds", "snd_toggle", 0, 0},
 	{ "Toggle dynamic camera", "toggle cl_dynamic_camera 1 0", 0, 0},
+	{ "Menu", "toggle_menu", 0, 0}, // also Escape; Escape leaves the full screen of a browser
 };
 
 /*	This is for scripts/update_localization.py to work, don't remove!
@@ -62,7 +63,7 @@ static CKeyInfo gs_aKeys[] =
 	Localize("Pistol");Localize("Shotgun");Localize("Grenade");Localize("Laser");Localize("Next weapon");Localize("Prev. weapon");
 	Localize("Vote yes");Localize("Vote no");Localize("Chat");Localize("Team chat");Localize("Whisper");Localize("Show chat");Localize("Emoticon");
 	Localize("Spectator mode");Localize("Spectate next");Localize("Spectate previous");Localize("Console");Localize("Remote console");
-	Localize("Screenshot");Localize("Scoreboard");Localize("Statboard");Localize("Respawn");Localize("Ready");Localize("Add demo marker");Localize("Toggle sounds");Localize("Toggle dynamic camera")
+	Localize("Screenshot");Localize("Scoreboard");Localize("Statboard");Localize("Respawn");Localize("Ready");Localize("Add demo marker");Localize("Toggle sounds");Localize("Toggle dynamic camera");Localize("Menu")
 */
 
 const int g_KeyCount = sizeof(gs_aKeys) / sizeof(CKeyInfo);
@@ -351,7 +352,7 @@ float CMenus::RenderSettingsControlsMisc(CUIRect View)
 {
 	UpdateBindKeys(m_pClient->m_pBinds);
 
-	int NumOptions = 12;
+	int NumOptions = g_KeyCount-20; // Emoticon to the end of gs_aKeys
 	int StartOption = 20;
 	float ButtonHeight = 20.0f;
 	float Spacing = 2.0f;

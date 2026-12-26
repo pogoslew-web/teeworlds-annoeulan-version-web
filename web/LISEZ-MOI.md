@@ -36,6 +36,8 @@ Il faut un clavier, une souris et un navigateur à jour avec WebGL 2 (Chrome, Ed
 - Pas de « Héberger une partie », de démos, d'éditeur ni de captures d'écran.
 - Échap est réservé par le navigateur : il ouvre bien le menu, mais quitte aussi le plein écran. Le clic
   suivant y revient. Avec F11, le plein écran reste.
+- Touche **M** : ouvre et ferme le menu sans quitter le plein écran. Elle se change dans Options > Contrôles >
+  Divers > Menu (commande `toggle_menu`). Dans le chat ou un champ de texte, M s'écrit normalement.
 - Ctrl+W ferme l'onglet : le navigateur demande d'abord une confirmation.
 
 ## Sécurité

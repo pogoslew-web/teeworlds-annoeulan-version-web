@@ -857,6 +857,8 @@ public:
 	virtual void OnInit();
 
 	virtual void OnConsoleInit();
+	const void *m_pAeEditFocus; // edit box with the keyboard: the menu key is typed there, it does not close the menu
+	static void ConAeToggleMenu(IConsole::IResult *pResult, void *pUserData);
 	virtual void OnShutdown();
 	virtual void OnStateChange(int NewState, int OldState);
 	virtual void OnReset();

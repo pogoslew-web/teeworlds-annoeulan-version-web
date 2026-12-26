@@ -427,6 +427,8 @@ int CMenus::DoButton_MouseOver(int ImageID, int SpriteID, const CUIRect *pRect)
 
 bool CMenus::DoEditBox(void *pID, const CUIRect *pRect, char *pStr, unsigned StrSize, float FontSize, float *pOffset, bool Hidden, int Corners)
 {
+	if(UI()->LastActiveItem() == pID)
+		m_pAeEditFocus = pID;
 	bool Inside = UI()->MouseInside(pRect);
 	bool Changed = false;
 	bool UpdateOffset = false;
@@ -2341,6 +2343,14 @@ bool CMenus::OnInput(IInput::CEvent e)
 			SetActive(!IsActive());
 			return true;
 		}
+		// the key of "toggle_menu" (Settings > Controls > Menu) closes it too, unless it is typed in a text field
+		if(IsActive() && Client()->State() == IClient::STATE_ONLINE && m_Binder.m_TakeKey == false &&
+			!(UI()->LastActiveItem() && UI()->LastActiveItem() == m_pAeEditFocus) &&
+			str_comp(m_pClient->m_pBinds->Get(e.m_Key, 0), "toggle_menu") == 0)
+		{
+			SetActive(false);
+			return true;
+		}
 	}
 
 	if(IsActive())
@@ -2367,6 +2377,15 @@ bool CMenus::OnInput(IInput::CEvent e)
 void CMenus::OnConsoleInit()
 {
 	CUIElementBase::Init(this);
+	m_pAeEditFocus = 0;
+	Console()->Register("toggle_menu", "", CFGFLAG_CLIENT, ConAeToggleMenu, this, "Open or close the menu (like Escape)");
+}
+
+void CMenus::ConAeToggleMenu(IConsole::IResult *pResult, void *pUserData)
+{
+	CMenus *pSelf = (CMenus *)pUserData;
+	if(pSelf->Client()->State() == IClient::STATE_ONLINE)
+		pSelf->SetActive(!pSelf->IsActive());
 }
 
 void CMenus::OnShutdown()
